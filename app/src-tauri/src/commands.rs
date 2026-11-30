@@ -10,7 +10,7 @@ use tauri::State;
 
 type Core<'a> = State<'a, Mutex<AppCore>>;
 
-// A panic mid-command leaves the core usable: every call rebuilds what it reads.
+// Keep the app usable after a panic in a command; open_game rebuilds all state from disk.
 fn lock<'a>(core: &'a Core<'_>) -> MutexGuard<'a, AppCore> {
     core.lock().unwrap_or_else(PoisonError::into_inner)
 }

@@ -76,6 +76,8 @@ struct Game {
     current: BindingSet,
     path: PathBuf,
     session: Option<Session>,
+    /// The last save failed, so the next intent saves even if it changes nothing.
+    dirty: bool,
 }
 
 impl Game {
@@ -96,6 +98,7 @@ fn msg(e: impl Display) -> String {
 
 fn key(s: &str) -> Result<BindKey, String> {
     match s.strip_prefix("raw:") {
+        Some("") => Err("empty raw key name".to_string()),
         Some(r) => Ok(BindKey::Raw(r.to_string())),
         None => KeyId::parse(s)
             .map(BindKey::Known)
@@ -132,6 +135,7 @@ impl AppCore {
             def: e.game,
             path,
             session: None,
+            dirty: false,
         };
         let opened = match saved {
             Some(o) => {
@@ -158,6 +162,9 @@ impl AppCore {
     /// Starts editing from `start`. Nothing is saved until the first edit.
     pub fn start(&mut self, start: Start) -> Result<ViewModel, String> {
         let g = self.game.as_mut().ok_or("no game is open")?;
+        if g.session.is_some() {
+            return Err("edits already exist; use Reset to start over".into());
+        }
         let s = g.session(Overrides::new(start));
         let v = view(&s, g.profile.physical_layout);
         g.session = Some(s);
@@ -186,9 +193,11 @@ impl AppCore {
             Intent::Redo => s.redo(),
             Intent::Reset => s.reset(),
         };
-        if changed {
+        if changed || g.dirty {
+            g.dirty = true;
             store::save(&g.path, s.overrides())
                 .map_err(|x| format!("cannot save your edits to {}: {x}", g.path.display()))?;
+            g.dirty = false;
         }
         Ok(view(s, g.profile.physical_layout))
     }
@@ -317,5 +326,58 @@ mod tests {
         e.w(&saved(&e), "{nope");
         assert!(core(&e).open(None).is_err());
         assert_eq!(std::fs::read_to_string(saved(&e)).unwrap(), "{nope");
+    }
+
+    #[test]
+    fn failed_save_is_retried_by_the_next_intent() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.open(None).unwrap();
+        c.start(Start::Keep).unwrap();
+        // A directory where the file goes makes every save fail.
+        std::fs::create_dir_all(saved(&e)).unwrap();
+        assert!(c.intent(jump_to_f6()).is_err());
+        assert!(c.intent(jump_to_f6()).is_err());
+        std::fs::remove_dir(saved(&e)).unwrap();
+        c.intent(jump_to_f6()).unwrap();
+        assert_eq!(store::load(&saved(&e)).unwrap().unwrap().ops.len(), 2);
+    }
+
+    #[test]
+    fn start_refuses_when_edits_exist() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.open(None).unwrap();
+        c.start(Start::Keep).unwrap();
+        c.intent(jump_to_f6()).unwrap();
+        let before = std::fs::read_to_string(saved(&e)).unwrap();
+        assert!(c.start(Start::Fresh).unwrap_err().contains("Reset"));
+        let mut c = core(&e);
+        c.open(None).unwrap();
+        assert!(c.start(Start::Fresh).is_err());
+        assert_eq!(std::fs::read_to_string(saved(&e)).unwrap(), before);
+    }
+
+    #[test]
+    fn empty_raw_key_is_error() {
+        assert!(key("raw:").is_err());
+        assert_eq!(key("raw:x"), Ok(BindKey::Raw("x".into())));
+    }
+
+    #[test]
+    fn switching_accounts_keeps_files_apart() {
+        let e = Env::new();
+        e.two_accounts();
+        let mut c = core(&e);
+        c.open(Some(42)).unwrap();
+        c.start(Start::Keep).unwrap();
+        c.intent(jump_to_f6()).unwrap();
+        let a = std::fs::read_to_string(saved(&e)).unwrap();
+        assert!(matches!(
+            c.open(Some(43)).unwrap(),
+            Opened::NeedsStart { .. }
+        ));
+        assert!(!store::overrides_path(e.data.path(), "cs2", 43).exists());
+        assert_eq!(std::fs::read_to_string(saved(&e)).unwrap(), a);
     }
 }
