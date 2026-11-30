@@ -1,0 +1,22 @@
+[package]
+name = "southpaw-app"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[features]
+# Serve the bundled app/ui/dist instead of devUrl. Release builds must enable it
+# (main.rs refuses to compile without it); the Tauri CLI would add it for us.
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+tauri = { version = "2.13", features = [] }
+
+# Same versions as Tauri 2.13 pulls in, so nothing is built twice.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_UI_WindowsAndMessaging"] }
