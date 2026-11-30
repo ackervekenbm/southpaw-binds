@@ -5,6 +5,7 @@
 
 mod ops;
 mod session;
+pub mod store;
 
 pub use ops::{Op, Overrides, Start};
 pub use session::Session;
