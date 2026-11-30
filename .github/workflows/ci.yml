@@ -101,7 +101,7 @@ jobs:
         run: |
           $dumpbin = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find '**\dumpbin.exe' |
             Where-Object { $_ -match 'Hostx64\\x64' } | Select-Object -First 1
-          $d = & $dumpbin /dependents target\release\southpaw-app.exe
+          $d = (& $dumpbin /dependents target\release\southpaw-app.exe) | Out-String
           $d
           if ($d -notmatch 'Image has the following dependencies') { throw 'dumpbin printed no dependency list' }
           if ($d -match 'vcruntime140') { throw 'VC runtime is dynamically linked' }
