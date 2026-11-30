@@ -105,6 +105,26 @@ pub fn target_file(e: &Cs2Env) -> Result<PathBuf> {
         .ok_or_else(|| anyhow!("no primary file path could be resolved"))
 }
 
+/// The game's own default bindings, from its defaults file.
+pub fn defaults(e: &Cs2Env) -> Result<BindingSet> {
+    let Defaults::File { file: tpl } = &e.game.defaults else {
+        bail!("game definition has no defaults file")
+    };
+    let p = resolve(tpl, &e.ctx)?;
+    let d = Vcfg::parse(
+        std::fs::read_to_string(&p)
+            .with_context(|| format!("cannot read defaults {}", p.display()))?,
+    )?;
+    Ok(read_bindings(&d, &e.game))
+}
+
+/// The bindings currently in `file`.
+pub fn current(e: &Cs2Env, file: &Path) -> Result<BindingSet> {
+    let text =
+        std::fs::read_to_string(file).with_context(|| format!("cannot read {}", file.display()))?;
+    Ok(read_bindings(&Vcfg::parse(text)?, &e.game))
+}
+
 pub fn plan(
     e: &Cs2Env,
     profile: &Profile,
@@ -120,15 +140,7 @@ pub fn plan(
     let (mut desired, remap) = match start {
         Start::Keep => (current.clone(), None),
         Start::Fresh => {
-            let Defaults::File { file: tpl } = &e.game.defaults else {
-                bail!("game definition has no defaults file")
-            };
-            let p = resolve(tpl, &e.ctx)?;
-            let d = Vcfg::parse(
-                std::fs::read_to_string(&p)
-                    .with_context(|| format!("cannot read defaults {}", p.display()))?,
-            )?;
-            let r = translate(&read_bindings(&d, &e.game), profile, &e.game);
+            let r = translate(&defaults(e)?, profile, &e.game);
             (r.bindings.clone(), Some(r))
         }
     };

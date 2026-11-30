@@ -1,75 +1,19 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-use std::path::{Path, PathBuf};
+use southpaw_binds::testkit::Env;
+use std::path::Path;
 use std::process::{Command, Output};
 
 const FX: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
 
-struct Env {
-    root: tempfile::TempDir,
-    data: tempfile::TempDir,
+/// The CLI half of the fake-root helper; the root itself comes from the testkit.
+trait Run {
+    fn run(&self, args: &[&str]) -> Output;
+    fn ok(&self, args: &[&str]) -> String;
 }
 
-impl Env {
-    fn new() -> Env {
-        let root = tempfile::tempdir().unwrap();
-        let data = tempfile::tempdir().unwrap();
-        let r = root.path();
-        let w = |rel: &str, s: &str| {
-            let p = r.join(rel);
-            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-            std::fs::write(p, s).unwrap();
-        };
-        w("config/loginusers.vdf", "\"users\"\n{\n\t\"76561197960265770\"\n\t{\n\t\t\"PersonaName\"\t\"Me\"\n\t\t\"MostRecent\"\t\"1\"\n\t}\n}\n");
-        let esc = r.to_string_lossy().replace('\\', "\\\\");
-        w(
-            "steamapps/libraryfolders.vdf",
-            &format!("\"libraryfolders\"\n{{\n\t\"0\"\n\t{{\n\t\t\"path\"\t\"{esc}\"\n\t}}\n}}\n"),
-        );
-        w(
-            "steamapps/appmanifest_730.acf",
-            "\"AppState\" { \"installdir\" \"CS\" }",
-        );
-        let fx = |n: &str| std::fs::read_to_string(format!("{FX}/{n}")).unwrap();
-        w(
-            "steamapps/common/CS/game/csgo/cfg/user_keys_default.vcfg",
-            &fx("user_keys_default.vcfg"),
-        );
-        w(
-            "userdata/42/730/local/cfg/cs2_user_keys_0_slot0.vcfg",
-            &fx("cs2_user_keys_author.vcfg"),
-        );
-        Env { root, data }
-    }
-    fn primary(&self) -> PathBuf {
-        self.root
-            .path()
-            .join("userdata/42/730/local/cfg/cs2_user_keys_0_slot0.vcfg")
-    }
-    fn cloud(&self) -> PathBuf {
-        self.root
-            .path()
-            .join("userdata/42/730/remote/cs2_user_keys.vcfg")
-    }
-    fn mirror(&self) -> PathBuf {
-        self.root
-            .path()
-            .join("userdata/42/730/local/cfg/cs2_user_keys_0_slot0.vcfg_lastclouded")
-    }
-    fn w(&self, p: &Path, s: &str) {
-        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        std::fs::write(p, s).unwrap();
-    }
-    /// Accounts 42 and 43, no MostRecent; 43 has the latest login. Both get a Primary.
-    fn two_accounts(&self) {
-        let r = self.root.path();
-        self.w(&r.join("config/loginusers.vdf"), "\"users\"\n{\n\"76561197960265770\"\n{\n\"PersonaName\" \"A\"\n\"Timestamp\" \"100\"\n}\n\"76561197960265771\"\n{\n\"PersonaName\" \"B\"\n\"Timestamp\" \"200\"\n}\n}\n");
-        self.w(
-            &r.join("userdata/43/730/local/cfg/cs2_user_keys_0_slot0.vcfg"),
-            &read(&self.primary()),
-        );
-    }
+impl Run for Env {
     fn run(&self, args: &[&str]) -> Output {
         Command::new(env!("CARGO_BIN_EXE_southpaw"))
             .args([
@@ -217,8 +161,7 @@ fn also_writes_second_file_and_rejects_target() {
 #[test]
 fn two_accounts_need_explicit_pick() {
     let e = Env::new();
-    std::fs::write(e.root.path().join("config/loginusers.vdf"),
-        "\"users\"\n{\n\"76561197960265770\"\n{\n\"PersonaName\" \"A\"\n}\n\"76561197960265771\"\n{\n\"PersonaName\" \"B\"\n}\n}\n").unwrap();
+    e.two_accounts_unpicked();
     let o = e.run(&["plan"]);
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(

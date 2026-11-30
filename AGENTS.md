@@ -99,8 +99,24 @@ cargo zigbuild -p southpaw-app --tests --target x86_64-pc-windows-gnu   # then r
   Without it the app loads `devUrl` instead of the bundled `app/ui/dist`, so
   `main.rs` refuses to compile a release build that leaves it out. Debug
   builds (the dev loop) leave it off.
+- Running the test exe: the build does not copy `WebView2Loader.dll` next to
+  it, and without it Windows shows a "WebView2Loader.dll was not found" popup
+  that someone has to click away. Never run a Windows exe that can open a
+  window or message box. Find the test exe with `--message-format=json` (this
+  cargo puts it under `debug/build/southpaw-app/<hash>/out/`, not `deps/`),
+  copy the DLL in, and run it from `app/src-tauri` so ts-rs writes the
+  bindings to `app/ui/src/lib/bindings/` (its export dir is relative to the
+  working directory):
+
+  ```bash
+  export RC_x86_64_pc_windows_gnu=zig-rc
+  exe=$(cargo zigbuild -p southpaw-app --tests --target x86_64-pc-windows-gnu --message-format=json 2>/dev/null \
+    | python3 -c 'import json,sys; [print(m["executable"]) for m in map(json.loads, sys.stdin) if m.get("reason")=="compiler-artifact" and m["profile"]["test"] and m["executable"]]')
+  cp target/x86_64-pc-windows-gnu/debug/build/webview2-com-sys/*/out/x64/WebView2Loader.dll "$(dirname "$exe")/"
+  (cd app/src-tauri && timeout 120 "$exe")
+  ```
 - The `gnu` exe needs `WebView2Loader.dll` beside it (the build puts it
-  there). This is a dev build only; release builds are MSVC on CI, with the VC
+  there for the app exe). This is a dev build only; release builds are MSVC on CI, with the VC
   runtime linked statically (`staticVCRuntime`, on by default).
 - Before Tauri starts, `webview2::ensure_or_exit` checks for the WebView2
   runtime; without it a message box links the download and the app exits 1.
