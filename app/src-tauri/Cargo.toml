@@ -5,6 +5,11 @@ edition = "2021"
 license = "AGPL-3.0-or-later"
 publish = false
 
+[features]
+# Serve the bundled app/ui/dist instead of devUrl. Release builds must enable it
+# (main.rs refuses to compile without it); the Tauri CLI would add it for us.
+custom-protocol = ["tauri/custom-protocol"]
+
 [build-dependencies]
 tauri-build = { version = "2.8", features = [] }
 

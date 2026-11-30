@@ -40,7 +40,7 @@ fn runtime_version() -> Result<String, ()> {
 }
 
 #[cfg(windows)]
-fn show_error(message: &str) {
+pub fn show_error(message: &str) {
     use windows::core::HSTRING;
     use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
 
@@ -56,7 +56,7 @@ fn show_error(message: &str) {
 }
 
 #[cfg(not(windows))]
-fn show_error(message: &str) {
+pub fn show_error(message: &str) {
     eprintln!("{message}");
 }
 

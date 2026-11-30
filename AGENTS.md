@@ -79,15 +79,17 @@ exec "$HOME/.local/bin/zig" rc /:output-format coff "$@"
 cd app/ui && npm ci && npm run check && npm run build && cd ../..   # UI → app/ui/dist
 export RC_x86_64_pc_windows_gnu=zig-rc
 scripts/dev-windows.sh          # dev loop: Vite on :5173 + debug exe that loads it (hot reload)
-cargo zigbuild -p southpaw-app --release --features tauri/custom-protocol --target x86_64-pc-windows-gnu
+cargo zigbuild -p southpaw-app --release --features custom-protocol --target x86_64-pc-windows-gnu
 target/x86_64-pc-windows-gnu/release/southpaw-app.exe              # runs on Windows via interop
 cargo-zigbuild clippy -p southpaw-app --all-targets --target x86_64-pc-windows-gnu -- -D warnings
 cargo zigbuild -p southpaw-app --tests --target x86_64-pc-windows-gnu   # then run the test exe
 ```
 
-- Without `--features tauri/custom-protocol` (which the Tauri CLI adds for
-  `tauri build`), any build, release included, loads `devUrl` instead of the
-  bundled `app/ui/dist`.
+- Release builds need `--features custom-protocol` (it turns on
+  `tauri/custom-protocol`, which the Tauri CLI would add for `tauri build`).
+  Without it the app loads `devUrl` instead of the bundled `app/ui/dist`, so
+  `main.rs` refuses to compile a release build that leaves it out. Debug
+  builds (the dev loop) leave it off.
 - The `gnu` exe needs `WebView2Loader.dll` beside it (the build puts it
   there). This is a dev build only; release builds are MSVC on CI, with the VC
   runtime linked statically (`staticVCRuntime`, on by default).
