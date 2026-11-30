@@ -3,6 +3,7 @@
 
 pub mod cs2;
 pub mod discover;
+pub mod editor;
 pub mod formats;
 pub mod game;
 pub mod keyboard;
