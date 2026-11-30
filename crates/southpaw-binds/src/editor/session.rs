@@ -132,6 +132,7 @@ impl Session {
             key: to,
             command: command.into(),
         });
+        // From the tray there is no key to give back, so even a swap bumps the occupant.
         if let (true, Some(f), Some(o)) = (swap, from, occupant) {
             ops.push(Op::Set {
                 context: context.into(),
@@ -209,25 +210,23 @@ impl Session {
         &self.desired
     }
 
-    /// ✦: remap's suggested slots still holding remap's command and not yet accepted.
+    /// ✦: remap's suggested slots that no op has touched (moved, cleared or accepted).
     pub fn suggested(&self) -> BTreeSet<Slot> {
         let Some(r) = &self.remap else {
             return BTreeSet::new();
         };
-        let accepted: BTreeSet<Slot> = self
+        // Any op on a slot (set, clear or accept) settles it: no ✦ even if the command comes back.
+        let touched: BTreeSet<Slot> = self
             .overrides
             .ops
             .iter()
-            .filter_map(|op| match op {
-                Op::Accept { context, key } => Some((context.clone(), key.clone())),
-                _ => None,
+            .map(|op| match op {
+                Op::Set { context, key, .. }
+                | Op::Clear { context, key }
+                | Op::Accept { context, key } => (context.clone(), key.clone()),
             })
             .collect();
-        r.suggested
-            .iter()
-            .filter(|s| self.desired.0.get(*s) == r.bindings.0.get(*s) && !accepted.contains(*s))
-            .cloned()
-            .collect()
+        r.suggested.difference(&touched).cloned().collect()
     }
 
     /// ✎: slots a Set op touched that still hold that op's command.
@@ -384,6 +383,7 @@ mod tests {
     fn move_to_occupied_bumps_to_tray() {
         let mut s = fresh();
         let old = at(&s, "KeyH").unwrap();
+        assert_eq!(old, "drop"); // G -> H in the OKL preset
         assert!(s.move_command(D, "+jump", k("KeyH"), false));
         assert_eq!(at(&s, "Space"), None);
         assert_eq!(at(&s, "KeyH").as_deref(), Some("+jump"));
@@ -395,6 +395,7 @@ mod tests {
     fn alt_move_swaps() {
         let mut s = fresh();
         let old = at(&s, "KeyH").unwrap();
+        assert_eq!(old, "drop");
         assert!(s.move_command(D, "+jump", k("KeyH"), true));
         assert_eq!(at(&s, "Space"), Some(old.clone()));
         assert_eq!(at(&s, "KeyH").as_deref(), Some("+jump"));
@@ -572,5 +573,78 @@ mod tests {
         assert_eq!(t[0].command, "+jump");
         assert_eq!(t[0].reason, TrayReason::Bumped);
         assert!(s.edited().contains(&slot("KeyH")));
+    }
+
+    #[test]
+    fn move_away_and_back_drops_star() {
+        let mut s = fresh();
+        assert!(s.move_command(D, "buyammo1", k("F7"), false));
+        assert!(s.move_command(D, "buyammo1", k("Quote"), false));
+        assert_eq!(at(&s, "Quote").as_deref(), Some("buyammo1"));
+        assert!(!s.suggested().contains(&slot("Quote")));
+        assert!(s.edited().contains(&slot("Quote")));
+    }
+
+    fn two_jumps() -> Session {
+        let mut cur = BindingSet::default();
+        cur.insert(D, k("Space"), "+jump".into());
+        cur.insert(D, k("KeyH"), "+jump".into());
+        cur.insert(D, k("KeyO"), "+forward".into());
+        keep(cur, vec![])
+    }
+
+    #[test]
+    fn command_on_several_keys_move_one_copy() {
+        let mut s = two_jumps();
+        // move_command takes the first holder in BTreeMap order: KeyH sorts before Space.
+        assert!(s.move_command(D, "+jump", k("F6"), false));
+        assert_eq!(at(&s, "F6").as_deref(), Some("+jump"));
+        assert_eq!(at(&s, "KeyH"), None);
+        assert_eq!(at(&s, "Space").as_deref(), Some("+jump"));
+        assert_eq!(reason(&s, "+jump"), None);
+    }
+
+    #[test]
+    fn command_on_several_keys_bump_one_copy() {
+        let mut s = two_jumps();
+        assert!(s.move_command(D, "+forward", k("KeyH"), false));
+        assert_eq!(at(&s, "KeyH").as_deref(), Some("+forward"));
+        assert_eq!(at(&s, "Space").as_deref(), Some("+jump"));
+        assert_eq!(reason(&s, "+jump"), None);
+    }
+
+    #[test]
+    fn fresh_tray_groups_in_order() {
+        // Forbid both +duck targets (ControlRight, then Slash) so remap yields NoAllowedTarget.
+        let (mut g, p, d) = parts();
+        g.forbidden_keys = vec![
+            KeyId::parse("ControlRight").unwrap(),
+            KeyId::parse("Slash").unwrap(),
+        ];
+        let mut s = Session::new(g, p, d.clone(), d, Overrides::new(Start::Fresh));
+        assert!(s.clear(D, k("Quote"))); // buyammo1: Displaced
+        assert!(s.move_command(D, "+jump", k("KeyH"), false)); // drop: Bumped
+        assert!(s.clear(D, k("KeyO"))); // +forward: Cleared
+        let t = s.tray();
+        let rank = |r: TrayReason| match r {
+            TrayReason::Displaced => 0,
+            TrayReason::Bumped | TrayReason::Cleared | TrayReason::NoAllowedTarget => 1,
+            TrayReason::UnboundByDefault => 2,
+        };
+        let ranks: Vec<_> = t.iter().map(|i| rank(i.reason)).collect();
+        assert!(ranks.windows(2).all(|w| w[0] <= w[1]), "{t:?}");
+        for (cmd, r) in [
+            ("buyammo1", TrayReason::Displaced),
+            ("drop", TrayReason::Bumped),
+            ("+forward", TrayReason::Cleared),
+            ("+duck", TrayReason::NoAllowedTarget),
+        ] {
+            assert_eq!(reason(&s, cmd), Some(r), "{cmd}");
+        }
+        assert_eq!(
+            t.last().map(|i| i.reason),
+            Some(TrayReason::UnboundByDefault),
+            "{t:?}"
+        );
     }
 }
