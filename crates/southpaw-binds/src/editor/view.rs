@@ -171,6 +171,7 @@ mod tests {
     use crate::model::BindingSet;
     use crate::profile::Profile;
 
+    const CHANGED: u32 = 57;
     const D: &str = "default";
 
     fn k(s: &str) -> BindKey {
@@ -196,7 +197,7 @@ mod tests {
         // callvote and slot11 are UnboundByDefault tray items.
         assert_eq!(v.summary.in_tray, 2);
         assert!(!v.caps.is_empty() && !v.can_undo && !v.can_redo);
-        assert!(v.summary.changed > 0);
+        assert_eq!(v.summary.changed, CHANGED);
         let o = key(&v, "KeyO");
         assert_eq!(o.status, KeyStatus::Moved);
         assert_eq!(o.label, "Forward");
@@ -240,5 +241,48 @@ mod tests {
         assert_eq!(e.short, "ent_fire");
         assert_eq!(e.category, Category::Other);
         assert_eq!(v.summary.displaced, 0);
+    }
+
+    #[test]
+    fn raw_short_is_char_safe() {
+        let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let mut cur = BindingSet::default();
+        cur.insert(D, k("Enter"), "échoéchoécho".into());
+        let s = Session::new(
+            g,
+            p,
+            BindingSet::default(),
+            cur,
+            Overrides::new(Start::Keep),
+        );
+        assert_eq!(key(&vm(&s), "Enter").short, "échoécho");
+    }
+
+    #[test]
+    fn json_shape() {
+        let j = serde_json::to_value(vm(&fresh())).unwrap();
+        assert_eq!(j["layout"], "ISO");
+        let o = j["keys"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["key"] == "KeyO")
+            .unwrap();
+        assert_eq!(o["status"], "Moved");
+        assert!(j["tray"][0]["suggestion"].is_null());
+        let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let mut cur = BindingSet::default();
+        cur.insert(D, k("Enter"), "ent_fire script X".into());
+        let s = Session::new(
+            g,
+            p,
+            BindingSet::default(),
+            cur,
+            Overrides::new(Start::Keep),
+        );
+        let j = serde_json::to_value(vm(&s)).unwrap();
+        assert_eq!(j["keys"][0]["category"], "other");
     }
 }
