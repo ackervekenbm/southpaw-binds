@@ -5,6 +5,7 @@ pub mod cs2;
 pub mod discover;
 pub mod formats;
 pub mod game;
+pub mod keyboard;
 pub mod keys;
 pub mod model;
 pub mod platform;
