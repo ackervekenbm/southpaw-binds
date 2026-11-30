@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- The README banner (docs/banner.png). Rendered by scripts/banner.mjs at
+     860x300 CSS px, 2x. Gamer theme: dark, violet to cyan, glowing target keys. -->
+<html lang="en">
+<meta charset="utf-8" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=block" />
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 860px; height: 300px; font-family: Inter, system-ui, sans-serif; color: #ece9f7; background: transparent; }
+  .banner {
+    position: relative; width: 860px; height: 300px; border-radius: 24px; overflow: hidden;
+    background: radial-gradient(ellipse at 92% 0%, #3b1a6b 0, transparent 55%), radial-gradient(ellipse at 0% 100%, #0e3a46 0, transparent 50%), #0b0b12;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 36px 0 48px;
+  }
+  .brand { display: flex; flex-direction: column; gap: 22px; }
+  .name { display: flex; align-items: center; gap: 18px; }
+  .name svg { width: 72px; height: 72px; filter: drop-shadow(0 0 18px rgba(124, 58, 237, .55)); }
+  .name h1 { font-size: 42px; font-weight: 900; letter-spacing: -1.5px; line-height: 1; }
+  .name h1 span { display: block; background: linear-gradient(90deg, #a78bfa, #22d3ee); -webkit-background-clip: text; color: transparent; }
+  .tag { font-size: 19px; line-height: 1.45; color: #a59fc0; }
+  .tag b { color: #fff; font-weight: 700; }
+
+  .kb { display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 16px; background: rgba(20, 16, 32, .85); border: 1px solid #2a2340; }
+  .row { display: flex; gap: 6px; }
+  .k { width: 29px; height: 29px; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+       font-size: 12px; font-weight: 700; color: #5f5a78; background: #17141f; border: 1px solid #2d2840; }
+  .k.o { color: #22d3ee; border: 1.5px dashed #22d3ee88; background: transparent; }
+  .k.a { color: #05202a; background: #22d3ee; border-color: #22d3ee; box-shadow: 0 0 14px #22d3eeaa; }
+  .k.v { color: #1a0b33; background: #a78bfa; border-color: #a78bfa; box-shadow: 0 0 14px #a78bfa99; }
+  .legend { display: flex; gap: 16px; font-size: 11px; color: #8d86ab; margin-top: 8px; padding-left: 2px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+</style>
+<div class="banner">
+  <div class="brand">
+    <div class="name">
+      <svg viewBox="0 0 512 512" aria-hidden="true">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed" /><stop offset="1" stop-color="#22d3ee" /></linearGradient></defs>
+        <rect width="512" height="512" rx="112" fill="url(#g)" />
+        <g fill="#0b0b12">
+          <ellipse cx="256" cy="330" rx="104" ry="86" />
+          <ellipse cx="146" cy="214" rx="38" ry="50" transform="rotate(-20 146 214)" />
+          <ellipse cx="216" cy="152" rx="38" ry="52" transform="rotate(-6 216 152)" />
+          <ellipse cx="296" cy="152" rx="38" ry="52" transform="rotate(6 296 152)" />
+          <ellipse cx="366" cy="214" rx="38" ry="50" transform="rotate(20 366 214)" />
+        </g>
+      </svg>
+      <h1>Southpaw<span>Binds</span></h1>
+    </div>
+    <p class="tag"><b>WASD was never for us.</b><br />Game controls, moved to the&nbsp;right.</p>
+  </div>
+  <div>
+    <div class="kb" id="kb"></div>
+    <div class="legend"><span><i style="border:1.5px dashed #22d3ee"></i>Game default</span><span><i style="background:#22d3ee"></i>Movement &amp; actions</span><span><i style="background:#a78bfa"></i>Weapon slots</span></div>
+  </div>
+</div>
+<script>
+  const rows = [['1','2','3','4','5','6','7','8','9','0','-'], ['Q','W','E','R','T','Y','U','I','O','P','['], ['A','S','D','F','G','H','J','K','L',';',"'"]];
+  const origin = new Set(['1','2','3','4','5','Q','W','E','R','F','A','S','D']);
+  const target = new Set(['O','K','L',';','I','P','U','J']);
+  const moved = new Set(['7','8','9','0','-']);
+  document.getElementById('kb').innerHTML = rows.map((r, i) =>
+    `<div class="row" style="padding-left:${i * 10}px">${r.map(k =>
+      `<div class="k ${target.has(k) ? 'a' : moved.has(k) ? 'v' : origin.has(k) ? 'o' : ''}">${k}</div>`).join('')}</div>`).join('');
+</script>

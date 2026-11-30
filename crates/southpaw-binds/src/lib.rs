@@ -1,0 +1,16 @@
+// Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+pub mod cs2;
+pub mod discover;
+pub mod formats;
+pub mod game;
+pub mod keys;
+pub mod model;
+pub mod platform;
+pub mod profile;
+pub mod remap;
+pub mod safety;
+
+pub const PRESET_OKL: &str = include_str!("../../../definitions/profiles/right-hand-okl.toml");
+pub const GAME_CS2: &str = include_str!("../../../definitions/games/cs2.toml");

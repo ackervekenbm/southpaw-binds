@@ -1,0 +1,34 @@
+// Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+pub mod apply;
+pub mod backup;
+pub mod state;
+pub mod write;
+
+use crate::platform::guard::GuardError;
+use std::path::PathBuf;
+
+#[derive(Debug, thiserror::Error)]
+pub enum SafetyError {
+    #[error("io error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error(transparent)]
+    Guard(#[from] GuardError),
+    #[error("{0} changed since it was read; aborting")]
+    ChangedSinceRead(PathBuf),
+    #[error("verification failed: {0}")]
+    VerifyFailed(String),
+    #[error("no such backup: {0}")]
+    NoSuchBackup(String),
+    #[error("invalid backup: {0}")]
+    InvalidBackup(String),
+    #[error("{cause}; ROLLBACK ALSO FAILED ({rollback}); your files may be half-written, restore backup {backup_id} manually")]
+    RollbackFailed {
+        cause: String,
+        rollback: String,
+        backup_id: String,
+    },
+    #[error("json error: {0}")]
+    Json(String),
+}

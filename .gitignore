@@ -1,0 +1,5 @@
+target/
+.superpowers/
+
+# Private planning docs (spec, plan, notes, mockups) stay local
+docs/superpowers/

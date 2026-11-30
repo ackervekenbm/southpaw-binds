@@ -1,0 +1,20 @@
+name = "Right-hand OKL;"
+physical_layout = "ISO"
+relocation_preference = ["Quote","BracketLeft","BracketRight","Backslash","Enter","Backspace","Equal","Minus",
+  "ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Insert","Delete","Home","End","PageUp","PageDown",
+  "Numpad0","Numpad1","Numpad2","Numpad3","Numpad4","Numpad5","Numpad6","Numpad7","Numpad8","Numpad9"]
+
+mappings = [
+  { from = "KeyW", to = ["KeyO"] }, { from = "KeyA", to = ["KeyK"] }, { from = "KeyS", to = ["KeyL"] }, { from = "KeyD", to = ["Semicolon"] },
+  { from = "KeyQ", to = ["KeyI"] }, { from = "KeyE", to = ["KeyP"] }, { from = "KeyR", to = ["KeyU"] }, { from = "KeyF", to = ["KeyJ"] },
+  { from = "ShiftLeft", to = ["ShiftRight"] }, { from = "ControlLeft", to = ["ControlRight", "Slash"] },
+  { from = "Space", to = ["Space"] }, { from = "Tab", to = ["Tab", "Backspace"] },
+  { from = "Digit1", to = ["Digit7"] }, { from = "Digit2", to = ["Digit8"] }, { from = "Digit3", to = ["Digit9"] },
+  { from = "Digit4", to = ["Digit0"] }, { from = "Digit5", to = ["Minus"] },
+  { from = "Digit6", to = ["Equal"], suggested = true },
+  { from = "KeyT", to = ["KeyY"], suggested = true }, { from = "KeyG", to = ["KeyH"], suggested = true },
+  { from = "KeyB", to = ["KeyN"], suggested = true }, { from = "KeyV", to = ["KeyM"], suggested = true },
+  { from = "KeyZ", to = ["Comma"], suggested = true }, { from = "KeyX", to = ["Period"], suggested = true },
+  { from = "KeyC", to = ["Slash"], suggested = true }, { from = "CapsLock", to = ["Quote"], suggested = true },
+  { from = "AltLeft", to = ["AltRight"], suggested = true },
+]

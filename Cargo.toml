@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/southpaw-binds"]
+resolver = "2"

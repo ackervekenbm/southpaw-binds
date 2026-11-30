@@ -1,0 +1,27 @@
+[package]
+name = "southpaw-binds"
+version = "0.1.0"
+edition = "2021"
+description = "Rebinds game keys for left-handed play by editing the game's own config files."
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/ackervekenbm/southpaw-binds"
+
+[[bin]]
+name = "southpaw"
+path = "src/bin/southpaw.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "1.2"
+serde_json = "1"
+thiserror = "2"
+sha2 = "0.11"
+hex = "0.4"
+tempfile = "3"
+sysinfo = "0.40"
+dirs = "7"
+clap = { version = "4", features = ["derive"] }
+anyhow = "1"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"

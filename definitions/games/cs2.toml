@@ -1,0 +1,594 @@
+id = "cs2"
+name = "Counter-Strike 2"
+engine = "source2"
+steam_app_id = 730
+process_names = ["cs2.exe"]
+format = "source2_vcfg"
+key_semantics = "positional"
+supports_chords = false
+modifier_sided = true
+contexts = ["default"]
+fixed_keys = []
+forbidden_keys = []
+defaults = { file = "{steam_app_dir}/game/csgo/cfg/user_keys_default.vcfg" }
+
+files = [
+  { path = "{steam_userdata}/{steam_account}/730/local/cfg/cs2_user_keys_0_slot0.vcfg", role = "primary" },
+  { path = "{steam_userdata}/{steam_account}/730/local/cfg/cs2_user_keys_0_slot0.vcfg_lastclouded", role = "mirror" },
+  { path = "{steam_userdata}/{steam_account}/730/remote/cs2_user_keys.vcfg", role = "cloud" },
+]
+
+# shortcut: aliases live in the game file; move them to definitions/engines/source2.toml when a second Source 2 game is added.
+# engine key name = canonical KeyId. Non-word names must be quoted.
+[aliases]
+"a" = "KeyA"
+"b" = "KeyB"
+"c" = "KeyC"
+"d" = "KeyD"
+"e" = "KeyE"
+"f" = "KeyF"
+"g" = "KeyG"
+"h" = "KeyH"
+"i" = "KeyI"
+"j" = "KeyJ"
+"k" = "KeyK"
+"l" = "KeyL"
+"m" = "KeyM"
+"n" = "KeyN"
+"o" = "KeyO"
+"p" = "KeyP"
+"q" = "KeyQ"
+"r" = "KeyR"
+"s" = "KeyS"
+"t" = "KeyT"
+"u" = "KeyU"
+"v" = "KeyV"
+"w" = "KeyW"
+"x" = "KeyX"
+"y" = "KeyY"
+"z" = "KeyZ"
+"0" = "Digit0"
+"1" = "Digit1"
+"2" = "Digit2"
+"3" = "Digit3"
+"4" = "Digit4"
+"5" = "Digit5"
+"6" = "Digit6"
+"7" = "Digit7"
+"8" = "Digit8"
+"9" = "Digit9"
+"`" = "Backquote"
+"-" = "Minus"
+"=" = "Equal"
+"[" = "BracketLeft"
+"]" = "BracketRight"
+"\\" = "Backslash"
+"SEMICOLON" = "Semicolon"
+"'" = "Quote"
+"," = "Comma"
+"." = "Period"
+"/" = "Slash"
+"SPACE" = "Space"
+"TAB" = "Tab"
+"ENTER" = "Enter"
+"BACKSPACE" = "Backspace"
+"ESCAPE" = "Escape"
+"CAPSLOCK" = "CapsLock"
+"SHIFT" = "ShiftLeft"
+"RSHIFT" = "ShiftRight"
+"CTRL" = "ControlLeft"
+"RCTRL" = "ControlRight"
+"ALT" = "AltLeft"
+"RALT" = "AltRight"
+"LWIN" = "MetaLeft"
+"RWIN" = "MetaRight"
+"APP" = "ContextMenu"
+"INS" = "Insert"
+"DEL" = "Delete"
+"HOME" = "Home"
+"END" = "End"
+"PGUP" = "PageUp"
+"PGDN" = "PageDown"
+"UPARROW" = "ArrowUp"
+"DOWNARROW" = "ArrowDown"
+"LEFTARROW" = "ArrowLeft"
+"RIGHTARROW" = "ArrowRight"
+"F1" = "F1"
+"F2" = "F2"
+"F3" = "F3"
+"F4" = "F4"
+"F5" = "F5"
+"F6" = "F6"
+"F7" = "F7"
+"F8" = "F8"
+"F9" = "F9"
+"F10" = "F10"
+"F11" = "F11"
+"F12" = "F12"
+"MOUSE1" = "Mouse1"
+"MOUSE2" = "Mouse2"
+"MOUSE3" = "Mouse3"
+"MOUSE4" = "Mouse4"
+"MOUSE5" = "Mouse5"
+"MWHEELUP" = "WheelUp"
+"MWHEELDOWN" = "WheelDown"
+"KP_INS" = "Numpad0"
+"KP_END" = "Numpad1"
+"KP_DOWNARROW" = "Numpad2"
+"KP_PGDN" = "Numpad3"
+"KP_LEFTARROW" = "Numpad4"
+"KP_5" = "Numpad5"
+"KP_RIGHTARROW" = "Numpad6"
+"KP_HOME" = "Numpad7"
+"KP_UPARROW" = "Numpad8"
+"KP_PGUP" = "Numpad9"
+"KP_SLASH" = "NumpadDivide"
+"KP_MULTIPLY" = "NumpadMultiply"
+"KP_MINUS" = "NumpadSubtract"
+"KP_PLUS" = "NumpadAdd"
+"KP_ENTER" = "NumpadEnter"
+"KP_DEL" = "NumpadDecimal"
+"NUMLOCK" = "NumLock"
+"SCROLLLOCK" = "ScrollLock"
+"PAUSE" = "Pause"
+
+# slot11 = Zeus (author confirmed in-game); slot12 = healthshot by elimination, not yet seen in-game.
+
+[[actions]]
+id = "forward"
+internal = "+forward"
+label = "Forward"
+short = "Fwd"
+category = "movement"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "back"
+internal = "+back"
+label = "Back"
+short = "Back"
+category = "movement"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "left"
+internal = "+left"
+label = "Strafe left"
+short = "Left"
+category = "movement"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "right"
+internal = "+right"
+label = "Strafe right"
+short = "Right"
+category = "movement"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "jump"
+internal = "+jump"
+label = "Jump"
+short = "Jump"
+category = "movement"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "duck"
+internal = "+duck"
+label = "Crouch"
+short = "Crouch"
+category = "movement"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "sprint"
+internal = "+sprint"
+label = "Walk"
+short = "Walk"
+category = "movement"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "attack"
+internal = "+attack"
+label = "Fire"
+short = "Fire"
+category = "combat"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "attack2"
+internal = "+attack2"
+label = "Alt fire"
+short = "Alt fire"
+category = "combat"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "reload"
+internal = "+reload"
+label = "Reload"
+short = "Reload"
+category = "combat"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "lookatweapon"
+internal = "+lookatweapon"
+label = "Inspect"
+short = "Inspect"
+category = "weapons"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "drop"
+internal = "drop"
+label = "Drop weapon"
+short = "Drop"
+category = "weapons"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "lastinv"
+internal = "lastinv"
+label = "Last weapon"
+short = "Last wpn"
+category = "weapons"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "invnext"
+internal = "invnext"
+label = "Next weapon"
+short = "Next wpn"
+category = "weapons"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "invprev"
+internal = "invprev"
+label = "Previous weapon"
+short = "Prev wpn"
+category = "weapons"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "messagemode"
+internal = "messagemode"
+label = "Chat (all)"
+short = "Chat"
+category = "comms"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "messagemode2"
+internal = "messagemode2"
+label = "Chat (team)"
+short = "TeamChat"
+category = "comms"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "voicerecord"
+internal = "+voicerecord"
+label = "Voice"
+short = "Voice"
+category = "comms"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "radio"
+internal = "radio"
+label = "Radio"
+short = "Radio"
+category = "comms"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "radialradio"
+internal = "+radialradio"
+label = "Radial radio"
+short = "Radio 1"
+category = "comms"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "radialradio2"
+internal = "+radialradio2"
+label = "Radial radio 2"
+short = "Radio 2"
+category = "comms"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "player_ping"
+internal = "player_ping"
+label = "Ping"
+short = "Ping"
+category = "comms"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "spray_menu"
+internal = "+spray_menu"
+label = "Spray menu"
+short = "Spray"
+category = "comms"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "callvote"
+internal = "callvote"
+label = "Call vote"
+short = "Vote"
+category = "interface"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "cancelselect"
+internal = "cancelselect"
+label = "Menu / cancel"
+short = "Esc"
+category = "interface"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "jpeg"
+internal = "jpeg"
+label = "Screenshot"
+short = "Screen"
+category = "interface"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "slot1"
+internal = "slot1"
+label = "Primary"
+short = "Primary"
+category = "weapons"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "slot2"
+internal = "slot2"
+label = "Pistol"
+short = "Pistol"
+category = "weapons"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "slot3"
+internal = "slot3"
+label = "Knife"
+short = "Knife"
+category = "weapons"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "slot4"
+internal = "slot4"
+label = "Grenades"
+short = "Nades"
+category = "equipment"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "slot5"
+internal = "slot5"
+label = "Bomb"
+short = "Bomb"
+category = "equipment"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "slot6"
+internal = "slot6"
+label = "HE grenade"
+short = "HE"
+category = "equipment"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "slot7"
+internal = "slot7"
+label = "Flashbang"
+short = "Flash"
+category = "equipment"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "slot8"
+internal = "slot8"
+label = "Smoke"
+short = "Smoke"
+category = "equipment"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "slot9"
+internal = "slot9"
+label = "Decoy"
+short = "Decoy"
+category = "equipment"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "slot10"
+internal = "slot10"
+label = "Molotov"
+short = "Molly"
+category = "equipment"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "slot11"
+internal = "slot11"
+label = "Zeus"
+short = "Zeus"
+category = "equipment"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "slot12"
+internal = "slot12"
+label = "Healthshot (unverified)"
+short = "Slot 12"
+category = "equipment"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "switchhands"
+internal = "switchhands"
+label = "Switch hands"
+short = "Hands"
+category = "other"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "use"
+internal = "+use"
+label = "Use"
+short = "Use"
+category = "interface"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "show_loadout_toggle"
+internal = "show_loadout_toggle"
+label = "Show loadout"
+short = "Loadout"
+category = "interface"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "buymenu"
+internal = "buymenu"
+label = "Buy menu"
+short = "Buy"
+category = "interface"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "buyammo1"
+internal = "buyammo1"
+label = "Buy primary ammo"
+short = "Ammo 1"
+category = "interface"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "buyammo2"
+internal = "buyammo2"
+label = "Buy secondary ammo"
+short = "Ammo 2"
+category = "interface"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "autobuy"
+internal = "autobuy"
+label = "Autobuy"
+short = "Autobuy"
+category = "interface"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "rebuy"
+internal = "rebuy"
+label = "Rebuy"
+short = "Rebuy"
+category = "interface"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "sellbackall"
+internal = "sellbackall"
+label = "Sell back all"
+short = "Sell"
+category = "interface"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "teammenu"
+internal = "teammenu"
+label = "Team menu"
+short = "Team"
+category = "interface"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "showscores"
+internal = "+showscores"
+label = "Scoreboard"
+short = "Scores"
+category = "interface"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "toggleconsole"
+internal = "toggleconsole"
+label = "Console"
+short = "Console"
+category = "interface"
+context = "default"
+input_kind = "button"
+
+[[actions]]
+id = "cs_quit_prompt"
+internal = "cs_quit_prompt"
+label = "Quit"
+short = "Quit"
+category = "interface"
+context = "default"
+input_kind = "button"

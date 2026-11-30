@@ -1,0 +1,2 @@
+# Test fixtures are byte copies of real game files (CRLF and LF): never convert.
+crates/southpaw-binds/tests/fixtures/** -text

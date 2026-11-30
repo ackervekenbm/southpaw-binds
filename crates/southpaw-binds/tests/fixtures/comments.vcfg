@@ -1,0 +1,14 @@
+"config"
+{
+	"bindings"
+	{
+		// a comment
+			
+		"a"		"+left"
+		"\"  "slot7"
+	}
+	"analogbindings"
+	{
+		"MOUSE_X"		"yaw"
+	}
+}
