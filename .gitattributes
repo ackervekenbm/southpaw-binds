@@ -2,4 +2,4 @@
 crates/southpaw-binds/tests/fixtures/** -text
 
 # Embedded game definitions and presets: the same bytes on every platform.
-crates/southpaw-binds/definitions/** text eol=lf
+definitions/** text eol=lf
