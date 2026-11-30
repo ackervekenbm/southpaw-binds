@@ -5,7 +5,8 @@ use crate::model::BindKey;
 use serde::{Deserialize, Serialize};
 
 /// The base the ops replay on (spec 5.5).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
 #[serde(rename_all = "lowercase")]
 pub enum Start {
     /// translate(defaults, profile)

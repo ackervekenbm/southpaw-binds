@@ -13,6 +13,8 @@ pub mod platform;
 pub mod profile;
 pub mod remap;
 pub mod safety;
+#[doc(hidden)]
+pub mod testkit;
 
 pub const PRESET_OKL: &str = include_str!("../../../definitions/profiles/right-hand-okl.toml");
 pub const GAME_CS2: &str = include_str!("../../../definitions/games/cs2.toml");

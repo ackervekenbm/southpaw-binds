@@ -3010,8 +3010,11 @@ dependencies = [
 name = "southpaw-app"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "southpaw-binds",
  "tauri",
  "tauri-build",
+ "ts-rs",
  "webview2-com",
  "windows",
 ]

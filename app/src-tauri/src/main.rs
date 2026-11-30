@@ -7,11 +7,23 @@
 #[cfg(all(not(debug_assertions), not(feature = "custom-protocol")))]
 compile_error!("release builds need --features custom-protocol");
 
+mod commands;
+mod core;
 mod webview2;
+
+use std::sync::Mutex;
 
 fn main() {
     webview2::ensure_or_exit();
-    if let Err(e) = tauri::Builder::default().run(tauri::generate_context!()) {
+    let app = tauri::Builder::default()
+        // The CLI's data dir (SPB_DATA_DIR or <data dir>/Southpaw Binds): both share backups, state and overrides.
+        .manage(Mutex::new(crate::core::AppCore::new(None, None)))
+        .invoke_handler(tauri::generate_handler![
+            commands::open_game,
+            commands::choose_start,
+            commands::send_intent
+        ]);
+    if let Err(e) = app.run(tauri::generate_context!()) {
         // A windows-subsystem exe has no console, so a panic message would be lost.
         webview2::show_error(&format!("Southpaw Binds could not start.\n\n{e}"));
         std::process::exit(1);

@@ -1,0 +1,82 @@
+// Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//! Test support only: a fake Steam root with CS2 installed. Panics on failure, like a test.
+
+use std::path::{Path, PathBuf};
+
+// Embedded, not read from disk, so a cross-built test exe runs anywhere.
+const DEFAULTS: &str = include_str!("../tests/fixtures/user_keys_default.vcfg");
+const AUTHOR: &str = include_str!("../tests/fixtures/cs2_user_keys_author.vcfg");
+
+pub struct Env {
+    pub root: tempfile::TempDir,
+    pub data: tempfile::TempDir,
+}
+
+impl Env {
+    /// One account (42, MostRecent) with a Primary keys file.
+    pub fn new() -> Env {
+        let e = Env {
+            root: tempfile::tempdir().unwrap(),
+            data: tempfile::tempdir().unwrap(),
+        };
+        let r = e.root.path();
+        e.w(&r.join("config/loginusers.vdf"), "\"users\"\n{\n\t\"76561197960265770\"\n\t{\n\t\t\"PersonaName\"\t\"Me\"\n\t\t\"MostRecent\"\t\"1\"\n\t}\n}\n");
+        let esc = r.to_string_lossy().replace('\\', "\\\\");
+        e.w(
+            &r.join("steamapps/libraryfolders.vdf"),
+            &format!("\"libraryfolders\"\n{{\n\t\"0\"\n\t{{\n\t\t\"path\"\t\"{esc}\"\n\t}}\n}}\n"),
+        );
+        e.w(
+            &r.join("steamapps/appmanifest_730.acf"),
+            "\"AppState\" { \"installdir\" \"CS\" }",
+        );
+        e.w(
+            &r.join("steamapps/common/CS/game/csgo/cfg/user_keys_default.vcfg"),
+            DEFAULTS,
+        );
+        e.w(&e.primary(), AUTHOR);
+        e
+    }
+    pub fn primary(&self) -> PathBuf {
+        self.root
+            .path()
+            .join("userdata/42/730/local/cfg/cs2_user_keys_0_slot0.vcfg")
+    }
+    pub fn cloud(&self) -> PathBuf {
+        self.root
+            .path()
+            .join("userdata/42/730/remote/cs2_user_keys.vcfg")
+    }
+    pub fn mirror(&self) -> PathBuf {
+        self.root
+            .path()
+            .join("userdata/42/730/local/cfg/cs2_user_keys_0_slot0.vcfg_lastclouded")
+    }
+    pub fn w(&self, p: &Path, s: &str) {
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, s).unwrap();
+    }
+    /// Accounts 42 and 43, no MostRecent; 43 has the latest login. Both get a Primary.
+    pub fn two_accounts(&self) {
+        let r = self.root.path();
+        self.w(&r.join("config/loginusers.vdf"), "\"users\"\n{\n\"76561197960265770\"\n{\n\"PersonaName\" \"A\"\n\"Timestamp\" \"100\"\n}\n\"76561197960265771\"\n{\n\"PersonaName\" \"B\"\n\"Timestamp\" \"200\"\n}\n}\n");
+        self.w(
+            &r.join("userdata/43/730/local/cfg/cs2_user_keys_0_slot0.vcfg"),
+            AUTHOR,
+        );
+    }
+    /// Like `two_accounts`, but without timestamps, so no account can be picked.
+    pub fn two_accounts_unpicked(&self) {
+        self.two_accounts();
+        self.w(&self.root.path().join("config/loginusers.vdf"),
+            "\"users\"\n{\n\"76561197960265770\"\n{\n\"PersonaName\" \"A\"\n}\n\"76561197960265771\"\n{\n\"PersonaName\" \"B\"\n}\n}\n");
+    }
+}
+
+impl Default for Env {
+    fn default() -> Env {
+        Env::new()
+    }
+}
