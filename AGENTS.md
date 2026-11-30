@@ -38,8 +38,14 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
+These cover the core crate only (the default member). WSL has no WebKitGTK, so
+`--workspace` cannot run locally: the app's own tests run through the Windows
+test exe (see below), and CI `check` runs clippy and tests with `--workspace`,
+which also covers `southpaw-app`.
+
 **Verification for every change is all three, on Linux, plus the tests on
-Windows** (the CI `windows` job, or locally as below).
+Windows** (the CI `windows` job, or locally as below). UI changes also run
+`npm run check && npm test && npm run build` in `app/ui`.
 
 ### Windows from WSL
 
@@ -217,8 +223,8 @@ gh issue create --title "<what>" --body "..."   # → gives an issue number
 - Every `updates:` entry in `.github/dependabot.yml` assigns its PRs to
   `ackervekenbm` (`assignees`), so each Dependabot PR notifies the maintainer.
   Keep it on any entry you add.
-- Dependabot bumps cargo and npm (`app/ui`) (grouped, weekly) and GitHub Actions (pinned to commit
-  SHAs). `Cargo.lock` is committed; CI builds with `--locked`.
+- Dependabot bumps cargo and npm (`app/ui`), each grouped and weekly, and
+  GitHub Actions (pinned to commit SHAs). `Cargo.lock` is committed; CI builds with `--locked`.
 - Dependabot security alerts and security updates are on; a security update
   opens its own PR outside the weekly group. CodeQL (default setup) scans
   every PR.
