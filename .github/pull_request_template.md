@@ -10,6 +10,7 @@ Fixes #
   - [ ] `cargo fmt --check`
   - [ ] `cargo clippy --all-targets -- -D warnings`
   - [ ] `cargo test` (Linux)
+  - [ ] `npm run check / test / build` (`app/ui`)
   - [ ] Tests on Windows (CI `windows`, or the zigbuild test exe)
   - [ ] Tests added or updated
 - [ ] 🎮 Real game files
