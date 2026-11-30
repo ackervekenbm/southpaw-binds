@@ -8,7 +8,9 @@ the `southpaw` CLI, Counter-Strike 2 only. The editor (Tauri 2 + Svelte) is next
 
 ## Layout
 
-One Cargo workspace, one crate: `crates/southpaw-binds/`.
+One Cargo workspace: the core crate `crates/southpaw-binds/` (the default
+member, so plain `cargo` commands build and test only it) and the desktop app
+`app/src-tauri/` (`southpaw-app`). The core never depends on Tauri.
 
 | Path | What |
 |---|---|
@@ -25,6 +27,8 @@ One Cargo workspace, one crate: `crates/southpaw-binds/`.
 | `src/bin/southpaw.rs` | The CLI |
 | `definitions/` | Embedded profile presets and game definitions |
 | `docs/games/` | Verified facts per game (file locations, sync behaviour, quirks) |
+| `app/src-tauri/` | `southpaw-app`: the thin Tauri 2 shell (window, WebView2 check, commands) |
+| `app/ui/` | The UI: Svelte 5 + TypeScript + Vite. It only renders and sends intents |
 
 ## Build, lint, verify
 
@@ -52,6 +56,44 @@ cargo zigbuild --target x86_64-pc-windows-gnu --tests --message-format=json
 A Linux build refuses to write under `/mnt/`: real-PC commands always use the
 Windows exe.
 
+## Desktop app
+
+The editor is a Tauri 2 app: `app/src-tauri` (Rust) loads `app/ui` (Svelte).
+All logic stays in Rust. On Linux the app crate needs WebKitGTK, so in WSL it
+is built for Windows only, with the same Zig toolchain as above plus
+`zig-rc`: a small wrapper in `~/.local/bin` that makes `zig rc` look like
+`llvm-rc`, so Tauri's Windows resources (icon, manifest) compile without
+`windres` or sudo:
+
+```sh
+#!/bin/sh
+case " $* " in *" /? "*|*" -V "*) echo "OVERVIEW: Resource Converter (zig rc)"; echo "  /no-preprocess"; exit 0;; esac
+for a in "$@"; do
+  [ "$a" = "/no-preprocess" ] && a="/:no-preprocess"
+  set -- "$@" "$a"; shift
+done
+exec "$HOME/.local/bin/zig" rc /:output-format coff "$@"
+```
+
+```bash
+cd app/ui && npm ci && npm run check && npm run build && cd ../..   # UI → app/ui/dist
+export RC_x86_64_pc_windows_gnu=zig-rc
+scripts/dev-windows.sh          # dev loop: Vite on :5173 + debug exe that loads it (hot reload)
+cargo zigbuild -p southpaw-app --release --features tauri/custom-protocol --target x86_64-pc-windows-gnu
+target/x86_64-pc-windows-gnu/release/southpaw-app.exe              # runs on Windows via interop
+cargo-zigbuild clippy -p southpaw-app --all-targets --target x86_64-pc-windows-gnu -- -D warnings
+cargo zigbuild -p southpaw-app --tests --target x86_64-pc-windows-gnu   # then run the test exe
+```
+
+- Without `--features tauri/custom-protocol` (which the Tauri CLI adds for
+  `tauri build`), any build, release included, loads `devUrl` instead of the
+  bundled `app/ui/dist`.
+- The `gnu` exe needs `WebView2Loader.dll` beside it (the build puts it
+  there). This is a dev build only; release builds are MSVC on CI, with the VC
+  runtime linked statically (`staticVCRuntime`, on by default).
+- Before Tauri starts, `webview2::ensure_or_exit` checks for the WebView2
+  runtime; without it a message box links the download and the app exits 1.
+
 ## Real game files (MANDATORY)
 
 - Tests never touch a real Steam install or the real data folder. They build a
@@ -67,16 +109,18 @@ Windows exe.
 
 ## Copyright headers
 
-The licence is AGPL-3.0-or-later (`LICENSE`). Every tracked `.rs` and `.mjs`
-file starts with
+The licence is AGPL-3.0-or-later (`LICENSE`). Every tracked `.rs`, `.mjs`,
+`.ts`, `.svelte` and `.css` file carries these two lines within its first four
+lines, in the file's own comment style (`//`, `/* */` or `<!-- -->`):
 
 ```rust
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 ```
 
-(after a shebang in scripts). `cargo test` runs `tests/headers.rs`, which fails
-on a file without it.
+`cargo test` runs `tests/headers.rs`, which fails on a file without them
+(`node_modules`, `dist`, `target` and the generated `app/ui/src/lib/bindings/`
+are skipped).
 
 ## CI
 

@@ -1,0 +1,15 @@
+/* Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm) */
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+:root {
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  padding: 2rem;
+}

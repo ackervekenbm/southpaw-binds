@@ -1,3 +1,4 @@
 [workspace]
-members = ["crates/southpaw-binds"]
+members = ["crates/southpaw-binds", "app/src-tauri"]
+default-members = ["crates/southpaw-binds"]
 resolver = "2"
