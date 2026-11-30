@@ -19,6 +19,7 @@
     try {
       vm = await call()
       needsStart = false
+      error = null
     } catch (e) {
       error = String(e)
     }
@@ -52,6 +53,7 @@
   })
 
   function onkeydown(e: KeyboardEvent) {
+    if (e.key === 'Escape') return drag.cancel()
     if (!e.ctrlKey || !vm) return
     const t = e.target as HTMLElement | null
     if (t?.closest('input, textarea, [contenteditable]')) return
@@ -72,6 +74,8 @@
   onauxclick={noNav}
   onpointermove={drag.move}
   onpointerup={drag.up}
+  onpointercancel={drag.cancel}
+  onblur={drag.cancel}
 />
 
 <main>

@@ -89,4 +89,29 @@ describe('createDrag', () => {
     drag.up(ev(70, 10))
     expect(ghost.hide).toHaveBeenCalled()
   })
+
+  it('cancel_ends_the_drag', () => {
+    const ghost = { show: vi.fn(), move: vi.fn(), hide: vi.fn() }
+    const onDrop = vi.fn()
+    const onClick = vi.fn()
+    const drag = createDrag({ threshold: 4, hitTest: () => 'KeyH', onDrop, onClick, ghost })
+    drag.down(ev(10, 10), spaceJump)
+    drag.move(ev(60, 10))
+    drag.cancel()
+    expect(ghost.hide).toHaveBeenCalled()
+    drag.up(ev(60, 10))
+    expect(onDrop).not.toHaveBeenCalled()
+    expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it('ignores_up_from_another_pointer_or_button', () => {
+    const { drag, onDrop } = setup(() => 'KeyH')
+    drag.down({ ...ev(10, 10), button: 0 }, spaceJump)
+    drag.move(ev(60, 10))
+    drag.up({ ...ev(60, 10), pointerId: 2, button: 0 })
+    drag.up({ ...ev(60, 10), button: 2 })
+    expect(onDrop).not.toHaveBeenCalled()
+    drag.up({ ...ev(60, 10), button: 0 })
+    expect(onDrop).toHaveBeenCalledOnce()
+  })
 })

@@ -12,6 +12,7 @@ export interface PointerLike {
   clientY: number
   altKey: boolean
   pointerId: number
+  button?: number
   target?: unknown // an Element in the app; a stub with setPointerCapture in tests
 }
 
@@ -52,13 +53,21 @@ function domGhost(): Ghost {
 
 export function createDrag(opts: DragOptions) {
   const ghost = opts.ghost ?? (typeof document === 'undefined' ? undefined : domGhost())
-  let active: { source: DragSource; label: string; x: number; y: number; dragging: boolean } | null = null
+  let active: {
+    source: DragSource
+    label: string
+    x: number
+    y: number
+    pointerId: number
+    button?: number
+    dragging: boolean
+  } | null = null
 
   return {
     down(e: PointerLike, source: DragSource, label: string = source.command) {
       const target = e.target as { setPointerCapture?(id: number): void } | null | undefined
       target?.setPointerCapture?.(e.pointerId)
-      active = { source, label, x: e.clientX, y: e.clientY, dragging: false }
+      active = { source, label, x: e.clientX, y: e.clientY, pointerId: e.pointerId, button: e.button, dragging: false }
     },
     move(e: PointerLike) {
       if (!active) return
@@ -68,7 +77,7 @@ export function createDrag(opts: DragOptions) {
       ghost?.show(e.clientX, e.clientY, active.label)
     },
     up(e: PointerLike) {
-      if (!active) return
+      if (!active || e.pointerId !== active.pointerId || e.button !== active.button) return
       const { source, dragging } = active
       active = null
       if (!dragging) return opts.onClick(source)
@@ -76,6 +85,11 @@ export function createDrag(opts: DragOptions) {
       const target = opts.hitTest(e.clientX, e.clientY)
       if (target === null || (source.kind === 'key' && target === source.key)) return
       opts.onDrop(source, target, e.altKey)
+    },
+    /** Pointer cancelled, window blurred or Escape: drop nothing. */
+    cancel() {
+      ghost?.hide()
+      active = null
     },
   }
 }
