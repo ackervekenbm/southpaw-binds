@@ -17,8 +17,16 @@ pub struct Displacement {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayReason {
+    /// Its key was taken by a translated action and no relocation key was free.
     Displaced,
+    /// An edit moved another action onto its key.
+    Bumped,
+    /// The user cleared its key.
+    Cleared,
+    /// Every profile target for its key is forbidden or missing.
     NoAllowedTarget,
+    /// A definition action that has no key.
+    UnboundByDefault,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -26,6 +34,8 @@ pub struct TrayItem {
     pub context: String,
     pub command: String,
     pub reason: TrayReason,
+    /// Where remap would have relocated it (displaced items only).
+    pub suggestion: Option<KeyId>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -67,6 +77,7 @@ pub fn translate(defaults: &BindingSet, profile: &Profile, game: &GameDef) -> Re
                 context: ctx.clone(),
                 command: cmd.clone(),
                 reason: TrayReason::NoAllowedTarget,
+                suggestion: None,
             }),
             Target::Unmapped => untranslated.push((ctx, key, cmd)),
         }
@@ -100,6 +111,7 @@ pub fn translate(defaults: &BindingSet, profile: &Profile, game: &GameDef) -> Re
                 context: ctx.clone(),
                 command: cmd.clone(),
                 reason: TrayReason::Displaced,
+                suggestion: to.clone(),
             }),
         }
         r.displaced.push(Displacement {

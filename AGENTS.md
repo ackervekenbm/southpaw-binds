@@ -19,6 +19,7 @@ member, so plain `cargo` commands build and test only it) and the desktop app
 | `src/game.rs` | Game definitions (`definitions/games/*.toml`): files, aliases, actions, labels |
 | `src/model.rs` | `BindKey`, `BindingSet`, `diff` |
 | `src/remap.rs` | `translate`: profile + defaults → bindings, displaced actions, tray |
+| `src/editor/` | Editor session: override ops on the base, tray, suggestions (✦), edits (✎), undo/redo |
 | `src/formats/` | Lossless parsers/writers (`kv1.rs` tokenizer, `source2_vcfg.rs`) |
 | `src/discover/` | Steam root, accounts (`loginusers.vdf`), libraries |
 | `src/platform/` | Path templates, process guard, the `/mnt/` write refusal |
