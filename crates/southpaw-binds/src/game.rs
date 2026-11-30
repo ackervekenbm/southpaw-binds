@@ -3,7 +3,7 @@
 
 use crate::keys::{KeyId, Layout};
 use crate::model::BindKey;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 
 #[derive(Debug, thiserror::Error)]
@@ -51,7 +51,8 @@ pub enum Defaults {
     Inline(Vec<InlineBinding>),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
 #[serde(rename_all = "lowercase")]
 pub enum Category {
     Movement,
