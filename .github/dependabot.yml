@@ -22,6 +22,12 @@ updates:
       npm:
         patterns:
           - '*'
+    ignore:
+      # TypeScript majors can outrun svelte-check's peer range and leave the weekly
+      # group uninstallable. Revisit when svelte-check supports the new major.
+      - dependency-name: 'typescript'
+        update-types:
+          - 'version-update:semver-major'
   - package-ecosystem: github-actions
     directory: /
     assignees:
