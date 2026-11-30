@@ -1,15 +1,73 @@
 /* Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm) */
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 
+/* shortcut: one dark palette; plan 1b brings the real themes. */
 :root {
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
-  color-scheme: light dark;
+  color-scheme: dark;
+  --bg: #16181d;
+  --fg: #e6e8ee;
+  --muted: #8b91a0;
+  --cap: #2a2e37;
+  --cap-empty: #1f2229;
+  --moved: #2f4a6b;
+  --suggested: #5a4a1f;
+  --edited: #2f5a3f;
+  --accent: #e0a63a;
+  --danger: #7a2a2a;
 }
 
 body {
   margin: 0;
+  background: var(--bg);
+  color: var(--fg);
 }
 
 main {
   padding: 2rem;
+}
+
+.row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.summary {
+  color: var(--muted);
+  margin-right: auto;
+}
+
+.banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  background: var(--danger);
+  padding: 0.5rem 0.8rem;
+  border-radius: 6px;
+  margin-bottom: 1rem;
+}
+
+.banner button {
+  background: none;
+  border: 0;
+  color: inherit;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+/* Follows the pointer during a drag; pointer-events none so hit-testing sees the key below. */
+.drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 10;
+  background: var(--accent);
+  color: #111;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
 }

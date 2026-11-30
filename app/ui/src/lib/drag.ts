@@ -1,0 +1,81 @@
+// Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// Pointer drag as a framework-free state machine (HTML5 drag-and-drop is unreliable in WebView2).
+
+export type DragSource =
+  | { kind: 'key'; key: string; command: string; context: string }
+  | { kind: 'tray'; command: string; context: string }
+
+export interface PointerLike {
+  clientX: number
+  clientY: number
+  altKey: boolean
+  pointerId: number
+  target?: unknown // an Element in the app; a stub with setPointerCapture in tests
+}
+
+export interface Ghost {
+  show(x: number, y: number, label: string): void
+  move(x: number, y: number): void
+  hide(): void
+}
+
+export interface DragOptions {
+  threshold: number
+  hitTest(x: number, y: number): string | null
+  onDrop(source: DragSource, targetKey: string, alt: boolean): void
+  onClick(source: DragSource): void
+  ghost?: Ghost
+}
+
+/** The key under a point: the nearest element with `data-key`. */
+export function keyAt(x: number, y: number): string | null {
+  const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-key]')
+  return el?.dataset.key ?? null
+}
+
+function domGhost(): Ghost {
+  const el = document.createElement('div')
+  el.className = 'drag-ghost'
+  const place = (x: number, y: number) => (el.style.transform = `translate(${x + 8}px, ${y + 8}px)`)
+  return {
+    show(x, y, label) {
+      el.textContent = label
+      place(x, y)
+      document.body.append(el)
+    },
+    move: place,
+    hide: () => el.remove(),
+  }
+}
+
+export function createDrag(opts: DragOptions) {
+  const ghost = opts.ghost ?? (typeof document === 'undefined' ? undefined : domGhost())
+  let active: { source: DragSource; label: string; x: number; y: number; dragging: boolean } | null = null
+
+  return {
+    down(e: PointerLike, source: DragSource, label: string = source.command) {
+      const target = e.target as { setPointerCapture?(id: number): void } | null | undefined
+      target?.setPointerCapture?.(e.pointerId)
+      active = { source, label, x: e.clientX, y: e.clientY, dragging: false }
+    },
+    move(e: PointerLike) {
+      if (!active) return
+      if (active.dragging) return ghost?.move(e.clientX, e.clientY)
+      if (Math.hypot(e.clientX - active.x, e.clientY - active.y) < opts.threshold) return
+      active.dragging = true
+      ghost?.show(e.clientX, e.clientY, active.label)
+    },
+    up(e: PointerLike) {
+      if (!active) return
+      const { source, dragging } = active
+      active = null
+      if (!dragging) return opts.onClick(source)
+      ghost?.hide()
+      const target = opts.hitTest(e.clientX, e.clientY)
+      if (target === null || (source.kind === 'key' && target === source.key)) return
+      opts.onDrop(source, target, e.altKey)
+    },
+  }
+}
