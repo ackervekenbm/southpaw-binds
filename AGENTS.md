@@ -38,8 +38,14 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
+These cover the core crate only (the default member). WSL has no WebKitGTK, so
+`--workspace` cannot run locally: the app's own tests run through the Windows
+test exe (see below), and CI `check` runs clippy and tests with `--workspace`,
+which also covers `southpaw-app`.
+
 **Verification for every change is all three, on Linux, plus the tests on
-Windows** (the CI `windows` job, or locally as below).
+Windows** (the CI `windows` job, or locally as below). UI changes also run
+`npm run check && npm test && npm run build` in `app/ui`.
 
 ### Windows from WSL
 
@@ -127,10 +133,16 @@ are skipped).
 ## CI
 
 - `.github/workflows/ci.yml`, on every PR and on `main`:
-  - job `check` (Ubuntu): `cargo fmt --check`, `cargo clippy --all-targets
-    --locked -- -D warnings`, `cargo test --locked`;
-  - job `windows`: `cargo test --locked`, then a release build uploaded as the
-    `southpaw-windows` artifact.
+  - job `check` (Ubuntu): installs the WebKitGTK packages and Node 22, runs
+    `npm ci`, `npm run check`, `npm test`, `npm run build` in `app/ui`, then
+    `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked --
+    -D warnings`, `cargo test --workspace --locked`;
+  - job `windows`: `cargo test --locked`, `npm ci && npm run build` in
+    `app/ui`, the CLI release build (artifact `southpaw-windows`), then the app
+    release build (`cargo build -p southpaw-app --release --locked --features
+    custom-protocol`, artifact `southpaw-app-windows`). A `dumpbin /dependents`
+    step fails the job if the exe imports `vcruntime140` (the VC runtime must be
+    static).
 - `check` and `windows` are the required checks. Actions are pinned by SHA,
   version in a comment.
 
@@ -211,8 +223,8 @@ gh issue create --title "<what>" --body "..."   # → gives an issue number
 - Every `updates:` entry in `.github/dependabot.yml` assigns its PRs to
   `ackervekenbm` (`assignees`), so each Dependabot PR notifies the maintainer.
   Keep it on any entry you add.
-- Dependabot bumps cargo (grouped, weekly) and GitHub Actions (pinned to commit
-  SHAs). `Cargo.lock` is committed; CI builds with `--locked`.
+- Dependabot bumps cargo and npm (`app/ui`), each grouped and weekly, and
+  GitHub Actions (pinned to commit SHAs). `Cargo.lock` is committed; CI builds with `--locked`.
 - Dependabot security alerts and security updates are on; a security update
   opens its own PR outside the weekly group. CodeQL (default setup) scans
   every PR.

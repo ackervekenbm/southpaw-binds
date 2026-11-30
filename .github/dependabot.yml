@@ -11,6 +11,17 @@ updates:
       cargo:
         patterns:
           - '*'
+  - package-ecosystem: npm
+    directory: /app/ui
+    assignees:
+      - ackervekenbm
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm:
+        patterns:
+          - '*'
   - package-ecosystem: github-actions
     directory: /
     assignees:
