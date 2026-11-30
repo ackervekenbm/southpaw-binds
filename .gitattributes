@@ -1,2 +1,5 @@
 # Test fixtures are byte copies of real game files (CRLF and LF): never convert.
 crates/southpaw-binds/tests/fixtures/** -text
+
+# Embedded game definitions and presets: the same bytes on every platform.
+definitions/** text eol=lf

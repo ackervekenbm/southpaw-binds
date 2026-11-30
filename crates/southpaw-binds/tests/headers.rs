@@ -31,7 +31,10 @@ fn every_source_file_has_the_licence_header() {
     let missing: Vec<_> = files
         .iter()
         .filter(|p| {
-            let text = std::fs::read_to_string(p).unwrap_or_default();
+            // Windows checkouts may convert line endings to CRLF.
+            let text = std::fs::read_to_string(p)
+                .unwrap_or_default()
+                .replace("\r\n", "\n");
             // Scripts may start with a shebang line.
             let body = text
                 .strip_prefix("#!")
