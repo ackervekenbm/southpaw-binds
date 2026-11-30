@@ -58,6 +58,11 @@ jobs:
       - name: Run tests
         run: cargo test --workspace --locked
 
+      - name: Generated TS bindings are up to date
+        run: |
+          git diff --exit-code app/ui/src/lib/bindings
+          test -z "$(git status --porcelain app/ui/src/lib/bindings)"
+
   # The tool's real home: registry lookup, MoveFileEx replace and process names
   # only get exercised here.
   windows:

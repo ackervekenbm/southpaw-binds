@@ -22,6 +22,7 @@ sysinfo = "0.40"
 dirs = "7"
 clap = { version = "4", features = ["derive"] }
 anyhow = "1"
+ts-rs = { version = "12", features = ["serde-compat"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"

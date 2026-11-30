@@ -9,8 +9,10 @@ use crate::keys::{KeyId, Layout};
 
 /// One key cap. `x`, `y`, `w`, `h` are in quarter-key units. ISO Enter has `h == 8` and the
 /// width of its top part.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
 pub struct Cap {
+    #[ts(type = "string")]
     pub key: KeyId,
     pub x: u16,
     pub y: u16,
