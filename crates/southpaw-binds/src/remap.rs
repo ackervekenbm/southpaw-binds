@@ -15,7 +15,8 @@ pub struct Displacement {
     pub to: Option<KeyId>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
 pub enum TrayReason {
     /// Its key was taken by a translated action and no relocation key was free.
     Displaced,

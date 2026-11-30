@@ -15,6 +15,8 @@ type Action = (String, String);
 pub struct Session {
     game: GameDef,
     profile: Profile,
+    defaults: BindingSet,
+    current: BindingSet,
     base: BindingSet,
     /// Fresh start only; Keep has no suggestions and nothing displaced.
     remap: Option<Remap>,
@@ -39,10 +41,14 @@ impl Session {
             Start::Fresh => Some(translate(&defaults, &profile, &game)),
             Start::Keep => None,
         };
-        let base = remap.as_ref().map_or(current, |r| r.bindings.clone());
+        let base = remap
+            .as_ref()
+            .map_or_else(|| current.clone(), |r| r.bindings.clone());
         let mut s = Session {
             game,
             profile,
+            defaults,
+            current,
             base,
             remap,
             overrides,
@@ -329,6 +335,23 @@ impl Session {
             _ => 1,
         });
         items
+    }
+
+    pub fn game(&self) -> &GameDef {
+        &self.game
+    }
+
+    pub fn current(&self) -> &BindingSet {
+        &self.current
+    }
+
+    pub fn defaults(&self) -> &BindingSet {
+        &self.defaults
+    }
+
+    /// Actions remap moved off their default key; 0 in Keep mode.
+    pub fn displaced_count(&self) -> usize {
+        self.remap.as_ref().map_or(0, |r| r.displaced.len())
     }
 
     pub fn overrides(&self) -> &Overrides {
