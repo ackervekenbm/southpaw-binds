@@ -60,6 +60,16 @@ describe('createDrag', () => {
     expect(onDrop).not.toHaveBeenCalled()
   })
 
+  // Pointer capture makes the browser click the source cap after any drop; only onClick selects.
+  it('drag_then_release_does_not_click', () => {
+    const { drag, onDrop, onClick } = setup(() => 'Space')
+    drag.down(ev(10, 10), spaceJump)
+    drag.move(ev(60, 10))
+    drag.up(ev(10, 10))
+    expect(onClick).not.toHaveBeenCalled()
+    expect(onDrop).not.toHaveBeenCalled()
+  })
+
   it('drop_on_own_key_does_nothing', () => {
     const { drag, onDrop, onClick } = setup(() => 'Space')
     drag.down(ev(10, 10), spaceJump)

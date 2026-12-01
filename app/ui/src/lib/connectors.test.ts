@@ -1,0 +1,37 @@
+// Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import { describe, expect, it } from 'vitest'
+import type { KeyView } from './bindings/KeyView'
+import type { ViewModel } from './bindings/ViewModel'
+import { capCentre, connector, editable } from './connectors'
+import fresh from './fixtures/fresh.json'
+
+const vm = fresh as unknown as ViewModel
+
+describe('connectors', () => {
+  it('moved_action_gets_one_segment', () => {
+    // KeyW is at (10, 10) and KeyO at (38, 10), both 4×4 quarter-units.
+    expect(connector(vm, 'default', '+forward')).toEqual([{ from: { x: 12, y: 12 }, to: { x: 40, y: 12 } }])
+  })
+
+  it('unchanged_action_has_none', () => {
+    expect(connector(vm, 'default', '+jump')).toEqual([])
+  })
+
+  it('undrawn_key_has_none', () => {
+    const actions = vm.actions.map((r) => (r.command === '+forward' ? { ...r, keys: ['raw:mouse9'] } : r))
+    expect(connector({ ...vm, actions }, 'default', '+forward')).toEqual([])
+  })
+
+  it('cap_centre_of_iso_enter_is_its_box_centre', () => {
+    expect(capCentre({ key: 'Enter', x: 55, y: 10, w: 5, h: 8 })).toEqual({ x: 57.5, y: 14 })
+  })
+
+  it('defaults_mode_sends_nothing', () => {
+    const kv = vm.keys.find((k) => k.key === 'KeyO') as KeyView
+    expect(editable('defaults', kv)).toBe(false)
+    expect(editable('edit', undefined)).toBe(false)
+    expect(editable('edit', kv)).toBe(true)
+  })
+})

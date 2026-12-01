@@ -5,6 +5,7 @@
   import { onMount } from 'svelte'
   import { chooseStart, openGame, send } from './lib/api'
   import type { Intent } from './lib/bindings/Intent'
+  import type { KeyView } from './lib/bindings/KeyView'
   import type { Start } from './lib/bindings/Start'
   import type { ViewModel } from './lib/bindings/ViewModel'
   import { createDrag, keyAt } from './lib/drag'
@@ -28,7 +29,28 @@
       error = String(e)
     }
   }
-  const act = (intent: Intent) => run(() => send(intent))
+  let selected = $state<string | null>(null)
+  // Any Undo, and any other intent that succeeds, makes the undo toast stale.
+  async function act(intent: Intent) {
+    if (intent.kind === 'Undo') dismissToast()
+    await run(() => send(intent))
+    if (!error) dismissToast()
+  }
+
+  // Undo toast after a Clear: 5 s, and a newer toast replaces the older one.
+  let toast = $state<string | null>(null)
+  let toastTimer: ReturnType<typeof setTimeout> | undefined
+  function dismissToast() {
+    clearTimeout(toastTimer)
+    toast = null
+  }
+  async function clear(kv: KeyView) {
+    await act({ kind: 'Clear', context: kv.context, key: kv.key })
+    if (error) return
+    clearTimeout(toastTimer)
+    toast = `Cleared ${kv.label}`
+    toastTimer = setTimeout(() => (toast = null), 5000)
+  }
   const start = (s: Start) => run(() => chooseStart(s))
 
   onMount(async () => {
@@ -53,7 +75,9 @@
         to,
         swap: alt,
       }),
-    onClick: () => {},
+    onClick: (source) => {
+      if (source.kind === 'key') selected = source.key
+    },
   })
 
   function onkeydown(e: KeyboardEvent) {
@@ -99,9 +123,33 @@
       <button onclick={() => start('keep')}>Keep my current setup</button>
     </div>
   {:else if vm}
-    <Keyboard {vm} {mode} onpick={drag.down} onclear={(kv) => act({ kind: 'Clear', context: kv.context, key: kv.key })} />
+    <Keyboard {vm} {mode} bind:selected onpick={drag.down} onclear={clear} />
     <Tray tray={vm.tray} onpick={(...a) => mode === 'edit' && drag.down(...a)} />
   {:else if !error}
     <p>Loading…</p>
   {/if}
+
+  {#if toast}
+    <div class="toast" role="status">
+      <span>{toast}</span> · <button onclick={() => act({ kind: 'Undo' })}>Undo</button>
+    </div>
+  {/if}
 </Shell>
+
+<style>
+  .toast {
+    position: fixed;
+    bottom: 1.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    box-shadow: var(--glow);
+    padding: 0.5rem 0.9rem;
+  }
+</style>
