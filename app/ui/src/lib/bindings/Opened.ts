@@ -2,4 +2,8 @@
 import type { AccountView } from "./AccountView";
 import type { ViewModel } from "./ViewModel";
 
-export type Opened = { "kind": "NeedsStart", accounts: Array<AccountView>, } | { "kind": "Ready" } & ViewModel;
+export type Opened = { "kind": "PickAccount", accounts: Array<AccountView>, } | { "kind": "NeedsStart", accounts: Array<AccountView>, 
+/**
+ * The "Which file counts?" check has recorded this account's file (spec 8.4).
+ */
+file_confirmed: boolean, } | { "kind": "Ready" } & ViewModel;

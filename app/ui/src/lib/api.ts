@@ -11,15 +11,21 @@ import type { IntentResult } from './bindings/IntentResult'
 import type { Opened } from './bindings/Opened'
 import type { PreviewView } from './bindings/PreviewView'
 import type { Start } from './bindings/Start'
+import type { WhichFileDone } from './bindings/WhichFileDone'
 import * as mock from './mock'
 
 export const preview = !('__TAURI_INTERNALS__' in window)
 
 // shortcut: the fixture ships in the app bundle too (~36 KB); lazy-import it if size matters.
 export const openGame = (account?: number) =>
-  preview ? mock.openGame() : invoke<Opened>('open_game', { account: account ?? null })
+  preview ? mock.openGame(account) : invoke<Opened>('open_game', { account: account ?? null })
 export const chooseStart = (start: Start) =>
   preview ? mock.chooseStart() : invoke<IntentResult>('choose_start', { start })
 export const send = (intent: Intent) => (preview ? mock.send(intent) : invoke<IntentResult>('send_intent', { intent }))
 export const previewApply = () => (preview ? mock.previewApply() : invoke<PreviewView>('preview_apply'))
 export const apply = (token: string) => (preview ? mock.apply() : invoke<Applied>('apply', { token }))
+export const restart = (start: Start) =>
+  preview ? mock.chooseStart() : invoke<IntentResult>('restart', { start })
+export const forgetAccount = () => (preview ? Promise.resolve() : invoke<void>('forget_account'))
+export const whichFileStart = () => (preview ? Promise.resolve() : invoke<void>('which_file_start'))
+export const whichFileFinish = () => (preview ? mock.whichFileFinish() : invoke<WhichFileDone>('which_file_finish'))

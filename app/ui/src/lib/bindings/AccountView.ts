@@ -4,4 +4,8 @@ export type AccountView = { id: number, persona: string | null,
 /**
  * The account the game was opened for.
  */
-picked: boolean, };
+picked: boolean, 
+/**
+ * Steam's most recent login.
+ */
+latest: boolean, };

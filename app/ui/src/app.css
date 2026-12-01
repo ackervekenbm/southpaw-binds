@@ -82,3 +82,58 @@ button[aria-current='page'] {
   border-radius: 999px;
   font-size: 0.8rem;
 }
+
+/* First-run screens: account picker, start choice, "Which file counts?". */
+.first-run {
+  max-width: 44rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.first-run h2 {
+  font-size: 1.2rem;
+  margin: 0;
+}
+.first-run p {
+  margin: 0;
+}
+.first-run .steps {
+  font-size: 1.1rem;
+  color: var(--accent);
+}
+.first-run code {
+  word-break: break-all;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 1.2rem 1.4rem;
+  text-align: left;
+  font-size: 1.05rem;
+}
+.muted {
+  color: var(--muted);
+}
+.card .tag {
+  font-size: 0.75rem;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+}
+.first-run .primary:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.first-run .warning {
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+}

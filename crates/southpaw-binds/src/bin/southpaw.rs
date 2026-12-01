@@ -3,7 +3,7 @@
 
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Args, Parser, Subcommand};
-use southpaw_binds::cs2::{self, Cs2Env, Plan, PreviewWarning};
+use southpaw_binds::cs2::{self, Cs2Env, Plan, PreviewWarning, WhichFileResult};
 use southpaw_binds::discover::steam::{parse_loginusers, PickedBy};
 use southpaw_binds::editor::Start;
 use southpaw_binds::formats::source2_vcfg::{read_bindings, Vcfg};
@@ -249,37 +249,23 @@ fn status(e: &Cs2Env) -> Result<()> {
 }
 
 fn which_file(e: &Cs2Env, step: &Step) -> Result<()> {
-    let snap = e
-        .data_dir
-        .join("games")
-        .join(&e.game.id)
-        .join("which-file.json");
-    let cands = cs2::candidates(e);
-    let paths: Vec<PathBuf> = cands.iter().map(|(_, p)| p.clone()).collect();
     match step {
         Step::Start => {
-            std::fs::create_dir_all(snap.parent().unwrap())?;
-            std::fs::write(&snap, serde_json::to_string(&state::snapshot(&paths))?)?;
+            cs2::which_file_start(e)?;
             println!("now change one binding in CS2, quit the game, then run: southpaw which-file finish");
         }
         Step::Finish => {
-            let before = serde_json::from_str(
-                &std::fs::read_to_string(&snap).context("run `which-file start` first")?,
-            )?;
-            let changed = state::changed(&before, &state::snapshot(&paths));
+            let (changed, recorded) = match cs2::which_file_finish(e)? {
+                WhichFileResult::Confirmed { path, changed } => (changed, Some(path)),
+                WhichFileResult::NothingChanged => (vec![], None),
+                WhichFileResult::Several { paths } | WhichFileResult::OnlyCopies { paths } => {
+                    (paths, None)
+                }
+            };
             for c in &changed {
                 println!("changed: {}", c.display());
             }
-            let authoritative: Vec<_> = cands
-                .iter()
-                .filter(|(r, p)| {
-                    *r != southpaw_binds::game::FileRole::Mirror && changed.contains(p)
-                })
-                .collect();
-            if let [(_, p)] = authoritative.as_slice() {
-                let mut st = state::load_state(&e.data_dir, &e.game.id)?;
-                st.authoritative_files.insert(e.ctx.account_id, p.clone());
-                state::save_state(&e.data_dir, &e.game.id, &st)?;
+            if let Some(p) = recorded {
                 println!("authoritative: {}", p.display());
             } else {
                 println!("authoritative NOT recorded: {} file(s) changed (need exactly one primary/cloud file): {}",

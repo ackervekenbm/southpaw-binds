@@ -2,8 +2,17 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script lang="ts">
+  import type { Start } from './bindings/Start'
   import { applyTheme, CATEGORIES, loadTheme, saveTheme, THEMES, type ThemeId } from './themes'
+
+  // Both are off until a game is open.
+  let {
+    onrestart,
+    onswitch,
+    open,
+  }: { onrestart: (s: Start) => void; onswitch: () => void; open: boolean } = $props()
   let theme = $state(loadTheme(() => localStorage))
+  let confirming = $state(false)
 
   function pick(id: ThemeId) {
     theme = id
@@ -11,6 +20,23 @@
     applyTheme(id, document.documentElement)
   }
 </script>
+
+<fieldset>
+  <legend>This game</legend>
+  {#if confirming}
+    <p>Start over from a new starting point? Your current edits are kept as a backup copy.</p>
+    <div class="row">
+      <button onclick={() => onrestart('fresh')}>Start fresh from the game's defaults</button>
+      <button onclick={() => onrestart('keep')}>Keep my current bindings</button>
+      <button onclick={() => (confirming = false)}>Cancel</button>
+    </div>
+  {:else}
+    <div class="row">
+      <button disabled={!open} onclick={() => (confirming = true)}>Change starting point…</button>
+      <button onclick={onswitch}>Switch Steam account…</button>
+    </div>
+  {/if}
+</fieldset>
 
 <fieldset>
   <legend>Theme</legend>
@@ -31,6 +57,14 @@
     border-radius: var(--radius);
     padding: 1rem 1.25rem;
     max-width: 28rem;
+    margin-bottom: 1rem;
+  }
+  fieldset p {
+    margin: 0 0 0.8rem;
+  }
+  fieldset .row {
+    flex-wrap: wrap;
+    margin: 0;
   }
   legend {
     padding: 0 0.4rem;

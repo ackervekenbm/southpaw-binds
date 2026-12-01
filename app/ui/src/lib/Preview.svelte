@@ -11,7 +11,16 @@
   // Both sides share a cap legend; the diff must still tell left Ctrl from right Ctrl.
   const name = (k: string) => (/^(Control|Shift|Meta)(Left|Right)$/.test(k) ? `${k.includes('Left') ? 'L' : 'R'} ` : '') + keyName(k)
 
-  let { onback, onapplied }: { onback: () => void; onapplied: (a: Applied) => void } = $props()
+  let {
+    onback,
+    onapplied,
+    firstRun = null,
+  }: {
+    onback: () => void
+    onapplied: (a: Applied) => void
+    // After the first-run flow: the summary line and its two buttons (spec 7).
+    firstRun?: { inTray: number; suggestions: boolean; onacceptall: () => Promise<void> } | null
+  } = $props()
 
   let pv = $state<PreviewView | null>(null)
   let error = $state<string | null>(null)
@@ -80,6 +89,27 @@
         {w.text}
       </p>
     {/each}
+
+    {#if firstRun}
+      <p class="summary">
+        {pv.rows.length === 1 ? '1 binding will change.' : `${pv.rows.length} bindings will change.`}
+        {firstRun.inTray === 1 ? '1 action has no key yet.' : firstRun.inTray > 1 ? `${firstRun.inTray} actions have no key yet.` : ''}
+      </p>
+      <div class="row intro">
+        <button
+          disabled={busy || !firstRun.suggestions}
+          onclick={async () => {
+            busy = true
+            await firstRun.onacceptall()
+            await load()
+            busy = false
+          }}
+        >
+          Apply all suggestions
+        </button>
+        <button onclick={onback}>Fine-tune in editor</button>
+      </div>
+    {/if}
 
     {#if pv.rows.length === 0}
       <p class="empty">Nothing to apply — the file already matches</p>
@@ -151,6 +181,10 @@
     background: var(--danger);
     border-color: var(--danger);
   }
+  .summary {
+    font-size: 1.05rem;
+    color: var(--accent);
+  }
   .empty {
     color: var(--accent);
   }
@@ -204,6 +238,10 @@
   .row {
     margin-top: auto;
     padding-top: 1rem;
+  }
+  .row.intro {
+    margin-top: 0;
+    padding-top: 0;
   }
   .primary {
     border-color: var(--accent);
