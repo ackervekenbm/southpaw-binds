@@ -5,10 +5,12 @@
 // In a plain browser they fall back to the read-only fixture in mock.ts.
 
 import { invoke } from '@tauri-apps/api/core'
+import type { Applied } from './bindings/Applied'
 import type { Intent } from './bindings/Intent'
+import type { IntentResult } from './bindings/IntentResult'
 import type { Opened } from './bindings/Opened'
+import type { PreviewView } from './bindings/PreviewView'
 import type { Start } from './bindings/Start'
-import type { ViewModel } from './bindings/ViewModel'
 import * as mock from './mock'
 
 export const preview = !('__TAURI_INTERNALS__' in window)
@@ -17,5 +19,7 @@ export const preview = !('__TAURI_INTERNALS__' in window)
 export const openGame = (account?: number) =>
   preview ? mock.openGame() : invoke<Opened>('open_game', { account: account ?? null })
 export const chooseStart = (start: Start) =>
-  preview ? mock.chooseStart() : invoke<ViewModel>('choose_start', { start })
-export const send = (intent: Intent) => (preview ? mock.send(intent) : invoke<ViewModel>('send_intent', { intent }))
+  preview ? mock.chooseStart() : invoke<IntentResult>('choose_start', { start })
+export const send = (intent: Intent) => (preview ? mock.send(intent) : invoke<IntentResult>('send_intent', { intent }))
+export const previewApply = () => (preview ? mock.previewApply() : invoke<PreviewView>('preview_apply'))
+export const apply = (token: string) => (preview ? mock.apply() : invoke<Applied>('apply', { token }))

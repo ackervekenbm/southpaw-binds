@@ -21,7 +21,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::open_game,
             commands::choose_start,
-            commands::send_intent
+            commands::send_intent,
+            commands::preview_apply,
+            commands::apply
         ]);
     if let Err(e) = app.run(tauri::generate_context!()) {
         // A windows-subsystem exe has no console, so a panic message would be lost.
