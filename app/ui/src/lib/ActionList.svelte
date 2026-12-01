@@ -200,8 +200,7 @@
     padding: 0 0.5rem;
     font-size: 0.75rem;
   }
-  .pill.InTray,
-  .pill.Unbound {
+  .pill.InTray {
     border-color: var(--danger);
   }
   .pill.Suggested,

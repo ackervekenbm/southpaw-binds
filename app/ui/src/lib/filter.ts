@@ -9,9 +9,10 @@ export type Query = { text: string; category: Category | null; only: Only }
 
 const ONLY: Record<Only, (r: ActionRow) => boolean> = {
   all: () => true,
-  unbound: (r) => r.status === 'Unbound' || r.status === 'InTray',
+  unbound: (r) => r.status === 'InTray',
   suggested: (r) => r.status === 'Suggested',
-  issues: (r) => r.status === 'InTray',
+  // Unbound by default is the game's own choice, not a problem the remap made.
+  issues: (r) => r.status === 'InTray' && r.tray_reason !== 'UnboundByDefault',
 }
 
 /** Rows matching the search text (label, command, any key or its keycap `label`), the category and the "only" filter. */

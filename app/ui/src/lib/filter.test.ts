@@ -6,13 +6,13 @@ import type { ActionRow } from './bindings/ActionRow'
 import { filterRows } from './filter'
 import { capLabel } from './labels'
 
-const row = (command: string, label: string, keys: string[], status = 'Unchanged', category = 'other') =>
-  ({ context: 'default', command, label, short: label, category, default_keys: keys, keys, status }) as ActionRow
+const row = (command: string, label: string, keys: string[], status = 'Unchanged', category = 'other', tray_reason: string | null = null) =>
+  ({ context: 'default', command, label, short: label, category, default_keys: keys, keys, status, tray_reason }) as ActionRow
 const rows = [
   row('+jump', 'Jump', ['Space'], 'Moved', 'movement'),
-  row('buy', 'Buy menu', ['KeyB'], 'InTray', 'interface'),
+  row('buy', 'Buy menu', ['KeyB'], 'InTray', 'interface', 'Displaced'),
   row('shot', 'Screenshot', ['raw:F13'], 'Unchanged'),
-  row('drop', 'Drop weapon', [], 'Unbound', 'weapons'),
+  row('drop', 'Drop weapon', [], 'InTray', 'weapons', 'UnboundByDefault'),
   row('use', 'Use', ['KeyE'], 'Suggested', 'combat'),
   row('next', 'Next weapon', ['BracketRight'], 'Unchanged', 'weapons'),
 ]
@@ -30,7 +30,7 @@ describe('filterRows', () => {
     expect(cmds(filterRows(rows, { ...all, category: 'weapons' }))).toEqual(['drop', 'next'])
   })
 
-  it('issues_are_tray_rows', () => {
+  it('issues_are_tray_rows_not_unbound_by_default', () => {
     expect(cmds(filterRows(rows, { ...all, only: 'issues' }))).toEqual(['buy'])
     expect(cmds(filterRows(rows, { ...all, only: 'unbound' }))).toEqual(['buy', 'drop'])
     expect(cmds(filterRows(rows, { ...all, only: 'suggested' }))).toEqual(['use'])

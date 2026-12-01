@@ -38,7 +38,7 @@ member, so plain `cargo` commands build and test only it) and the desktop app
 | `app/ui/src/lib/Settings.svelte` | The theme picker |
 | `app/ui/src/lib/themes.ts`, `colour.ts` | Themes (Neon, High Contrast) as CSS-variable sets in `localStorage` `spb.theme`, applied in `main.ts`; `themes.test.ts` checks WCAG contrast and CVD-safe category colours |
 | `app/ui/src/lib/api.ts` | Wrappers for the Tauri commands (`openGame`, `chooseStart`, `send`); outside Tauri they use `mock.ts` |
-| `app/ui/src/lib/mock.ts`, `fixtures/` | Browser preview: `npm run dev` in a plain browser shows `fixtures/fresh.json` read-only. The fixture is written by `cargo test` (`writes_ui_fixture`); never edit by hand |
+| `app/ui/src/lib/mock.ts`, `fixtures/` | Browser preview: `npm run dev` in a plain browser shows `fixtures/fresh.json` read-only, or `fixtures/edited.json` (raw bind, multi-key row, ✎ key, displaced chip with a fix, undo) with `?fixture=edited`. Both are written by `cargo test` (`writes_ui_fixture`, `writes_edited_ui_fixture` in `view.rs`); never edit by hand |
 | `app/ui/src/lib/drag.ts` | Framework-free pointer drag (threshold, hit-test on `data-key`, ghost); Vitest in `drag.test.ts` |
 | `app/ui/src/lib/Keyboard.svelte`, `Cap.svelte`, `MousePanel.svelte`, `mouse.ts`, `Tray.svelte`, `tray.ts` | The keyboard, with the mouse panel (`MOUSE_CAPS`: Mouse1–5, wheel) right of it in one coordinate space and overlay; `Cap.svelte` is the shared single-cap rendering and handlers (fit to width via `--u`; category colour when changed, ✦/✎ badges, dashed outline on an inert default key; hover/focus/select raises an action's caps and draws its connector; Delete or right-click clears; read-only game defaults view) and the tray strip (`trayChips`: scrolling chips in Rust order with a reason tag, ⚠ on displaced, and a one-click "→ key ✦ fix" that sends a Move) |
 | `app/ui/src/lib/ActionList.svelte`, `KeyPicker.svelte`, `filter.ts`, `capture.ts`, `keys.ts` | The collapsible action drawer under the tray (`localStorage` `spb.drawer`): a table of every action (`filterRows`: search, category, all/unbound/suggested/issues), a row click or Enter highlights its keys, **Assign** captures the next key by physical code or mouse button (`captureKey`, `mouseCapture`, `wheelCapture`) and moves the row's first key, **Pick…** offers keys capture can't see. `routeKey` is the pure window keydown/keyup router: capture takes a non-modifier on keydown and a lone modifier on its release (no chords in CS2), then swallows every key until all are released; otherwise Escape, Ctrl+Z/Y. Vitest in `filter.test.ts`, `capture.test.ts`, `keys.test.ts` |
@@ -173,9 +173,10 @@ are skipped).
     custom-protocol`, artifact `southpaw-app-windows`). A `dumpbin /dependents`
     step fails the job if the exe imports `vcruntime140` (the VC runtime must be
     static).
-- The `check` job also fails on drift: after the tests it runs
-  `git diff --exit-code app/ui/src/lib/bindings` (and requires no untracked
-  files there), so commit the ts-rs bindings that `cargo test` regenerates.
+- The `check` job also fails on drift: it deletes the generated files, runs
+  the tests, then runs `git diff --exit-code app/ui/src/lib/bindings
+  app/ui/src/lib/fixtures` (and requires no untracked files there), so commit
+  the ts-rs bindings and the UI fixtures that `cargo test` regenerates.
 - `check` and `windows` are the required checks. Actions are pinned by SHA,
   version in a comment.
 

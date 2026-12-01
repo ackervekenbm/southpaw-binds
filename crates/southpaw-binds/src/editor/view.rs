@@ -43,7 +43,6 @@ pub enum RowStatus {
     Moved,
     Suggested,
     Edited,
-    Unbound,
     InTray,
 }
 
@@ -59,6 +58,8 @@ pub struct ActionRow {
     pub default_keys: Vec<String>,
     pub keys: Vec<String>,
     pub status: RowStatus,
+    /// Why the action is in the tray; None when it has a key.
+    pub tray_reason: Option<TrayReason>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -167,15 +168,16 @@ fn action_rows(session: &Session, keys: &[KeyView], tray: &[TrayView]) -> Vec<Ac
                     ks.push(k.key.clone());
                 }
             }
-            let status = if tray
+            let tray_reason = tray
                 .iter()
-                .any(|t| t.context == context && t.command == command)
-            {
+                .find(|t| t.context == context && t.command == command)
+                .map(|t| t.reason);
+            // An action with no key is always in the tray.
+            let status = if tray_reason.is_some() {
                 RowStatus::InTray
             } else {
                 match own.iter().map(|k| k.status).max_by_key(|s| strength(*s)) {
-                    None => RowStatus::Unbound,
-                    Some(KeyStatus::Unchanged) => RowStatus::Unchanged,
+                    None | Some(KeyStatus::Unchanged) => RowStatus::Unchanged,
                     Some(KeyStatus::Moved) => RowStatus::Moved,
                     Some(KeyStatus::Suggested) => RowStatus::Suggested,
                     Some(KeyStatus::Edited) => RowStatus::Edited,
@@ -191,6 +193,7 @@ fn action_rows(session: &Session, keys: &[KeyView], tray: &[TrayView]) -> Vec<Ac
                 default_keys: default_keys(session, context, command),
                 keys: ks,
                 status,
+                tray_reason,
             }
         })
         .collect();
@@ -391,14 +394,42 @@ mod tests {
         assert_eq!(j["keys"][0]["category"], "other");
     }
 
+    fn write_fixture(name: &str, v: &ViewModel) {
+        let json = serde_json::to_string_pretty(v).unwrap() + "\n";
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../app/ui/src/lib/fixtures")
+            .join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, json).unwrap();
+    }
+
     /// The browser preview's data (app/ui/src/lib/mock.ts); CI checks it for drift.
     #[test]
     fn writes_ui_fixture() {
-        let json = serde_json::to_string_pretty(&vm(&fresh())).unwrap() + "\n";
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../app/ui/src/lib/fixtures/fresh.json");
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, json).unwrap();
+        write_fixture("fresh.json", &vm(&fresh()));
+    }
+
+    /// `?fixture=edited`: a raw bind, a multi-key row, an Edited key, a Displaced chip with a fix,
+    /// and an undo step.
+    #[test]
+    fn writes_edited_ui_fixture() {
+        let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
+        let mut d = read_bindings(&Vcfg::parse(fx("user_keys_default.vcfg")).unwrap(), &g);
+        d.insert(D, BindKey::Raw("JOY1".into()), "say gg".into());
+        d.insert(D, BindKey::Raw("L_TRIGGER".into()), "+attack2".into());
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let mut s = Session::new(g, p, d.clone(), d, Overrides::new(Start::Fresh));
+        assert!(s.move_command(D, "+jump", None, k("F7"), false));
+        assert!(s.clear(D, k("Quote")));
+        let v = vm(&s);
+        assert_eq!(row(&v, "say gg").keys, ["raw:JOY1"]);
+        assert!(row(&v, "+attack2").keys.len() > 1);
+        assert_eq!(key(&v, "F7").status, KeyStatus::Edited);
+        let t = v.tray.iter().find(|t| t.command == "buyammo1").unwrap();
+        assert_eq!(t.reason, TrayReason::Displaced);
+        assert_eq!(t.suggestion.as_deref(), Some("Quote"));
+        assert!(v.can_undo);
+        write_fixture("edited.json", &v);
     }
 
     fn row<'a>(v: &'a ViewModel, command: &str) -> &'a ActionRow {
@@ -424,7 +455,11 @@ mod tests {
 
     #[test]
     fn unbound_by_default_is_in_tray_row() {
-        assert_eq!(row(&vm(&fresh()), "callvote").status, RowStatus::InTray);
+        let v = vm(&fresh());
+        let r = row(&v, "callvote");
+        assert_eq!(r.status, RowStatus::InTray);
+        assert_eq!(r.tray_reason, Some(TrayReason::UnboundByDefault));
+        assert_eq!(row(&v, "+forward").tray_reason, None);
     }
 
     #[test]

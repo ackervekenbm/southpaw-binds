@@ -57,7 +57,10 @@
       </span>
       <button disabled={!vm.can_undo} onclick={() => act({ kind: 'Undo' })} title="Ctrl+Z">Undo</button>
       <button disabled={!vm.can_redo} onclick={() => act({ kind: 'Redo' })} title="Ctrl+Y">Redo</button>
-      <button disabled={!vm.keys.some((k) => k.status === 'Suggested')} onclick={() => act({ kind: 'AcceptAll' })}>
+      <button
+        disabled={!vm.keys.some((k) => k.status === 'Suggested') && !vm.tray.some((t) => t.reason === 'Displaced' && t.suggestion)}
+        onclick={() => act({ kind: 'AcceptAll' })}
+      >
         Apply all suggestions
       </button>
       <button
