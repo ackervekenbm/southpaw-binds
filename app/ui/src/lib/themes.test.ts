@@ -34,17 +34,25 @@ describe('themes', () => {
 
   it('unknown_theme_falls_back', () => {
     const store = (v: string | null) => ({ getItem: vi.fn(() => v) })
-    expect(loadTheme(store('vaporwave'))).toBe('neon')
-    expect(loadTheme(store(null))).toBe('neon')
-    expect(loadTheme(store('constructor'))).toBe('neon')
+    expect(loadTheme(() => store('vaporwave'))).toBe('neon')
+    expect(loadTheme(() => store(null))).toBe('neon')
+    expect(loadTheme(() => store('constructor'))).toBe('neon')
     const s = store('high-contrast')
-    expect(loadTheme(s)).toBe('high-contrast')
+    expect(loadTheme(() => s)).toBe('high-contrast')
     expect(s.getItem).toHaveBeenCalledWith('spb.theme')
+  })
+
+  it('blocked_storage_falls_back', () => {
+    const blocked = () => {
+      throw new DOMException('denied', 'SecurityError')
+    }
+    expect(loadTheme(blocked)).toBe('neon')
+    expect(() => saveTheme(blocked, 'neon')).not.toThrow()
   })
 
   it('save_and_apply', () => {
     const storage = { setItem: vi.fn() }
-    saveTheme(storage, 'high-contrast')
+    saveTheme(() => storage, 'high-contrast')
     expect(storage.setItem).toHaveBeenCalledWith('spb.theme', 'high-contrast')
     const setProperty = vi.fn()
     applyTheme('neon', { style: { setProperty } } as unknown as HTMLElement)

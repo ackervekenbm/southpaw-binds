@@ -4,7 +4,7 @@
 <script lang="ts">
   import type { ViewModel } from './bindings/ViewModel'
   import type { DragSource } from './drag'
-  import { capLabel } from './labels'
+  import { keyName } from './labels'
   import type { Selection } from './selection'
   import type { Mode } from './Shell.svelte'
   import { trayChips } from './tray'
@@ -45,8 +45,13 @@
         </button>
         {#if c.fix}
           {@const fix = c.fix}
-          <button class="fix" disabled={mode !== 'edit'} onclick={() => onfix(c.context, c.command, fix)}>
-            → {capLabel(fix) ?? fix} ✦ fix
+          <button
+            class="fix"
+            disabled={mode !== 'edit'}
+            aria-label="Fix {c.label}: move to {keyName(fix)}"
+            onclick={() => onfix(c.context, c.command, fix)}
+          >
+            → {keyName(fix)} ✦ fix
           </button>
         {/if}
       </span>
@@ -95,6 +100,10 @@
     border: 0;
     padding: 0.2rem 0.7rem;
     white-space: nowrap;
+  }
+  /* Inside the ring: the chip's overflow:hidden clips an outside one. */
+  button:focus-visible {
+    outline-offset: -2px;
   }
   .grab {
     cursor: grab;

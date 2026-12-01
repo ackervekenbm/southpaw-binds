@@ -7,6 +7,6 @@ import App from './App.svelte'
 import { applyTheme, loadTheme } from './lib/themes'
 
 // Before mount, so the first paint is already themed.
-applyTheme(loadTheme(localStorage), document.documentElement)
+applyTheme(loadTheme(() => localStorage), document.documentElement)
 
 export default mount(App, { target: document.getElementById('app')! })

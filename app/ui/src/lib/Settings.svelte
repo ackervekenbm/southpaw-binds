@@ -3,11 +3,11 @@
 
 <script lang="ts">
   import { applyTheme, CATEGORIES, loadTheme, saveTheme, THEMES, type ThemeId } from './themes'
-  let theme = $state(loadTheme(localStorage))
+  let theme = $state(loadTheme(() => localStorage))
 
   function pick(id: ThemeId) {
     theme = id
-    saveTheme(localStorage, id)
+    saveTheme(() => localStorage, id)
     applyTheme(id, document.documentElement)
   }
 </script>

@@ -82,12 +82,23 @@ export const THEMES: Record<ThemeId, { name: string; vars: Record<string, string
   },
 }
 
-export function loadTheme(storage: Pick<Storage, 'getItem'>): ThemeId {
-  const id = storage.getItem(KEY)
-  return id && Object.hasOwn(THEMES, id) ? (id as ThemeId) : 'neon'
+// Storage is a getter: reading `localStorage` itself throws when site data is blocked.
+export function loadTheme(storage: () => Pick<Storage, 'getItem'>): ThemeId {
+  try {
+    const id = storage().getItem(KEY)
+    return id && Object.hasOwn(THEMES, id) ? (id as ThemeId) : 'neon'
+  } catch {
+    return 'neon'
+  }
 }
 
-export const saveTheme = (storage: Pick<Storage, 'setItem'>, id: ThemeId) => storage.setItem(KEY, id)
+export function saveTheme(storage: () => Pick<Storage, 'setItem'>, id: ThemeId) {
+  try {
+    storage().setItem(KEY, id)
+  } catch {
+    // Storage off: the theme lasts this session only.
+  }
+}
 
 export function applyTheme(id: ThemeId, el: HTMLElement) {
   for (const [name, value] of Object.entries(THEMES[id].vars)) el.style.setProperty(name, value)

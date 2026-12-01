@@ -7,7 +7,7 @@
   import type { KeyView } from './bindings/KeyView'
   import { editable } from './connectors'
   import type { DragSource } from './drag'
-  import { capLabel } from './labels'
+  import { keyName } from './labels'
   import type { Mode } from './Shell.svelte'
 
   type Shown = { label: string; context: string; short: string; category: string; status?: KeyStatus }
@@ -45,7 +45,7 @@
 
   const badge: Record<KeyStatus, string> = { Unchanged: '', Moved: '', Suggested: '✦', Edited: '✎' }
   let s = $derived(shown[0])
-  let legend = $derived(capLabel(cap.key) ?? cap.key)
+  let legend = $derived(keyName(cap.key))
 
   function onkeydown(e: KeyboardEvent) {
     if (e.key !== 'Enter' && e.key !== ' ') return
@@ -167,13 +167,17 @@
     border-radius: var(--radius) 0 0 var(--radius);
     background: inherit;
   }
+  /* Scale with the key size (--u is 9–16px), within readable bounds. */
   .legend {
-    font-size: 0.65rem;
+    font-size: clamp(9px, calc(var(--u) * 0.95), 13px);
   }
   .short {
-    font-size: 0.75rem;
+    font-size: clamp(10px, calc(var(--u) * 1.1), 15px);
     font-weight: 600;
     line-height: 1.1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .badge {
     position: absolute;

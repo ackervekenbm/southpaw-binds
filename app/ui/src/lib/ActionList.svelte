@@ -7,7 +7,7 @@
   import type { ViewModel } from './bindings/ViewModel'
   import { filterRows, type Only } from './filter'
   import KeyPicker from './KeyPicker.svelte'
-  import { capLabel } from './labels'
+  import { capLabel, keyName } from './labels'
   import { rowOf, type Selection } from './selection'
   import type { Mode } from './Shell.svelte'
   import { CATEGORIES } from './themes'
@@ -74,7 +74,6 @@
     select(r)
     if (e.key === 'Enter' && mode === 'edit') onassign(r)
   }
-  const keyName = (k: string) => (k.startsWith('raw:') ? k.slice(4) : (capLabel(k) ?? k))
   const STATUS: Record<string, string> = { InTray: 'in tray' }
 </script>
 
@@ -182,7 +181,8 @@
   th,
   td {
     padding: 0.25rem 0.5rem;
-    border-bottom: 1px solid var(--cap);
+    /* Not --cap: it equals --bg in High Contrast. */
+    border-bottom: 1px solid var(--muted);
   }
   tbody tr {
     cursor: pointer;
@@ -199,7 +199,7 @@
   }
   kbd {
     font: inherit;
-    background: var(--cap);
+    background: var(--cap-unchanged);
     border-radius: 3px;
     padding: 0 0.3rem;
     margin-right: 0.2rem;
