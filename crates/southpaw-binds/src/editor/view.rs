@@ -95,6 +95,16 @@ pub struct ViewModel {
     pub summary: Summary,
     pub can_undo: bool,
     pub can_redo: bool,
+    /// Set by the app on open; `None` when this account never applied or the backup is gone.
+    pub file_state: Option<FileStateView>,
+}
+
+/// How the game file compares with the last apply, and how many slots differ from what was written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
+pub struct FileStateView {
+    pub kind: crate::safety::state::FileState,
+    pub differences: u32,
 }
 
 pub(crate) fn key_str(k: &BindKey) -> String {
@@ -265,6 +275,7 @@ pub fn view(session: &Session, layout: Layout) -> ViewModel {
         tray,
         can_undo: session.can_undo(),
         can_redo: session.can_redo(),
+        file_state: None,
     }
 }
 

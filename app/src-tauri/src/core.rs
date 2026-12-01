@@ -9,12 +9,13 @@ use southpaw_binds::cs2::{self, Cs2Env, PreviewWarning, WhichFileResult};
 use southpaw_binds::discover::steam::{
     parse_loginusers, pick_account, steam_root, PickedBy, SteamUser,
 };
-use southpaw_binds::editor::{store, view, Overrides, Session, Start, ViewModel};
-use southpaw_binds::keys::KeyId;
+use southpaw_binds::editor::{store, FileStateView, Overrides, Session, Start, ViewModel};
+use southpaw_binds::keys::{KeyId, Layout};
 use southpaw_binds::model::{BindKey, BindingSet};
 use southpaw_binds::platform::guard::{self, GuardError, Warning};
 use southpaw_binds::profile::Profile;
-use southpaw_binds::safety::state::load_state;
+use southpaw_binds::safety::state::{load_state, FileState};
+use southpaw_binds::safety::SafetyError;
 use std::fmt::Display;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
@@ -72,6 +73,9 @@ pub enum Intent {
     Undo,
     Redo,
     Reset,
+    /// Takes over the bindings changed in game since the last apply; refused unless the file
+    /// is ChangedExternally.
+    ImportExternal,
 }
 
 /// The view after a change, with the error if saving the edits failed: the change itself stands.
@@ -164,6 +168,8 @@ struct Game {
     session: Option<Session>,
     /// The last save failed, so the next intent saves even if it changes nothing.
     dirty: bool,
+    /// The file against the last apply, for the banner; cleared once imported.
+    file_state: Option<FileStateView>,
 }
 
 impl Game {
@@ -175,6 +181,26 @@ impl Game {
             self.current.clone(),
             overrides,
         )
+    }
+}
+
+/// The editor's view, with the file state the app keeps beside the session.
+fn view(s: &Session, layout: Layout, file_state: Option<FileStateView>) -> ViewModel {
+    ViewModel {
+        file_state,
+        ..southpaw_binds::editor::view(s, layout)
+    }
+}
+
+/// `None` when this account never applied, or its backup is gone: nothing to compare with.
+fn file_state(e: &Cs2Env) -> Result<Option<FileStateView>, String> {
+    match cs2::file_state(e) {
+        Ok(fs) => Ok(fs.map(|(kind, n)| FileStateView {
+            kind,
+            differences: n as u32,
+        })),
+        Err(x) if matches!(x.downcast_ref(), Some(SafetyError::NoSuchBackup(_))) => Ok(None),
+        Err(x) => Err(msg(x)),
     }
 }
 
@@ -327,6 +353,7 @@ impl AppCore {
             profile: Profile::from_toml(southpaw_binds::PRESET_OKL).map_err(msg)?,
             defaults: cs2::defaults(&e).map_err(msg)?,
             current: cs2::current(&e, &target).map_err(msg)?,
+            file_state: file_state(&e)?,
             env: e,
             path,
             session: None,
@@ -335,7 +362,7 @@ impl AppCore {
         let opened = match saved {
             Some(o) => {
                 let s = g.session(o);
-                let v = view(&s, g.profile.physical_layout);
+                let v = view(&s, g.profile.physical_layout, g.file_state);
                 g.session = Some(s);
                 Opened::Ready(v)
             }
@@ -359,7 +386,7 @@ impl AppCore {
         }
         let s = g.session(Overrides::new(start));
         let error = save(&g.path, &mut g.dirty, &s, true);
-        let v = view(&s, g.profile.physical_layout);
+        let v = view(&s, g.profile.physical_layout, g.file_state);
         g.session = Some(s);
         Ok(IntentResult { view: v, error })
     }
@@ -397,7 +424,7 @@ impl AppCore {
         store::save(&g.path, s.overrides())
             .map_err(|x| format!("cannot save your edits to {}: {x}", g.path.display()))?;
         g.dirty = false;
-        let v = view(&s, g.profile.physical_layout);
+        let v = view(&s, g.profile.physical_layout, g.file_state);
         g.session = Some(s);
         Ok(IntentResult {
             view: v,
@@ -432,7 +459,7 @@ impl AppCore {
             view: g
                 .session
                 .as_ref()
-                .map(|s| view(s, g.profile.physical_layout)),
+                .map(|s| view(s, g.profile.physical_layout, g.file_state)),
         })
     }
 
@@ -464,10 +491,24 @@ impl AppCore {
             Intent::Undo => s.undo(),
             Intent::Redo => s.redo(),
             Intent::Reset => s.reset(),
+            Intent::ImportExternal => {
+                if g.file_state.map(|f| f.kind) != Some(FileState::ChangedExternally) {
+                    return Err("nothing was changed in game since your last apply".into());
+                }
+                let la = load_state(&g.env.data_dir, &g.env.game.id)
+                    .map_err(msg)?
+                    .last_applies
+                    .remove(&g.env.ctx.account_id)
+                    .ok_or("nothing was applied yet")?;
+                let current = cs2::current(&g.env, &la.path).map_err(msg)?;
+                // The session now holds the file's bindings; only Apply would record them.
+                g.file_state = None;
+                s.import_external(&current, &la.written)
+            }
         };
         let error = save(&g.path, &mut g.dirty, s, changed);
         Ok(IntentResult {
-            view: view(s, g.profile.physical_layout),
+            view: view(s, g.profile.physical_layout, g.file_state),
             error,
         })
     }
@@ -578,11 +619,13 @@ impl AppCore {
         let r = cs2::apply_desired(&g.env, &p, &[], &self.guard).map_err(msg)?;
         let g = self.game.as_mut().ok_or("no game is open")?;
         let s = g.session.as_ref().ok_or("choose a start first")?;
+        // The files are written; a failed re-check only hides the banner, never fails the apply.
+        g.file_state = file_state(&g.env).unwrap_or(None);
         // The written bindings come from these edits, so they must be on disk too.
         let error = save(&g.path, &mut g.dirty, s, false);
         Ok(Applied {
             backup_id: r.backup_id,
-            view: view(s, g.profile.physical_layout),
+            view: view(s, g.profile.physical_layout, g.file_state),
             error,
             warnings: r.warnings.iter().map(|w| w.to_string()).collect(),
         })
@@ -593,7 +636,9 @@ impl AppCore {
 mod tests {
     use super::*;
     use southpaw_binds::editor::{store, Start};
+    use southpaw_binds::formats::source2_vcfg::{read_bindings, Vcfg};
     use southpaw_binds::platform::guard::{GuardError, Warning};
+    use southpaw_binds::safety::state::FileState;
     use southpaw_binds::safety::{backup, state::load_state};
     use southpaw_binds::testkit::Env;
 
@@ -1125,5 +1170,115 @@ mod tests {
         assert!(err.contains("guessed"), "{err}");
         assert_eq!(read(&file), before);
         assert!(backup::list(e.data.path(), "cs2").unwrap().is_empty());
+    }
+
+    /// `edited`, applied: the file now holds what was written.
+    fn applied(e: &Env) -> AppCore {
+        let mut c = edited(e);
+        let p = c.preview().unwrap();
+        c.apply(p.token).unwrap();
+        c
+    }
+
+    fn reopen(e: &Env) -> (AppCore, ViewModel) {
+        let mut c = core(e);
+        c.guard = no_game;
+        let v = ready(c.open(Some(42)).unwrap());
+        (c, v)
+    }
+
+    fn state(v: &ViewModel) -> Option<(FileState, u32)> {
+        v.file_state.map(|f| (f.kind, f.differences))
+    }
+
+    /// Three in-game edits: a command changed, a key cleared and a raw key bound.
+    fn play(e: &Env) {
+        let mut v = Vcfg::parse(read(&e.primary())).unwrap();
+        v.set("o", "+use").unwrap();
+        v.set("w", "<unbound>").unwrap();
+        v.set("L_TRIGGER", "drop").unwrap();
+        e.w(&e.primary(), v.text());
+    }
+
+    #[test]
+    fn no_last_apply_means_no_banner() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        assert_eq!(state(&c.intent(Intent::Redo).unwrap().view), None);
+        assert_eq!(state(&reopen(&e).1), None);
+        let p = c.preview().unwrap();
+        assert_eq!(
+            state(&c.apply(p.token).unwrap().view),
+            Some((FileState::Ok, 0))
+        );
+        // Applied, but the backup is gone: nothing to compare with, and no error.
+        assert_eq!(state(&reopen(&e).1), Some((FileState::Ok, 0)));
+        std::fs::remove_dir_all(backup::game_dir(e.data.path(), "cs2")).unwrap();
+        assert_eq!(state(&reopen(&e).1), None);
+    }
+
+    #[test]
+    fn reverted_file_is_classified() {
+        let e = Env::new();
+        let before = read(&e.primary());
+        drop(applied(&e));
+        e.w(&e.primary(), &before);
+        // +jump went from Space to F6: two slots.
+        assert_eq!(state(&reopen(&e).1), Some((FileState::Reverted, 2)));
+        assert!(reopen(&e).0.intent(Intent::ImportExternal).is_err());
+    }
+
+    #[test]
+    fn changed_file_is_classified_with_count() {
+        let e = Env::new();
+        drop(applied(&e));
+        play(&e);
+        assert_eq!(
+            state(&reopen(&e).1),
+            Some((FileState::ChangedExternally, 3))
+        );
+    }
+
+    #[test]
+    fn import_then_apply_is_identity() {
+        let e = Env::new();
+        drop(applied(&e));
+        play(&e);
+        let (mut c, _) = reopen(&e);
+        let r = c.intent(Intent::ImportExternal).unwrap();
+        assert_eq!(r.error, None);
+        assert_eq!(state(&r.view), None);
+        assert!(c.preview().unwrap().rows.is_empty());
+        // What Apply would write parses to exactly the in-game bindings.
+        let (g, p) = c.fresh_preview().unwrap();
+        let game = &g.env.game;
+        assert_eq!(
+            read_bindings(&Vcfg::parse(p.new_text).unwrap(), game),
+            read_bindings(&Vcfg::parse(read(&e.primary())).unwrap(), game)
+        );
+        // Undone in one step, and saved, so a reopen keeps it.
+        let v = ready(core(&e).open(Some(42)).unwrap());
+        assert_eq!(command_on(&v, "KeyO").as_deref(), Some("+use"));
+        assert!(!c.intent(Intent::Undo).unwrap().view.can_undo);
+    }
+
+    #[test]
+    fn import_refused_when_not_changed() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        assert!(c.intent(Intent::ImportExternal).is_err());
+        let p = c.preview().unwrap();
+        c.apply(p.token).unwrap();
+        assert!(c.intent(Intent::ImportExternal).is_err());
+        assert!(reopen(&e).0.intent(Intent::ImportExternal).is_err());
+        e.w(
+            &e.primary(),
+            &read(&e.primary()).replace("\"+jump\"", "\"<unbound>\""),
+        );
+        let (mut c, v) = reopen(&e);
+        assert_eq!(state(&v).map(|s| s.0), Some(FileState::ChangedExternally));
+        assert!(c.intent(Intent::ImportExternal).is_ok());
+        // Imported: the banner is gone, so a second import is refused.
+        assert!(c.intent(Intent::ImportExternal).is_err());
     }
 }

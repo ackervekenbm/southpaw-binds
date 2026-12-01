@@ -244,6 +244,26 @@ impl Session {
         self.edit(ops)
     }
 
+    /// Takes over what changed in the file since the last apply (`written`), raw keys included:
+    /// every slot where `current` differs gets its command, or is cleared. One undoable edit.
+    pub fn import_external(&mut self, current: &BindingSet, written: &BindingSet) -> bool {
+        let ops = crate::model::diff(written, current)
+            .into_iter()
+            .map(|c| match c.after {
+                Some(command) => Op::Set {
+                    context: c.context,
+                    key: c.key,
+                    command,
+                },
+                None => Op::Clear {
+                    context: c.context,
+                    key: c.key,
+                },
+            })
+            .collect();
+        self.edit(ops)
+    }
+
     pub fn undo(&mut self) -> bool {
         let Some(prev) = self.undo.pop() else {
             return false;
@@ -808,5 +828,22 @@ mod tests {
         assert!(s.move_command(D, "+jump", None, k("F6"), false));
         assert_eq!(at(&s, "KeyH"), None);
         assert_eq!(at(&s, "Space").as_deref(), Some("+jump"));
+    }
+
+    #[test]
+    fn import_is_one_undo_step() {
+        let written = parts().2;
+        let mut s = keep(written.clone(), vec![]);
+        let mut current = written.clone();
+        current.insert(D, k("F6"), "+jump".into());
+        current.remove(D, &k("KeyW"));
+        current.insert(D, BindKey::Raw("L_TRIGGER".into()), "drop".into());
+        assert!(s.import_external(&current, &written));
+        assert_eq!(s.desired(), &current);
+        assert_eq!(s.overrides().ops.len(), 3);
+        assert!(s.undo());
+        assert_eq!(s.desired(), &written);
+        assert!(!s.can_undo());
+        assert!(!s.import_external(&written, &written));
     }
 }

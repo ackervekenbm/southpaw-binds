@@ -2166,5 +2166,6 @@
     "in_tray": 2
   },
   "can_undo": false,
-  "can_redo": false
+  "can_redo": false,
+  "file_state": null
 }

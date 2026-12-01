@@ -69,6 +69,22 @@ button[aria-current='page'] {
   font-size: 1.2rem;
 }
 
+/* Not an error: a notice with its own action button. */
+.banner.info {
+  background: var(--panel);
+  border: 1px solid var(--accent);
+}
+
+.banner.info span {
+  flex: 1;
+}
+
+.banner .act {
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 1rem;
+}
+
 /* Follows the pointer during a drag; pointer-events none so hit-testing sees the key below. */
 .drag-ghost {
   position: fixed;

@@ -90,7 +90,8 @@ CS2 keeps three copies of your binds: a local file, a Steam Cloud copy and a
 record of the last sync. Southpaw Binds edits the local file, which is the one
 CS2 reads, and CS2 copies it to the other two when you quit. It still warns when
 Steam is running, and `southpaw status` tells you if a later sync put the old
-binds back. Details: [docs/games/cs2.md](docs/games/cs2.md).
+binds back. The editor checks this when it opens: it offers to re-apply, or to
+import binds you changed in game since. Details: [docs/games/cs2.md](docs/games/cs2.md).
 </details>
 
 <details>
