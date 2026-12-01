@@ -196,6 +196,23 @@ are skipped).
 - `check` and `windows` are the required checks. Actions are pinned by SHA,
   version in a comment.
 
+## Releases
+
+- `.github/workflows/release.yml` (job `release`, Windows) builds the app as
+  the `windows` job does, fails if `dumpbin /dependents` shows `vcruntime140`
+  or `WebView2Loader.dll` (both must be linked statically: the release is one
+  exe), copies it to `SouthpawBinds-<version>-portable.exe` (version from
+  `tauri.conf.json`) and writes `<exe>.sha256` (`<hex>  <name>`).
+- A manual run (`workflow_dispatch`) uploads both as the artifact
+  `southpaw-binds-portable`. A `v*` tag creates a **draft** release with both
+  files, and fails if the tag isn't `v<version>`.
+- Process: bump the version in `app/src-tauri/tauri.conf.json`, both
+  `Cargo.toml`s (then `cargo build` updates `Cargo.lock`) and
+  `app/ui/package.json` (+ `package-lock.json`) in a PR; after it merges, tag
+  `vX.Y.Z` on `main` and push the tag → the workflow makes the draft release →
+  the author reviews and publishes it. Tagging and publishing are the author's
+  call: agents never tag or publish.
+
 ## Working docs stay out of the repo
 
 Plans, specs, design mockups and notes are working documents: write them
@@ -209,12 +226,14 @@ file or `docs/games/`.
 Before opening a PR, check the README against your change and update it in the
 **same PR** when you add, remove or rename a feature, a command, a flag or a
 setting; change an environment variable; or change what is stored where. Keep
-its style: a banner, one-line tagline and badges up top, short emoji highlights,
+its style: a banner, one-line tagline and badges up top, short highlights (no emoji; ✦ only where the UI uses it), screenshots,
 detail in collapsible `<details>` sections, plain user-facing wording, no
 internal jargon. The banner is `scripts/banner.html`, rendered to
 `docs/banner.png` by `scripts/banner.mjs` (Playwright, installed outside the
 repo; steps at the top of the script); re-render it when its wording or the
-icon changes. If nothing in the README is affected, strike it through in the PR
+icon changes. The screenshots in `docs/screenshots/` come from the browser
+preview (made-up data only) via `scripts/screenshots.mjs`, the same way;
+re-take them when a screen they show changes. If nothing in the README is affected, strike it through in the PR
 checklist. AGENTS.md and `docs/games/` follow the same rule.
 
 ## Issue-first workflow (MANDATORY)

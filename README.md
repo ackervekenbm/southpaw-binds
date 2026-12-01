@@ -24,102 +24,138 @@ of lost. Because it only edits the game's settings, there's no remapping softwar
 running while you play: typing works as normal and there's nothing for anti-cheat
 to look at.
 
-> **Early days.** Today Southpaw Binds is a command-line tool that supports
-> **Counter-Strike 2** on Windows. The visual editor (drag actions onto a keyboard,
-> per-game tweaks, themes) and more games are next.
+> **Status.** CS2 on Windows. A desktop app with a visual editor; first release coming.
 
 ## Highlights
 
-- 🎮 **Edits the game, not your keyboard.** It changes the game's own bindings file, exactly like the in-game settings would. Nothing runs in the background.
-- 🪞 **Your layout, not a fixed one.** WASD to OKL;, QERF to IPUJ, 12345 to 7890-= by default. Copy that profile in the editor's Profiles screen to change any key, its fallbacks and where pushed-off actions go, then pick it per game. Keys your left pinky used go to their right-pinky equivalents.
-- 🧳 **Nothing gets lost.** An action pushed off its key moves to the nearest free key you prefer, and the tool lists every move.
-- 🛟 **Always undoable.** Every change takes a backup first, and `restore` (or the editor's Backups screen) puts your files back byte for byte, or tells you per file why it can't and changes nothing.
-- 🚦 **Safe by default.** It won't touch your files while the game is running, re-checks a file right before writing it, and verifies the result afterwards.
-- ⌨️ **ISO and ANSI keyboards.** Keys that only exist on ISO boards are handled for you.
+- **A visual keyboard editor.** Your keyboard and mouse on screen, every action on its key. Drag an action onto another key to move it.
+- **Fresh or Keep.** Start from the game's defaults moved to your layout, or keep your current binds and move only what you choose.
+- **✦ suggestions.** Keys the app would move are marked ✦. Take them one by one, or all at once with **Apply all suggestions**.
+- **Nothing gets lost.** An action pushed off its key lands in the tray, with a one-click ✦ fix to the nearest free key.
+- **Keyboard only, if you like.** In the action list, select a row, press Enter, then press the key you want.
+- **Preview & Apply, with backups.** See every change before it's written. Every apply takes a backup first, and the Backups screen puts your files back.
+- **Notices when Steam puts the old binds back.** When you open the app it checks the game's file and offers to re-apply, or to import binds you changed in game.
+- **Your layout, not a fixed one.** WASD to OKL;, QERF to IPUJ, 12345 to 7890-= by default. Copy that profile to change any key, its fallbacks and where pushed-off actions go, then pick it per game.
+- **Themes.** Neon, and a High Contrast theme with colour-blind-safe colours.
+- **Safe by default.** It won't touch your files while the game is running, re-checks a file right before writing it, and verifies the result afterwards.
 
-## Quick start
+## Screenshots
 
-Southpaw Binds runs on **Windows**. There's no release yet: build it yourself
-(below), or download `southpaw-windows` from the latest
-[CI run](https://github.com/ackervekenbm/southpaw-binds/actions/workflows/ci.yml?query=branch%3Amain).
+![The editor, Neon theme: CS2's binds moved to the right of the keyboard](docs/screenshots/editor-neon.png)
 
-Close Counter-Strike 2 first. Then:
+![Preview & Apply: every changed action, from its old key to its new one](docs/screenshots/preview-apply.png)
+
+More: [High Contrast theme](docs/screenshots/editor-high-contrast.png),
+[action list](docs/screenshots/action-list.png),
+[profile editor](docs/screenshots/profiles.png),
+[backups](docs/screenshots/backups.png).
+
+## Get it
+
+Download `SouthpawBinds-<version>-portable.exe` from
+[GitHub Releases](https://github.com/ackervekenbm/southpaw-binds/releases) once
+the first release is published, and run it. There's no installer: it's one exe
+you can keep anywhere.
+
+- It needs the Microsoft Edge WebView2 Runtime. Windows 10 and 11 already have
+  it; if yours doesn't, the app says so and links the download.
+- The exe isn't signed, so Windows SmartScreen may warn the first time you run
+  it. Choose **More info**, then **Run anyway**.
+- Each release lists a `.sha256` checksum next to the exe.
+
+## Where your data lives
+
+Everything stays in `%APPDATA%\Southpaw Binds\` on your PC:
+
+- `backups\`: a copy of the game's files from before every apply;
+- `games\`: per game, the last apply and, per Steam account, your editor
+  changes and the profile you picked;
+- `profiles\`: your own layout profiles;
+- `app.json`: the Steam account you picked.
+
+Nothing is sent anywhere.
+
+## FAQ
+
+<details>
+<summary><b>CS2 went back to the old binds. Why?</b></summary>
+
+CS2 keeps three copies of your binds: a local file, a Steam Cloud copy and a
+record of the last sync. Southpaw Binds edits the local file, which is the one
+CS2 reads, and CS2 copies it to the other two when you quit. If a later sync
+puts the old binds back anyway, the app notices the next time you open it and
+offers to re-apply. If you changed binds in game instead, it offers to import
+them. Details: [docs/games/cs2.md](docs/games/cs2.md).
+</details>
+
+<details>
+<summary><b>Do I need to close CS2?</b></summary>
+
+Yes. The app refuses to apply or restore while CS2 is running, because the game
+would overwrite the file when you quit. It also warns while Steam is running.
+</details>
+
+<details>
+<summary><b>Fresh or Keep?</b></summary>
+
+- **Fresh** takes the game's **default** binds and moves them to your layout.
+  Your own custom binds are not carried over.
+- **Keep** starts from your **current** binds and changes nothing by itself.
+  Keys your layout would move are marked ✦, for you to take or leave.
+
+You pick one the first time, and can change it later in Settings.
+</details>
+
+<details>
+<summary><b>Is it anti-cheat safe?</b></summary>
+
+It only edits the game's own config file, the same file the in-game key menu
+writes, while the game is closed. That's the same as changing keys in the menu,
+just faster. It never touches a running game, never hooks input and doesn't run
+while you play.
+</details>
+
+## For power users
+
+<details>
+<summary><b>The <code>southpaw</code> command line</b></summary>
+
+The same core ships as a command-line tool, `southpaw.exe` (download
+`southpaw-windows` from the latest
+[CI run](https://github.com/ackervekenbm/southpaw-binds/actions/workflows/ci.yml?query=branch%3Amain),
+or build it below). Close CS2 first.
 
 ```powershell
 southpaw discover                       # finds Steam, your accounts and CS2's files
 southpaw plan --start fresh             # preview: CS2's defaults on your right-hand layout
 southpaw apply --start fresh --yes      # write it (takes a backup first)
-```
-
-Several Steam accounts on the PC? Add `--account <id>` to the last command;
-`discover` shows the ids.
-
-Start CS2 and your binds are there. Changed your mind?
-
-```powershell
+southpaw apply --start keep --set F6=+jump --set "F7=say gg"
+southpaw status                         # did Steam put the old binds back?
 southpaw backups                        # list backups
 southpaw restore <backup id>
 ```
 
-<details>
-<summary><b>Starting points: fresh or keep</b></summary>
+Several Steam accounts on the PC? Writing asks you to name one with
+`--account <id>`; `discover` shows the ids. Keys use their physical position
+names: `KeyO`, `Semicolon`, `Digit7`, `ShiftRight`, `Mouse4`, `F6`.
 
-- `--start fresh` takes the game's **default** binds and moves them to your layout. Your own custom binds are not carried over.
-- `--start keep` starts from your **current** file and changes nothing by itself. Use it with `--set` for one-off tweaks:
-
-```powershell
-southpaw apply --start keep --set F6=+jump --set "F7=say gg"
-southpaw apply --start keep --set F6=        # unbind F6 (overrides the game default)
-```
-
-Keys use their physical position names: `KeyO`, `Semicolon`, `Digit7`, `ShiftRight`, `Mouse4`, `F6`.
-</details>
-
-<details>
-<summary><b>Several Steam accounts</b></summary>
-
-`southpaw discover` lists every account on the PC and marks the one it picked
-(the latest login). Previews use that account; writing (`apply --yes`, `restore`)
-asks you to name it with `--account <id>` so it never edits the wrong one.
-</details>
-
-<details>
-<summary><b>Steam Cloud</b></summary>
-
-CS2 keeps three copies of your binds: a local file, a Steam Cloud copy and a
-record of the last sync. Southpaw Binds edits the local file, which is the one
-CS2 reads, and CS2 copies it to the other two when you quit. It still warns when
-Steam is running, and `southpaw status` tells you if a later sync put the old
-binds back. The editor checks this when it opens: it offers to re-apply, or to
-import binds you changed in game since. Details: [docs/games/cs2.md](docs/games/cs2.md).
-</details>
-
-<details>
-<summary><b>Where things are stored</b></summary>
-
-Backups, per-game state and your profiles live in `%APPDATA%\Southpaw Binds`. Set
-`SPB_DATA_DIR` to use another folder, and `SPB_STEAM_ROOT` (or `--steam-root`)
-if Steam isn't found automatically.
+Set `SPB_DATA_DIR` to keep your data in another folder, and `SPB_STEAM_ROOT`
+(or `--steam-root`) if Steam isn't found automatically.
 </details>
 
 <details>
 <summary><b>Build from source</b></summary>
 
-You need [Rust](https://rustup.rs/) (stable).
+You need [Rust](https://rustup.rs/) (stable) and [Node](https://nodejs.org/) 22.
 
 ```powershell
 git clone https://github.com/ackervekenbm/southpaw-binds
 cd southpaw-binds
 cargo build --release      # target\release\southpaw.exe
-cargo test
+cd app\ui; npm ci; npm run build; cd ..\..
+cargo build -p southpaw-app --release --features custom-protocol   # target\release\southpaw-app.exe
 ```
 </details>
-
-## Anti-cheat
-
-Southpaw Binds never touches a running game, never hooks input and never runs
-while you play. It edits the same settings file the game's own key menu writes,
-while the game is closed. That's the same as rebinding by hand, just faster.
 
 ## License
 
