@@ -5,13 +5,16 @@
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use southpaw_binds::cs2::{self, Cs2Env, PreviewWarning};
-use southpaw_binds::discover::steam::{parse_loginusers, PickedBy};
+use southpaw_binds::cs2::{self, Cs2Env, PreviewWarning, WhichFileResult};
+use southpaw_binds::discover::steam::{
+    parse_loginusers, pick_account, steam_root, PickedBy, SteamUser,
+};
 use southpaw_binds::editor::{store, view, Overrides, Session, Start, ViewModel};
 use southpaw_binds::keys::KeyId;
 use southpaw_binds::model::{BindKey, BindingSet};
 use southpaw_binds::platform::guard::{self, GuardError, Warning};
 use southpaw_binds::profile::Profile;
+use southpaw_binds::safety::state::load_state;
 use std::fmt::Display;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
@@ -23,15 +26,23 @@ pub struct AccountView {
     pub persona: Option<String>,
     /// The account the game was opened for.
     pub picked: bool,
+    /// Steam's most recent login.
+    pub latest: bool,
 }
 
 #[derive(Debug, Serialize, TS)]
 #[ts(export, export_to = "../../ui/src/lib/bindings/")]
 #[serde(tag = "kind")]
 pub enum Opened {
+    /// Several Steam accounts and none chosen yet: open again with one of these.
+    PickAccount {
+        accounts: Vec<AccountView>,
+    },
     /// No saved edits yet: the user picks Fresh or Keep.
     NeedsStart {
         accounts: Vec<AccountView>,
+        /// The "Which file counts?" check has recorded this account's file (spec 8.4).
+        file_confirmed: bool,
     },
     Ready(ViewModel),
 }
@@ -98,6 +109,15 @@ pub struct WarningView {
     pub text: String,
     /// Apply is refused while this warning stands.
     pub blocking: bool,
+}
+
+/// The check's result, and the view rebuilt from the file as it is now.
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../ui/src/lib/bindings/")]
+pub struct WhichFileDone {
+    pub result: WhichFileResult,
+    /// `None` before a start is chosen.
+    pub view: Option<ViewModel>,
 }
 
 /// What Apply would write. Pass `token` back to `apply`.
@@ -194,6 +214,58 @@ fn kind(w: &PreviewWarning) -> &'static str {
     }
 }
 
+/// The app's own settings, in `<data_dir>/app.json`.
+#[derive(Default, Serialize, Deserialize)]
+struct AppSettings {
+    /// The Steam account last opened.
+    #[serde(default)]
+    account: Option<u32>,
+}
+
+fn settings_path(data_dir: &Path) -> PathBuf {
+    data_dir.join("app.json")
+}
+
+/// A missing or unreadable file means no remembered account: the picker asks again.
+fn load_settings(data_dir: &Path) -> AppSettings {
+    std::fs::read_to_string(settings_path(data_dir))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+fn save_settings(data_dir: &Path, s: &AppSettings) -> std::io::Result<()> {
+    std::fs::create_dir_all(data_dir)?;
+    std::fs::write(settings_path(data_dir), serde_json::to_string(s)?)
+}
+
+fn account_views(users: &[SteamUser], picked: Option<u32>) -> Vec<AccountView> {
+    let latest = pick_account(users, None).ok().map(|(u, _)| u.account_id);
+    users
+        .iter()
+        .map(|u| AccountView {
+            id: u.account_id,
+            picked: Some(u.account_id) == picked,
+            latest: Some(u.account_id) == latest,
+            persona: Some(u.persona.clone()).filter(|p| !p.is_empty()),
+        })
+        .collect()
+}
+
+/// `overrides.<unix seconds>.json` beside `path`, never one that exists.
+fn backup_copy_path(path: &Path) -> PathBuf {
+    let mut t = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    loop {
+        let p = path.with_file_name(format!("overrides.{t}.json"));
+        if !p.exists() {
+            return p;
+        }
+        t += 1;
+    }
+}
+
 fn key(s: &str) -> Result<BindKey, String> {
     match s.strip_prefix("raw:") {
         Some("") => Err("empty raw key name".to_string()),
@@ -214,19 +286,42 @@ impl AppCore {
         }
     }
 
-    /// Opens CS2 for `account`, or the account Steam logged in last.
+    /// Opens CS2 for `account`, else the remembered one, else the only one; with several, offers a pick.
     pub fn open(&mut self, account: Option<u32>) -> Result<Opened, String> {
         self.game = None;
-        let e = cs2::env(self.steam_root.clone(), account, self.data_dir.clone()).map_err(msg)?;
+        let data_dir = cs2::data_dir_or_default(self.data_dir.clone()).map_err(msg)?;
+        let users = self
+            .steam_root
+            .clone()
+            .or_else(steam_root)
+            .and_then(|r| std::fs::read_to_string(r.join("config/loginusers.vdf")).ok())
+            .and_then(|t| parse_loginusers(&t).ok())
+            .unwrap_or_default();
+        let account = account.or_else(|| {
+            load_settings(&data_dir)
+                .account
+                .filter(|id| users.iter().any(|u| u.account_id == *id))
+        });
+        if account.is_none() && users.len() > 1 {
+            return Ok(Opened::PickAccount {
+                accounts: account_views(&users, None),
+            });
+        }
+        let e = cs2::env(self.steam_root.clone(), account, Some(data_dir)).map_err(msg)?;
+        if account.is_some() {
+            // Only saves the user a pick next time, so a failure is not worth an error.
+            let _ = save_settings(
+                &e.data_dir,
+                &AppSettings {
+                    account: Some(e.ctx.account_id),
+                },
+            );
+        }
         let target = cs2::target_file(&e).map_err(msg)?;
         let path = store::overrides_path(&e.data_dir, &e.game.id, e.ctx.account_id);
         // An unreadable file is reported, never replaced: it holds the user's work.
         let saved = store::load(&path)
             .map_err(|x| format!("cannot read your saved edits in {}: {x}", path.display()))?;
-        let users = std::fs::read_to_string(e.ctx.steam_root.join("config/loginusers.vdf"))
-            .ok()
-            .and_then(|t| parse_loginusers(&t).ok())
-            .unwrap_or_default();
         let mut g = Game {
             profile: Profile::from_toml(southpaw_binds::PRESET_OKL).map_err(msg)?,
             defaults: cs2::defaults(&e).map_err(msg)?,
@@ -244,14 +339,11 @@ impl AppCore {
                 Opened::Ready(v)
             }
             None => Opened::NeedsStart {
-                accounts: users
-                    .into_iter()
-                    .map(|u| AccountView {
-                        id: u.account_id,
-                        picked: u.account_id == g.env.ctx.account_id,
-                        persona: Some(u.persona).filter(|p| !p.is_empty()),
-                    })
-                    .collect(),
+                accounts: account_views(&users, Some(g.env.ctx.account_id)),
+                file_confirmed: load_state(&g.env.data_dir, &g.env.game.id)
+                    .map_err(msg)?
+                    .authoritative_files
+                    .contains_key(&g.env.ctx.account_id),
             },
         };
         self.game = Some(g);
@@ -270,6 +362,62 @@ impl AppCore {
         Ok(IntentResult {
             view: v,
             error: None,
+        })
+    }
+
+    /// Starts over from `start` with no edits. The old overrides are copied to
+    /// `overrides.<unix seconds>.json` first, so nothing is lost.
+    pub fn restart(&mut self, start: Start) -> Result<IntentResult, String> {
+        let g = self.game.as_mut().ok_or("no game is open")?;
+        if g.path.exists() {
+            let copy = backup_copy_path(&g.path);
+            std::fs::copy(&g.path, &copy).map_err(|x| {
+                format!(
+                    "cannot keep a copy of your edits in {}: {x}",
+                    copy.display()
+                )
+            })?;
+        }
+        let s = g.session(Overrides::new(start));
+        store::save(&g.path, s.overrides())
+            .map_err(|x| format!("cannot save your edits to {}: {x}", g.path.display()))?;
+        g.dirty = false;
+        let v = view(&s, g.profile.physical_layout);
+        g.session = Some(s);
+        Ok(IntentResult {
+            view: v,
+            error: None,
+        })
+    }
+
+    /// Forgets the remembered account, so the next open with several accounts asks again.
+    pub fn forget_account(&mut self) -> Result<(), String> {
+        let data_dir = cs2::data_dir_or_default(self.data_dir.clone()).map_err(msg)?;
+        save_settings(&data_dir, &AppSettings::default())
+            .map_err(|x| format!("cannot forget the account: {x}"))
+    }
+
+    /// Step 1 of "Which file counts?": snapshot every candidate file.
+    pub fn which_file_start(&self) -> Result<(), String> {
+        let g = self.game.as_ref().ok_or("no game is open")?;
+        cs2::which_file_start(&g.env).map_err(msg)
+    }
+
+    /// Step 3: record the file that changed, then rebuild from it, since the user just edited it in-game.
+    pub fn which_file_finish(&mut self) -> Result<WhichFileDone, String> {
+        let g = self.game.as_mut().ok_or("no game is open")?;
+        let result = cs2::which_file_finish(&g.env).map_err(msg)?;
+        let target = cs2::target_file(&g.env).map_err(msg)?;
+        g.current = cs2::current(&g.env, &target).map_err(msg)?;
+        // shortcut: rebuilding drops undo history; fine while this only runs right after a start.
+        let rebuilt = g.session.as_ref().map(|s| g.session(s.overrides().clone()));
+        g.session = rebuilt;
+        Ok(WhichFileDone {
+            result,
+            view: g
+                .session
+                .as_ref()
+                .map(|s| view(s, g.profile.physical_layout)),
         })
     }
 
@@ -415,8 +563,8 @@ impl AppCore {
         let r = cs2::apply_desired(&g.env, &p, &[], &self.guard).map_err(msg)?;
         let g = self.game.as_mut().ok_or("no game is open")?;
         let s = g.session.as_ref().ok_or("choose a start first")?;
-        // The written bindings come from these edits, so they must be on disk too.
-        let error = save(&g.path, &mut g.dirty, s, false);
+        // The written bindings come from these edits, so they must be on disk too (even a bare start).
+        let error = save(&g.path, &mut g.dirty, s, !g.path.exists());
         Ok(Applied {
             backup_id: r.backup_id,
             view: view(s, g.profile.physical_layout),
@@ -448,7 +596,7 @@ mod tests {
     fn ready(o: Opened) -> ViewModel {
         match o {
             Opened::Ready(v) => v,
-            Opened::NeedsStart { .. } => panic!("expected Ready"),
+            _ => panic!("expected Ready"),
         }
     }
 
@@ -474,12 +622,12 @@ mod tests {
     fn first_open_needs_start() {
         let e = Env::new();
         match core(&e).open(None).unwrap() {
-            Opened::NeedsStart { accounts } => {
+            Opened::NeedsStart { accounts, .. } => {
                 assert_eq!(accounts.len(), 1);
                 assert_eq!(accounts[0].id, 42);
                 assert!(accounts[0].picked);
             }
-            Opened::Ready(_) => panic!("expected NeedsStart"),
+            _ => panic!("expected NeedsStart"),
         }
     }
 
@@ -535,12 +683,133 @@ mod tests {
         assert!(!v.can_undo);
     }
 
+    fn picker(o: Opened) -> Vec<AccountView> {
+        match o {
+            Opened::PickAccount { accounts } => accounts,
+            _ => panic!("expected PickAccount"),
+        }
+    }
+
     #[test]
-    fn two_accounts_unpicked_reports_accounts() {
+    fn ambiguous_account_offers_picker() {
         let e = Env::new();
+        e.two_accounts();
+        let a = picker(core(&e).open(None).unwrap());
+        assert_eq!(a.iter().map(|a| a.id).collect::<Vec<_>>(), [42, 43]);
+        assert_eq!(
+            a.iter().map(|a| a.latest).collect::<Vec<_>>(),
+            [false, true]
+        );
         e.two_accounts_unpicked();
-        let err = core(&e).open(None).err().unwrap();
-        assert!(err.contains("42") && err.contains("43"), "{err}");
+        let a = picker(core(&e).open(None).unwrap());
+        assert!(a.len() == 2 && !a.iter().any(|a| a.latest));
+        assert!(matches!(
+            core(&e).open(Some(43)).unwrap(),
+            Opened::NeedsStart { .. }
+        ));
+    }
+
+    #[test]
+    fn remembered_account_is_used() {
+        let e = Env::new();
+        e.two_accounts();
+        core(&e).open(Some(42)).unwrap();
+        match core(&e).open(None).unwrap() {
+            Opened::NeedsStart { accounts, .. } => {
+                assert_eq!(accounts.iter().find(|a| a.picked).unwrap().id, 42)
+            }
+            _ => panic!("expected NeedsStart"),
+        }
+        let mut c = core(&e);
+        c.forget_account().unwrap();
+        assert_eq!(picker(c.open(None).unwrap()).len(), 2);
+        // A remembered account that is gone asks again.
+        e.w(&e.data.path().join("app.json"), r#"{ "account": 99 }"#);
+        assert_eq!(picker(core(&e).open(None).unwrap()).len(), 2);
+    }
+
+    fn file_confirmed(o: Opened) -> bool {
+        match o {
+            Opened::NeedsStart { file_confirmed, .. } => file_confirmed,
+            _ => panic!("expected NeedsStart"),
+        }
+    }
+
+    #[test]
+    fn which_file_confirms_changed_file() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.guard = no_game;
+        assert!(!file_confirmed(c.open(None).unwrap()));
+        c.start(Start::Keep).unwrap();
+        c.which_file_start().unwrap();
+        // The user changes one binding in CS2.
+        e.w(
+            &e.primary(),
+            &read(&e.primary()).replace("\"+forward\"", "\"+back\""),
+        );
+        let r = c.which_file_finish().unwrap();
+        assert!(
+            matches!(&r.result, WhichFileResult::Confirmed { path, .. } if *path == e.primary()),
+            "{:?}",
+            r.result
+        );
+        // Keep starts from the file as it is now, so the in-game change is not undone.
+        assert!(c.preview().unwrap().rows.is_empty());
+        assert!(file_confirmed(core(&e).open(None).unwrap()));
+    }
+
+    #[test]
+    fn which_file_nothing_changed() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.open(None).unwrap();
+        c.start(Start::Fresh).unwrap();
+        c.which_file_start().unwrap();
+        let r = c.which_file_finish().unwrap();
+        assert_eq!(r.result, WhichFileResult::NothingChanged);
+        assert!(!r.view.unwrap().keys.is_empty());
+        assert!(!file_confirmed(core(&e).open(None).unwrap()));
+    }
+
+    #[test]
+    fn restart_keeps_a_copy_of_old_overrides() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        let old = read(&saved(&e));
+        let v = c.restart(Start::Keep).unwrap().view;
+        assert_eq!(command_on(&v, "F6"), None);
+        assert!(store::load(&saved(&e)).unwrap().unwrap().ops.is_empty());
+        // A second restart in the same second must not overwrite the first copy.
+        c.restart(Start::Fresh).unwrap();
+        assert_eq!(
+            store::load(&saved(&e)).unwrap().unwrap().start,
+            Start::Fresh
+        );
+        let copies: Vec<String> = std::fs::read_dir(saved(&e).parent().unwrap())
+            .unwrap()
+            .map(|f| f.unwrap().file_name().into_string().unwrap())
+            .filter(|n| n != "overrides.json")
+            .collect();
+        assert_eq!(copies.len(), 2, "{copies:?}");
+        assert!(copies
+            .iter()
+            .all(|n| n.starts_with("overrides.") && n.ends_with(".json")));
+        let dir = saved(&e).parent().unwrap().to_path_buf();
+        assert!(copies.iter().any(|n| read(&dir.join(n)) == old));
+        assert!(matches!(core(&e).open(Some(42)).unwrap(), Opened::Ready(_)));
+    }
+
+    #[test]
+    fn apply_without_edits_saves_the_start() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.guard = no_game;
+        c.open(None).unwrap();
+        c.start(Start::Fresh).unwrap();
+        let p = c.preview().unwrap();
+        assert_eq!(c.apply(p.token).unwrap().error, None);
+        assert!(matches!(core(&e).open(None).unwrap(), Opened::Ready(_)));
     }
 
     #[test]
@@ -777,12 +1046,9 @@ mod tests {
     #[test]
     fn guessed_account_blocks_apply() {
         let e = Env::new();
-        e.two_accounts();
-        let mut c = core(&e);
-        c.guard = no_game;
-        c.open(None).unwrap();
-        c.start(Start::Keep).unwrap();
-        c.intent(jump_to_f6()).unwrap();
+        let mut c = edited(&e);
+        // The picker keeps the app from guessing; this stays as a defence.
+        c.game.as_mut().unwrap().env.picked_by = PickedBy::LatestLogin;
         let p = c.preview().unwrap();
         assert!(!p.rows.is_empty());
         assert!(p

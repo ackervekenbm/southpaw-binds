@@ -3,7 +3,7 @@
 
 //! The Tauri commands: each locks the AppCore and forwards. Errors are strings the UI shows.
 
-use crate::core::{AppCore, Applied, Intent, IntentResult, Opened, PreviewView};
+use crate::core::{AppCore, Applied, Intent, IntentResult, Opened, PreviewView, WhichFileDone};
 use southpaw_binds::editor::Start;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use tauri::State;
@@ -38,4 +38,24 @@ pub fn preview_apply(core: Core<'_>) -> Result<PreviewView, String> {
 #[tauri::command]
 pub fn apply(core: Core<'_>, read_sha: String) -> Result<Applied, String> {
     lock(&core).apply(read_sha)
+}
+
+#[tauri::command]
+pub fn restart(core: Core<'_>, start: Start) -> Result<IntentResult, String> {
+    lock(&core).restart(start)
+}
+
+#[tauri::command]
+pub fn forget_account(core: Core<'_>) -> Result<(), String> {
+    lock(&core).forget_account()
+}
+
+#[tauri::command]
+pub fn which_file_start(core: Core<'_>) -> Result<(), String> {
+    lock(&core).which_file_start()
+}
+
+#[tauri::command]
+pub fn which_file_finish(core: Core<'_>) -> Result<WhichFileDone, String> {
+    lock(&core).which_file_finish()
 }

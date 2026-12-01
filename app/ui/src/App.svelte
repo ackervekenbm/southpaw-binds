@@ -3,8 +3,10 @@
 
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { chooseStart, openGame, send } from './lib/api'
+  import { chooseStart, forgetAccount, openGame, restart, send } from './lib/api'
+  import AccountPicker from './lib/AccountPicker.svelte'
   import ActionList from './lib/ActionList.svelte'
+  import type { AccountView } from './lib/bindings/AccountView'
   import type { ActionRow } from './lib/bindings/ActionRow'
   import type { Intent } from './lib/bindings/Intent'
   import type { IntentResult } from './lib/bindings/IntentResult'
@@ -17,11 +19,18 @@
   import Preview from './lib/Preview.svelte'
   import type { Selection } from './lib/selection'
   import Settings from './lib/Settings.svelte'
-  import Shell, { type Mode, type Screen } from './lib/Shell.svelte'
+  import Shell, { hasSuggestions, type Mode, type Screen } from './lib/Shell.svelte'
+  import StartScreen from './lib/StartScreen.svelte'
   import Tray from './lib/Tray.svelte'
+  import WhichFile from './lib/WhichFile.svelte'
 
   let vm = $state<ViewModel | null>(null)
   let needsStart = $state(false)
+  // First run: pick an account, then a start, then maybe "Which file counts?", then land on Preview.
+  let accounts = $state<AccountView[] | null>(null)
+  let fileConfirmed = $state(false)
+  let checking = $state(false)
+  let firstRun = $state(false)
   let error = $state<string | null>(null)
   let screen = $state<Screen>('games')
   let mode = $state<Mode>('edit')
@@ -65,17 +74,43 @@
     toast = `Cleared ${label}`
     toastTimer = setTimeout(() => (toast = null), 5000)
   }
-  const start = (s: Start) => run(() => chooseStart(s))
+  async function start(s: Start) {
+    await run(() => chooseStart(s))
+    if (needsStart) return
+    firstRun = true
+    if (fileConfirmed) previewing = true
+    else checking = true
+  }
 
-  onMount(async () => {
+  async function open(account?: number) {
     try {
-      const opened = await openGame()
-      if (opened.kind === 'NeedsStart') needsStart = true
-      else vm = opened
+      const opened = await openGame(account)
+      ;[vm, accounts, needsStart, checking, previewing, firstRun, selection] = [null, null, false, false, false, false, null]
+      if (opened.kind === 'PickAccount') accounts = opened.accounts
+      else if (opened.kind === 'NeedsStart') {
+        needsStart = true
+        fileConfirmed = opened.file_confirmed
+      } else vm = opened
     } catch (e) {
       error = String(e)
     }
-  })
+  }
+  onMount(() => open())
+
+  async function restartFrom(s: Start) {
+    await run(() => restart(s))
+    if (error) return
+    ;[screen, previewing, firstRun, selection] = ['games', false, false, null]
+  }
+  async function switchAccount() {
+    try {
+      await forgetAccount()
+      screen = 'games'
+      await open()
+    } catch (e) {
+      error = String(e)
+    }
+  }
 
   const drag = createDrag({
     threshold: 4,
@@ -142,7 +177,7 @@
   }}
 />
 
-<Shell bind:screen bind:mode {vm} {act} {previewing} onpreview={() => (previewing = true)}>
+<Shell bind:screen bind:mode {vm} {act} previewing={previewing || checking} onpreview={() => (previewing = true)}>
   {#if error}
     <div class="banner" role="alert">
       <span>{error}</span>
@@ -151,20 +186,33 @@
   {/if}
 
   {#if screen === 'settings'}
-    <Settings />
+    <Settings open={!!vm && !needsStart} onrestart={restartFrom} onswitch={switchAccount} />
+  {:else if accounts}
+    <AccountPicker {accounts} onpick={open} />
   {:else if needsStart}
-    <p>How should the editor start?</p>
-    <div class="row">
-      <button onclick={() => start('fresh')}>Fresh: game defaults + my profile</button>
-      <button onclick={() => start('keep')}>Keep my current setup</button>
-    </div>
+    <StartScreen onstart={start} />
+  {:else if vm && checking}
+    <WhichFile
+      onview={(v) => (vm = v)}
+      oncontinue={() => {
+        checking = false
+        previewing = true
+      }}
+    />
   {:else if vm && previewing}
     <Preview
-      onback={() => (previewing = false)}
+      onback={() => {
+        previewing = false
+        firstRun = false
+      }}
       onapplied={(a) => {
         vm = a.view
         error = a.error
+        firstRun = false
       }}
+      firstRun={firstRun
+        ? { inTray: vm.summary.in_tray, suggestions: hasSuggestions(vm), onacceptall: () => run(() => send({ kind: 'AcceptAll' })) }
+        : null}
     />
   {:else if vm}
     <Keyboard {vm} {mode} bind:selection onpick={drag.down} onclear={(kv) => clear(kv.context, kv.key)} />

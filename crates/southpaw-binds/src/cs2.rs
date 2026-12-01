@@ -14,8 +14,9 @@ use crate::model::{diff, BindingSet, Change};
 use crate::platform::paths::{resolve, PathContext};
 use crate::profile::Profile;
 use crate::remap::Remap;
-use crate::safety::state::load_state;
+use crate::safety::state::{self, load_state};
 use anyhow::{anyhow, bail, Context, Result};
+use serde::Serialize;
 use std::path::{Path, PathBuf};
 
 mod preview;
@@ -67,16 +68,20 @@ pub fn env(
         documents: dirs::document_dir(),
         local_appdata: dirs::data_local_dir(),
     };
-    let data_dir = data_dir
-        .or_else(|| std::env::var_os("SPB_DATA_DIR").map(PathBuf::from))
-        .or_else(|| dirs::data_dir().map(|d| d.join("Southpaw Binds")))
-        .ok_or_else(|| anyhow!("no data directory; pass --data-dir"))?;
     Ok(Cs2Env {
         game,
         ctx,
-        data_dir,
+        data_dir: data_dir_or_default(data_dir)?,
         picked_by,
     })
+}
+
+/// `data_dir`, else `SPB_DATA_DIR`, else `<data dir>/Southpaw Binds`.
+pub fn data_dir_or_default(data_dir: Option<PathBuf>) -> Result<PathBuf> {
+    data_dir
+        .or_else(|| std::env::var_os("SPB_DATA_DIR").map(PathBuf::from))
+        .or_else(|| dirs::data_dir().map(|d| d.join("Southpaw Binds")))
+        .ok_or_else(|| anyhow!("no data directory; pass --data-dir"))
 }
 
 pub fn candidates(e: &Cs2Env) -> Vec<(FileRole, PathBuf)> {
@@ -99,6 +104,72 @@ pub fn target_file(e: &Cs2Env) -> Result<PathBuf> {
         .find(|(r, _)| *r == FileRole::Primary)
         .map(|(_, p)| p)
         .ok_or_else(|| anyhow!("no primary file path could be resolved"))
+}
+
+/// What the "Which file counts?" check found (spec 8.4).
+#[derive(Debug, PartialEq, Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
+#[serde(tag = "kind")]
+pub enum WhichFileResult {
+    /// Exactly one Primary or Cloud file changed; it is now recorded as authoritative.
+    /// `changed` is every file that changed, mirrors included.
+    Confirmed {
+        path: PathBuf,
+        changed: Vec<PathBuf>,
+    },
+    NothingChanged,
+    /// Not exactly one Primary or Cloud file changed: nothing is recorded.
+    Several {
+        paths: Vec<PathBuf>,
+    },
+}
+
+fn which_file_snapshot(e: &Cs2Env) -> PathBuf {
+    e.data_dir
+        .join("games")
+        .join(&e.game.id)
+        .join("which-file.json")
+}
+
+fn candidate_paths(e: &Cs2Env) -> Vec<PathBuf> {
+    candidates(e).into_iter().map(|(_, p)| p).collect()
+}
+
+/// Snapshots every candidate file, before the user changes a binding in-game.
+pub fn which_file_start(e: &Cs2Env) -> Result<()> {
+    let snap = which_file_snapshot(e);
+    std::fs::create_dir_all(snap.parent().unwrap())?;
+    std::fs::write(
+        &snap,
+        serde_json::to_string(&state::snapshot(&candidate_paths(e)))?,
+    )?;
+    Ok(())
+}
+
+/// Compares the candidates with the snapshot and records the one changed Primary or Cloud file.
+pub fn which_file_finish(e: &Cs2Env) -> Result<WhichFileResult> {
+    let before = serde_json::from_str(
+        &std::fs::read_to_string(which_file_snapshot(e)).context("run `which-file start` first")?,
+    )?;
+    let changed = state::changed(&before, &state::snapshot(&candidate_paths(e)));
+    if changed.is_empty() {
+        return Ok(WhichFileResult::NothingChanged);
+    }
+    let authoritative: Vec<_> = candidates(e)
+        .into_iter()
+        .filter(|(r, p)| *r != FileRole::Mirror && changed.contains(p))
+        .collect();
+    let [(_, path)] = authoritative.as_slice() else {
+        return Ok(WhichFileResult::Several { paths: changed });
+    };
+    let mut st = load_state(&e.data_dir, &e.game.id)?;
+    st.authoritative_files
+        .insert(e.ctx.account_id, path.clone());
+    state::save_state(&e.data_dir, &e.game.id, &st)?;
+    Ok(WhichFileResult::Confirmed {
+        path: path.clone(),
+        changed,
+    })
 }
 
 /// The game's own default bindings, from its defaults file.
@@ -156,4 +227,58 @@ pub fn plan(
         desired,
         remap: s.remap().cloned(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testkit::Env;
+
+    fn cs2(t: &Env) -> Cs2Env {
+        env(
+            Some(t.root.path().into()),
+            Some(42),
+            Some(t.data.path().into()),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn which_file_finish_several_records_nothing() {
+        let t = Env::new();
+        let text = std::fs::read_to_string(t.primary()).unwrap();
+        t.w(&t.cloud(), &text);
+        let e = cs2(&t);
+        which_file_start(&e).unwrap();
+        t.w(&t.primary(), &(text.clone() + "\n// a\n"));
+        t.w(&t.cloud(), &(text + "\n// b\n"));
+        match which_file_finish(&e).unwrap() {
+            WhichFileResult::Several { paths } => {
+                assert!(paths.contains(&t.primary()) && paths.contains(&t.cloud()))
+            }
+            r => panic!("expected Several, got {r:?}"),
+        }
+        assert!(load_state(&e.data_dir, "cs2")
+            .unwrap()
+            .authoritative_files
+            .is_empty());
+    }
+
+    #[test]
+    fn which_file_finish_ignores_a_changed_mirror() {
+        let t = Env::new();
+        let e = cs2(&t);
+        which_file_start(&e).unwrap();
+        t.w(&t.primary(), "// edited\n");
+        t.w(&t.mirror(), "// edited\n");
+        let r = which_file_finish(&e).unwrap();
+        assert_eq!(
+            r,
+            WhichFileResult::Confirmed {
+                path: t.primary(),
+                changed: vec![t.primary(), t.mirror()]
+            }
+        );
+        assert_eq!(target_file(&e).unwrap(), t.primary());
+    }
 }

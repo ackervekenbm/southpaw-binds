@@ -2,21 +2,39 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Browser preview (`npm run dev` outside Tauri): the fresh CS2 + OKL view model, read-only;
-// `?fixture=edited` shows a session with edits. Both fixtures are written by Rust tests in view.rs.
+// `?fixture=edited` shows a session with edits; `?flow=first-run` walks the account pick, start
+// and "Which file counts?" screens first. Both fixtures are written by Rust tests in view.rs.
 
 import type { Applied } from './bindings/Applied'
 import type { Intent } from './bindings/Intent'
 import type { IntentResult } from './bindings/IntentResult'
 import type { Opened } from './bindings/Opened'
 import type { PreviewView } from './bindings/PreviewView'
+import type { AccountView } from './bindings/AccountView'
 import type { ViewModel } from './bindings/ViewModel'
+import type { WhichFileDone } from './bindings/WhichFileDone'
 import edited from './fixtures/edited.json'
 import fresh from './fixtures/fresh.json'
 
-const edit = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fixture') === 'edited'
-const vm = (edit ? edited : fresh) as unknown as ViewModel
+const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '')
+const vm = (params.get('fixture') === 'edited' ? edited : fresh) as unknown as ViewModel
+const firstRun = params.get('flow') === 'first-run'
+// Made-up accounts: never real persona names or ids.
+const accounts: AccountView[] = [
+  { id: 1001, persona: 'Lefty', picked: false, latest: true },
+  { id: 1002, persona: 'Southpaw Alt', picked: false, latest: false },
+]
+const dir = 'C:\\Program Files (x86)\\Steam\\userdata\\<account>\\730'
 
-export const openGame = async (): Promise<Opened> => ({ kind: 'Ready', ...vm })
+export async function openGame(account?: number): Promise<Opened> {
+  if (!firstRun) return { kind: 'Ready', ...vm }
+  if (account === undefined) return { kind: 'PickAccount', accounts }
+  return { kind: 'NeedsStart', accounts: accounts.map((a) => ({ ...a, picked: a.id === account })), file_confirmed: false }
+}
+export const whichFileFinish = async (): Promise<WhichFileDone> => ({
+  result: { kind: 'Confirmed', path: `${dir}\\local\\cfg\\cs2_user_keys_0_slot0.vcfg`, changed: [] },
+  view: vm,
+})
 export const chooseStart = async (): Promise<IntentResult> => ({ view: vm, error: null })
 export async function send(intent: Intent): Promise<IntentResult> {
   if (intent.kind === 'Undo' || intent.kind === 'Redo' || intent.kind === 'AcceptAll') return { view: vm, error: null }
@@ -27,7 +45,6 @@ export async function send(intent: Intent): Promise<IntentResult> {
 /** A stand-in for the core's preview: every action whose keys differ from the game defaults. */
 export function mockPreview(v: ViewModel): PreviewView {
   const same = (a: string[], b: string[]) => [...a].sort().join() === [...b].sort().join()
-  const dir = 'C:\\Program Files (x86)\\Steam\\userdata\\<account>\\730'
   return {
     rows: v.actions
       .filter((a) => !same(a.default_keys, a.keys))
