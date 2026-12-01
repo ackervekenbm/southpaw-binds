@@ -52,11 +52,13 @@ fn state_path(data_dir: &Path, game_id: &str) -> PathBuf {
 }
 
 /// Default if no state file exists; malformed JSON is an error, never silently defaulted.
+/// Errors name the file, so the user can find and fix or remove it.
 pub fn load_state(data_dir: &Path, game_id: &str) -> Result<GameState, SafetyError> {
-    match std::fs::read_to_string(state_path(data_dir, game_id)) {
+    let p = state_path(data_dir, game_id);
+    match std::fs::read_to_string(&p) {
         Ok(s) => {
-            let mut st: GameState =
-                serde_json::from_str(&s).map_err(|e| SafetyError::Json(e.to_string()))?;
+            let mut st: GameState = serde_json::from_str(&s)
+                .map_err(|e| SafetyError::Json(format!("{}: {e}", p.display())))?;
             // A newer per-account entry wins; an old one outside any userdata/<id>/ stays put.
             if let Some(id) = st.last_apply.as_ref().and_then(|la| account_of(&la.path)) {
                 if let Some(la) = st.last_apply.take() {
@@ -66,7 +68,7 @@ pub fn load_state(data_dir: &Path, game_id: &str) -> Result<GameState, SafetyErr
             Ok(st)
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(GameState::default()),
-        Err(e) => Err(e.into()),
+        Err(e) => Err(std::io::Error::new(e.kind(), format!("{}: {e}", p.display())).into()),
     }
 }
 
@@ -171,7 +173,7 @@ mod tests {
         std::fs::write(d.path().join("games/g/state.json"), "{nope").unwrap();
         assert!(matches!(
             load_state(d.path(), "g"),
-            Err(crate::safety::SafetyError::Json(_))
+            Err(crate::safety::SafetyError::Json(m)) if m.contains("state.json: ")
         ));
     }
     #[test]

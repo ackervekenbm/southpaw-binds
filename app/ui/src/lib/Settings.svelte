@@ -5,12 +5,13 @@
   import type { Start } from './bindings/Start'
   import { applyTheme, CATEGORIES, loadTheme, saveTheme, THEMES, type ThemeId } from './themes'
 
-  // Both are off until a game is open.
+  // The game's actions are off until a game is open.
   let {
     onrestart,
     onswitch,
+    onwhichfile,
     open,
-  }: { onrestart: (s: Start) => void; onswitch: () => void; open: boolean } = $props()
+  }: { onrestart: (s: Start) => void; onswitch: () => void; onwhichfile: () => void; open: boolean } = $props()
   let theme = $state(loadTheme(() => localStorage))
   let confirming = $state(false)
 
@@ -33,6 +34,7 @@
   {:else}
     <div class="row">
       <button disabled={!open} onclick={() => (confirming = true)}>Change starting point…</button>
+      <button disabled={!open} onclick={onwhichfile}>Check which file counts…</button>
       <button onclick={onswitch}>Switch Steam account…</button>
     </div>
   {/if}

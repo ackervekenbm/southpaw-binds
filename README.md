@@ -85,7 +85,9 @@ record of the last sync. Southpaw Binds edits the local file, which is the one
 CS2 reads, and CS2 copies it to the other two when you quit. If a later sync
 puts the old binds back anyway, the app notices the next time you open it and
 offers to re-apply. If you changed binds in game instead, it offers to import
-them. Details: [docs/games/cs2.md](docs/games/cs2.md).
+them. If the app isn't sure which copy CS2 reads, Settings → **Check which file
+counts…** finds out: change one bind in CS2, quit, and it sees which file
+changed. Details: [docs/games/cs2.md](docs/games/cs2.md).
 </details>
 
 <details>

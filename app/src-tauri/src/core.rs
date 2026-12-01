@@ -508,15 +508,36 @@ impl AppCore {
                 },
             );
         }
-        let target = cs2::target_file(&e).map_err(msg)?;
+        // A broken state.json must not lock the user out: open on the Primary file; preview and
+        // apply keep refusing with its path.
+        let (target, file_confirmed, state_notice) = match load_state(&e.data_dir, &e.game.id) {
+            Ok(st) => (
+                cs2::target_file(&e).map_err(msg)?,
+                st.authoritative_files.contains_key(&e.ctx.account_id),
+                None,
+            ),
+            Err(x) => {
+                let why = match x {
+                    SafetyError::Json(m) => m,
+                    SafetyError::Io(i) => i.to_string(),
+                    x => x.to_string(),
+                };
+                (
+                    cs2::primary_file(&e).map_err(msg)?,
+                    false,
+                    Some(format!("Couldn't read {why}; the file check and apply are off until it's fixed or removed")),
+                )
+            }
+        };
         let path = store::overrides_path(&e.data_dir, &e.game.id, e.ctx.account_id);
         // An unreadable file is reported, never replaced: it holds the user's work.
         let saved = store::load(&path)
             .map_err(|x| format!("cannot read your saved edits in {}: {x}", path.display()))?;
         // Revert detection is a courtesy: no error in it may keep the editor from opening.
-        let (fs, notice) = match file_state(&e) {
-            Ok(fs) => (fs, None),
-            Err(x) => (
+        let (fs, notice) = match (state_notice, file_state(&e)) {
+            (Some(n), _) => (None, Some(n)),
+            (None, Ok(fs)) => (fs, None),
+            (None, Err(x)) => (
                 None,
                 Some(format!(
                     "Couldn't check whether your last apply is still in place: {x}"
@@ -552,10 +573,7 @@ impl AppCore {
             }
             None => Opened::NeedsStart {
                 accounts: account_views(&users, Some(g.env.ctx.account_id)),
-                file_confirmed: load_state(&g.env.data_dir, &g.env.game.id)
-                    .map_err(msg)?
-                    .authoritative_files
-                    .contains_key(&g.env.ctx.account_id),
+                file_confirmed,
             },
         };
         self.game = Some(g);
@@ -596,6 +614,9 @@ impl AppCore {
     pub fn restart(&mut self, start: Start) -> Result<IntentResult, String> {
         self.flush()?;
         let g = self.game.as_mut().ok_or("no game is open")?;
+        // Keep starts from the file as it is now: an apply or the game may have changed it.
+        let target = cs2::target_file(&g.env).map_err(msg)?;
+        g.current = cs2::current(&g.env, &target).map_err(msg)?;
         if g.path.exists() {
             let copy = backup_copy_path(&g.path);
             std::fs::copy(&g.path, &copy).map_err(|x| {
@@ -751,7 +772,10 @@ impl AppCore {
             .iter()
             .map(|w| WarningView {
                 kind: kind(w).into(),
-                text: w.to_string(),
+                text: match w {
+                    PreviewWarning::AuthoritativeUnconfirmed => "it is not yet confirmed which file the game reads for this account; run Settings → Check which file counts".into(),
+                    w => w.to_string(),
+                },
                 blocking: matches!(w, PreviewWarning::GameRunning(_)),
             })
             .collect();
@@ -1395,6 +1419,58 @@ mod tests {
             .find(|p| *p != saved(&e))
             .unwrap();
         assert!(!store::load(&copy).unwrap().unwrap().ops.is_empty());
+    }
+
+    #[test]
+    fn restart_keep_after_apply_starts_from_written_file() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        let p = c.preview().unwrap();
+        assert!(p
+            .warnings
+            .iter()
+            .any(|w| w.kind == "AuthoritativeUnconfirmed"
+                && w.text.contains("Settings → Check which file counts")));
+        c.apply(p.token).unwrap();
+        let v = c.restart(Start::Keep).unwrap().view;
+        assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
+        // A file that can't be read refuses the restart, and the edits stay.
+        std::fs::remove_file(e.primary()).unwrap();
+        let ops = read(&saved(&e));
+        assert!(c.restart(Start::Keep).is_err());
+        assert_eq!(read(&saved(&e)), ops);
+    }
+
+    #[test]
+    fn corrupt_state_json_still_opens_with_notice() {
+        let e = Env::new();
+        let state = e.data.path().join("games").join("cs2").join("state.json");
+        e.w(&state, "{nope");
+        let mut c = core(&e);
+        c.guard = no_game;
+        assert!(matches!(
+            c.open(None).unwrap(),
+            Opened::NeedsStart {
+                file_confirmed: false,
+                ..
+            }
+        ));
+        let v = c.start(Start::Keep).unwrap().view;
+        let n = v.notice.clone().unwrap();
+        assert!(
+            n.starts_with(&format!("Couldn't read {}: ", state.display()))
+                && n.ends_with("; the file check and apply are off until it's fixed or removed"),
+            "{n}"
+        );
+        assert_eq!(v.file_state, None);
+        assert!(command_on(&v, "Space").is_some());
+        c.intent(jump_to_f6()).unwrap();
+        let err = c.preview().unwrap_err();
+        assert!(err.contains(&state.display().to_string()), "{err}");
+        assert!(c.list_backups().unwrap().is_empty());
+        // Saved edits open in the editor, with the same notice.
+        let v = ready(core(&e).open(None).unwrap());
+        assert!(v.notice.unwrap().starts_with("Couldn't read "));
     }
 
     #[test]

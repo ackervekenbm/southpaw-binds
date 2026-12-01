@@ -100,6 +100,11 @@ pub fn target_file(e: &Cs2Env) -> Result<PathBuf> {
     {
         return Ok(p);
     }
+    primary_file(e)
+}
+
+/// The account's Primary file, whatever the state says.
+pub fn primary_file(e: &Cs2Env) -> Result<PathBuf> {
     candidates(e)
         .into_iter()
         .find(|(r, _)| *r == FileRole::Primary)
