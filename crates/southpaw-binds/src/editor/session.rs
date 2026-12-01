@@ -333,13 +333,21 @@ impl Session {
             .filter(|(c, v)| !bound.contains(&(c.as_str(), v.as_str())))
             .map(|(context, command)| {
                 let r = self.remap.as_ref();
-                let displaced = r.and_then(|r| {
-                    r.displaced
-                        .iter()
-                        .find(|d| d.context == context && d.command == command)
-                });
-                let (reason, suggestion) = if let Some(d) = displaced {
-                    (TrayReason::Displaced, d.to.clone())
+                let displaced: Vec<_> = r
+                    .map(|r| r.displaced.iter())
+                    .into_iter()
+                    .flatten()
+                    .filter(|d| d.context == context && d.command == command)
+                    .collect();
+                let (reason, suggestion) = if !displaced.is_empty() {
+                    // A command displaced from several keys may have a stale first target.
+                    let free = displaced.iter().filter_map(|d| d.to.as_ref()).find(|k| {
+                        !self
+                            .desired
+                            .0
+                            .contains_key(&(context.clone(), BindKey::Known((*k).clone())))
+                    });
+                    (TrayReason::Displaced, free.cloned())
                 } else if let Some(why) = self.removed.get(&(context.clone(), command.clone())) {
                     (*why, None)
                 } else if r.is_some_and(|r| {
@@ -504,6 +512,23 @@ mod tests {
         assert_eq!(t[0].command, "buyammo1");
         assert_eq!(t[0].reason, TrayReason::Displaced);
         assert_eq!(t[0].suggestion, Some(KeyId::parse("Quote").unwrap()));
+    }
+
+    #[test]
+    fn tray_suggestion_skips_taken_keys() {
+        let mut s = fresh();
+        assert!(s.clear(D, k("Quote")));
+        let sug = |s: &Session| {
+            s.tray()
+                .iter()
+                .find(|t| t.command == "buyammo1")
+                .unwrap()
+                .suggestion
+                .clone()
+        };
+        assert_eq!(sug(&s), Some(KeyId::parse("Quote").unwrap()));
+        assert!(s.move_command(D, "+jump", None, k("Quote"), false));
+        assert_eq!(sug(&s), None);
     }
 
     #[test]
