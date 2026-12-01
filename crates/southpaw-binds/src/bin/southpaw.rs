@@ -354,7 +354,13 @@ fn run(cli: Cli) -> Result<()> {
         }
         Cmd::Restore { id } => {
             require_explicit_account(&e)?;
-            let r = apply::restore(&e.data_dir, &e.game.id, &e.game.process_names, &id)?;
+            let r = apply::restore(
+                &e.data_dir,
+                &e.game.id,
+                &e.game.process_names,
+                &id,
+                &guard::check,
+            )?;
             for w in &r.warnings {
                 eprintln!("warning: {w}");
             }

@@ -13,6 +13,9 @@ pub struct Manifest {
     pub backup_id: String,
     pub created_unix_ms: u128,
     pub files: Vec<BackedUpFile>,
+    /// The version that made the backup; empty for backups made before it was recorded.
+    #[serde(default)]
+    pub app_version: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -78,6 +81,7 @@ pub fn create(data_dir: &Path, game_id: &str, files: &[PathBuf]) -> Result<Manif
         backup_id,
         created_unix_ms: ms,
         files: entries,
+        app_version: env!("CARGO_PKG_VERSION").into(),
     };
     let json = serde_json::to_string_pretty(&m).map_err(|e| SafetyError::Json(e.to_string()))?;
     std::fs::write(dir.join("manifest.json"), json)?;

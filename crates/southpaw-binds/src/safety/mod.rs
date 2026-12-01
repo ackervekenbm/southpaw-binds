@@ -29,6 +29,9 @@ pub enum SafetyError {
         rollback: String,
         backup_id: String,
     },
+    /// Nothing was written: each file that cannot be restored, with the reason.
+    #[error("cannot restore, nothing was changed: {}", .0.iter().map(|(p, r)| format!("{}: {r}", p.display())).collect::<Vec<_>>().join("; "))]
+    RestoreRefused(Vec<(PathBuf, String)>),
     #[error("json error: {0}")]
     Json(String),
 }

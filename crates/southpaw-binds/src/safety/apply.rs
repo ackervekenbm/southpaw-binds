@@ -152,20 +152,46 @@ pub fn apply(
     })
 }
 
-/// Restore backup `id`. Takes a fresh backup of the current files first, then writes the stored
-/// copies back (only if each file is unchanged since that fresh backup). An entry with
-/// `stored: None` (file absent at backup time) is deleted if it exists now, after the fresh backup.
+/// The file's sha256, `None` if it does not exist.
+fn sha_now(p: &Path) -> Result<Option<String>, SafetyError> {
+    Ok(Some(sha_or_empty(p)?).filter(|s| !s.is_empty()))
+}
+
+/// Restore backup `id`, all or nothing. Every file is checked first: one that cannot be restored
+/// (its folder is gone, or its stored copy is missing) refuses the whole restore with a reason per
+/// file, before any backup or write. Then a fresh backup of the current files is taken and the
+/// stored copies are written back (only if each file is unchanged since that fresh backup); a
+/// missing file is recreated. An entry with `stored: None` (file absent at backup time) is deleted
+/// if it exists now. A write that still fails puts back the files already restored.
 pub fn restore(
     data_dir: &Path,
     game_id: &str,
     process_names: &[String],
     id: &str,
+    // `guard::check` in production; injected so tests never depend on real processes.
+    check: &GuardFn,
 ) -> Result<ApplyReport, SafetyError> {
     let m = backup::load(data_dir, game_id, id)?;
-    let warnings = guard::check(process_names)?;
+    let warnings = check(process_names)?;
     let originals: Vec<PathBuf> = m.files.iter().map(|f| f.original.clone()).collect();
     for p in &originals {
         guard::refuse_wsl_windows_path(p)?;
+    }
+    let dir = backup::backup_dir(data_dir, game_id, id)?;
+    let mut refused = Vec::new();
+    for f in &m.files {
+        let Some(name) = &f.stored else { continue };
+        if sha_now(&f.original)? == f.sha256 {
+            continue;
+        }
+        if !f.original.parent().is_some_and(|d| d.is_dir()) {
+            refused.push((f.original.clone(), "the folder no longer exists".into()));
+        } else if !dir.join(name).is_file() {
+            refused.push((f.original.clone(), "the backup copy is missing".into()));
+        }
+    }
+    if !refused.is_empty() {
+        return Err(SafetyError::RestoreRefused(refused));
     }
     let fresh = backup::create(data_dir, game_id, &originals)?;
     let fresh_sha = |f: &BackedUpFile| {
@@ -182,13 +208,37 @@ pub fn restore(
         .filter(|f| fresh_sha(f) != f.sha256)
         .collect();
     for f in &todo {
-        if sha_or_empty(&f.original)? != fresh_sha(f).unwrap_or_default() {
+        if sha_now(&f.original)? != fresh_sha(f) {
             return Err(SafetyError::ChangedSinceRead(f.original.clone()));
         }
     }
-    write_back(&todo, &backup::backup_dir(data_dir, game_id, id)?, &|f| {
-        fresh_sha(f).unwrap_or_default()
-    })?;
+    if let Err(e) = write_back(&todo, &dir, &|f| fresh_sha(f).unwrap_or_default()) {
+        // Put back, from the fresh backup, every file that now holds the restored copy.
+        let undo = || -> Result<(), SafetyError> {
+            let mut done = Vec::new();
+            for f in &todo {
+                if sha_now(&f.original)? == f.sha256 {
+                    done.extend(fresh.files.iter().find(|x| x.original == f.original));
+                }
+            }
+            let fresh_dir = backup::backup_dir(data_dir, game_id, &fresh.backup_id)?;
+            write_back(&done, &fresh_dir, &|x| {
+                m.files
+                    .iter()
+                    .find(|f| f.original == x.original)
+                    .and_then(|f| f.sha256.clone())
+                    .unwrap_or_default()
+            })
+        };
+        return Err(match undo() {
+            Ok(()) => e,
+            Err(u) => SafetyError::RollbackFailed {
+                cause: e.to_string(),
+                rollback: u.to_string(),
+                backup_id: fresh.backup_id,
+            },
+        });
+    }
     Ok(ApplyReport {
         backup_id: fresh.backup_id,
         warnings,
@@ -295,7 +345,7 @@ mod tests {
             &guard::check,
         )
         .unwrap();
-        restore(&data, "g", NONE, &rep.backup_id).unwrap();
+        restore(&data, "g", NONE, &rep.backup_id, &guard::check).unwrap();
         assert_eq!(fs::read_to_string(&p).unwrap(), "old");
         assert_eq!(backup::list(&data, "g").unwrap().len(), 2);
     }
@@ -311,7 +361,7 @@ mod tests {
         };
         let rep = apply(&data, "g", NONE, &[], &[t], &ok, &guard::check).unwrap();
         assert!(p.exists());
-        restore(&data, "g", NONE, &rep.backup_id).unwrap();
+        restore(&data, "g", NONE, &rep.backup_id, &guard::check).unwrap();
         assert!(!p.exists());
     }
     #[test]
@@ -446,7 +496,13 @@ mod tests {
         fs::write(&p2, "mine2").unwrap();
         let dir = data.join("backups/g").join(&m.backup_id);
         fs::remove_file(dir.join(m.files[1].stored.as_ref().unwrap())).unwrap();
-        assert!(restore(&data, "g", NONE, &m.backup_id).is_err());
+        match restore(&data, "g", NONE, &m.backup_id, &guard::check) {
+            Err(SafetyError::RestoreRefused(r)) => {
+                assert_eq!(r, [(p2.clone(), "the backup copy is missing".to_string())])
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(backup::list(&data, "g").unwrap().len(), 1);
         assert_eq!(fs::read_to_string(&p1).unwrap(), "mine1");
         assert_eq!(fs::read_to_string(&p2).unwrap(), "mine2");
     }
@@ -467,7 +523,7 @@ mod tests {
                 .join(m.files[0].stored.as_ref().unwrap()),
         )
         .unwrap();
-        restore(&data, "g", NONE, &m.backup_id).unwrap();
+        restore(&data, "g", NONE, &m.backup_id, &guard::check).unwrap();
         assert_eq!(fs::read_to_string(&p1).unwrap(), "old");
         assert_eq!(fs::read_to_string(&p2).unwrap(), "old2");
         assert!(!gone.exists());
@@ -500,8 +556,57 @@ mod tests {
     fn restore_rejects_path_escaping_ids() {
         let d = tempfile::tempdir().unwrap();
         assert!(matches!(
-            restore(d.path(), "g", NONE, "../x"),
+            restore(d.path(), "g", NONE, "../x", &guard::check),
             Err(SafetyError::InvalidBackup(_))
         ));
+    }
+
+    #[test]
+    fn restore_recreates_missing_file_and_refuses_gone_folder() {
+        let d = tempfile::tempdir().unwrap();
+        let data = d.path().join("data");
+        let (p1, _) = setup(d.path());
+        let p2 = d.path().join("sub").join("b.vcfg");
+        fs::create_dir(d.path().join("sub")).unwrap();
+        fs::write(&p2, "old2").unwrap();
+        let m = backup::create(&data, "g", &[p1.clone(), p2.clone()]).unwrap();
+        fs::remove_file(&p1).unwrap();
+        fs::remove_dir_all(d.path().join("sub")).unwrap();
+        // Refused per file, before any write or new backup.
+        match restore(&data, "g", NONE, &m.backup_id, &guard::check) {
+            Err(SafetyError::RestoreRefused(r)) => {
+                assert_eq!(r, [(p2.clone(), "the folder no longer exists".to_string())])
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(!p1.exists());
+        assert_eq!(backup::list(&data, "g").unwrap().len(), 1);
+        // With the folder back, the missing files are recreated.
+        fs::create_dir(d.path().join("sub")).unwrap();
+        restore(&data, "g", NONE, &m.backup_id, &guard::check).unwrap();
+        assert_eq!(fs::read_to_string(&p1).unwrap(), "old");
+        assert_eq!(fs::read_to_string(&p2).unwrap(), "old2");
+    }
+    #[cfg(unix)]
+    #[test]
+    fn restore_write_failure_rolls_back_earlier_files() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tempfile::tempdir().unwrap();
+        let data = d.path().join("data");
+        let (p1, _) = setup(d.path());
+        let ro = d.path().join("ro");
+        fs::create_dir(&ro).unwrap();
+        let p2 = ro.join("b.vcfg");
+        fs::write(&p2, "old2").unwrap();
+        let m = backup::create(&data, "g", &[p1.clone(), p2.clone()]).unwrap();
+        fs::write(&p1, "mine1").unwrap();
+        fs::write(&p2, "mine2").unwrap();
+        // No temp file can be made beside p2, so its write fails after p1's.
+        fs::set_permissions(&ro, fs::Permissions::from_mode(0o555)).unwrap();
+        let r = restore(&data, "g", NONE, &m.backup_id, &guard::check);
+        fs::set_permissions(&ro, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(matches!(r, Err(SafetyError::Io(_))), "{r:?}");
+        assert_eq!(fs::read_to_string(&p1).unwrap(), "mine1");
+        assert_eq!(fs::read_to_string(&p2).unwrap(), "mine2");
     }
 }

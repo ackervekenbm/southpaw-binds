@@ -4,7 +4,7 @@
 <script lang="ts" module>
   import type { ViewModel } from './bindings/ViewModel'
 
-  export type Screen = 'games' | 'settings'
+  export type Screen = 'games' | 'backups' | 'settings'
   export type Mode = 'edit' | 'defaults'
   // Something for "Apply all suggestions" to accept.
   export const hasSuggestions = (vm: ViewModel) =>
@@ -58,6 +58,7 @@
   <nav aria-label="Main">
     <span class="brand">Southpaw Binds</span>
     <button aria-current={screen === 'games' ? 'page' : undefined} onclick={() => (screen = 'games')}>Games</button>
+    <button aria-current={screen === 'backups' ? 'page' : undefined} onclick={() => (screen = 'backups')}>Backups</button>
     <button aria-current={screen === 'settings' ? 'page' : undefined} onclick={() => (screen = 'settings')}>
       Settings
     </button>
@@ -66,6 +67,8 @@
   <header>
     {#if screen === 'settings'}
       <h1>Settings</h1>
+    {:else if screen === 'backups'}
+      <h1>Backups</h1>
     {:else if vm}
       <h1>{vm.game_name}</h1>
       <span class="summary">

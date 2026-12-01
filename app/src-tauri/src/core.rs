@@ -15,7 +15,7 @@ use southpaw_binds::model::{BindKey, BindingSet};
 use southpaw_binds::platform::guard::{self, GuardError, Warning};
 use southpaw_binds::profile::Profile;
 use southpaw_binds::safety::state::{load_state, FileState};
-use southpaw_binds::safety::SafetyError;
+use southpaw_binds::safety::{apply as safety, backup, SafetyError};
 use std::fmt::Display;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
@@ -148,7 +148,75 @@ pub struct Applied {
     pub warnings: Vec<String>,
 }
 
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../ui/src/lib/bindings/")]
+pub struct BackupFileView {
+    pub original: String,
+    pub exists_now: bool,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../ui/src/lib/bindings/")]
+pub struct BackupView {
+    pub id: String,
+    /// Unix milliseconds.
+    #[ts(type = "number")]
+    pub created: u64,
+    /// Empty for backups made before the version was recorded.
+    pub app_version: String,
+    pub files: Vec<BackupFileView>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../ui/src/lib/bindings/")]
+pub struct Refusal {
+    pub path: String,
+    pub reason: String,
+}
+
+/// A restore is all or nothing: either `restored` lists the files put back, or `refused` says
+/// why each file could not be, and nothing was written.
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../ui/src/lib/bindings/")]
+pub struct RestoreReport {
+    pub restored: Vec<String>,
+    pub refused: Vec<Refusal>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../ui/src/lib/bindings/")]
+pub struct Restored {
+    pub report: RestoreReport,
+    /// The game reopened from the restored files; `None` when the restore was refused.
+    pub view: Option<Opened>,
+    /// Raised while writing, e.g. Steam was running.
+    pub warnings: Vec<String>,
+}
+
 type Guard = fn(&[String]) -> Result<Vec<Warning>, GuardError>;
+type Reveal = fn(&Path) -> Result<(), String>;
+
+/// Opens the file manager on `dir`. Its exit status is ignored: Explorer returns 1 even on success.
+fn reveal(dir: &Path) -> Result<(), String> {
+    #[cfg(windows)]
+    let mut cmd = {
+        let mut c = std::process::Command::new("explorer");
+        c.arg(format!("/select,{}", dir.display()));
+        c
+    };
+    #[cfg(not(windows))]
+    let mut cmd = {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(dir);
+        c
+    };
+    let mut child = cmd
+        .spawn()
+        .map_err(|x| format!("cannot open the folder: {x}"))?;
+    // Reap it, so no zombie is left behind.
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
 
 pub struct AppCore {
     steam_root: Option<PathBuf>,
@@ -156,6 +224,8 @@ pub struct AppCore {
     game: Option<Game>,
     /// The running-game check; tests swap it so they never depend on real processes.
     guard: Guard,
+    /// Opens a backup folder; tests swap it so they never start a process.
+    reveal: Reveal,
 }
 
 /// The opened game and account: what a session is built from, and where its edits are saved.
@@ -311,6 +381,7 @@ impl AppCore {
             data_dir,
             game: None,
             guard: guard::check,
+            reveal,
         }
     }
 
@@ -645,6 +716,94 @@ impl AppCore {
             error,
             warnings: r.warnings.iter().map(|w| w.to_string()).collect(),
         })
+    }
+
+    /// Every backup of the open game, newest first.
+    pub fn list_backups(&self) -> Result<Vec<BackupView>, String> {
+        let g = self.game.as_ref().ok_or("no game is open")?;
+        Ok(backup::list(&g.env.data_dir, &g.env.game.id)
+            .map_err(msg)?
+            .into_iter()
+            .map(|m| BackupView {
+                id: m.backup_id,
+                created: m.created_unix_ms as u64,
+                app_version: m.app_version,
+                files: m
+                    .files
+                    .iter()
+                    .map(|f| BackupFileView {
+                        original: f.original.display().to_string(),
+                        exists_now: f.original.exists(),
+                    })
+                    .collect(),
+            })
+            .collect())
+    }
+
+    /// Restores backup `id` through `safety::restore` (guard, fresh backup, re-hash), then reopens
+    /// the game from the files as they are now.
+    pub fn restore_backup(&mut self, id: String) -> Result<Restored, String> {
+        self.flush()?;
+        let g = self.game.as_ref().ok_or("no game is open")?;
+        let e = &g.env;
+        let account = e.ctx.account_id;
+        let m = backup::load(&e.data_dir, &e.game.id, &id).map_err(msg)?;
+        let existed: Vec<bool> = m.files.iter().map(|f| f.original.exists()).collect();
+        let r = match safety::restore(
+            &e.data_dir,
+            &e.game.id,
+            &e.game.process_names,
+            &id,
+            &self.guard,
+        ) {
+            Err(SafetyError::RestoreRefused(refused)) => {
+                return Ok(Restored {
+                    report: RestoreReport {
+                        restored: vec![],
+                        refused: refused
+                            .into_iter()
+                            .map(|(p, reason)| Refusal {
+                                path: p.display().to_string(),
+                                reason,
+                            })
+                            .collect(),
+                    },
+                    view: None,
+                    warnings: vec![],
+                })
+            }
+            r => r.map_err(msg)?,
+        };
+        // Put back: every stored copy, and every file deleted because the backup did not have it.
+        let restored = m
+            .files
+            .iter()
+            .zip(existed)
+            .filter(|(f, existed)| f.stored.is_some() || *existed)
+            .map(|(f, _)| f.original.display().to_string())
+            .collect();
+        let view = self
+            .open(Some(account))
+            .map_err(|x| format!("The backup was restored, but the editor couldn't reload: {x}"))?;
+        Ok(Restored {
+            report: RestoreReport {
+                restored,
+                refused: vec![],
+            },
+            view: Some(view),
+            warnings: r.warnings.iter().map(|w| w.to_string()).collect(),
+        })
+    }
+
+    /// Shows backup `id`'s folder in the file manager.
+    pub fn reveal_backup(&self, id: String) -> Result<(), String> {
+        let g = self.game.as_ref().ok_or("no game is open")?;
+        // backup_dir refuses any id that is not a single plain name.
+        let dir = backup::backup_dir(&g.env.data_dir, &g.env.game.id, &id).map_err(msg)?;
+        if !dir.join("manifest.json").is_file() {
+            return Err(format!("no such backup: {id}"));
+        }
+        (self.reveal)(&dir)
     }
 }
 
@@ -1332,5 +1491,129 @@ mod tests {
         southpaw_binds::safety::state::save_state(e.data.path(), "cs2", &st).unwrap();
         let v = notice_on_open(&e);
         assert!(v.notice.unwrap().contains("cannot read"));
+    }
+
+    fn last_backup(e: &Env) -> String {
+        load_state(e.data.path(), "cs2").unwrap().last_applies[&42]
+            .backup_id
+            .clone()
+    }
+
+    #[test]
+    fn backups_listed_newest_first() {
+        let e = Env::new();
+        e.w(&e.cloud(), &read(&e.primary()));
+        let mut c = applied(&e);
+        let first = last_backup(&e);
+        let mut to_f7 = jump_to_f6();
+        if let Intent::Move { to, .. } = &mut to_f7 {
+            *to = "F7".into();
+        }
+        c.intent(to_f7).unwrap();
+        let p = c.preview().unwrap();
+        c.apply(p.token).unwrap();
+        let second = last_backup(&e);
+        let l = c.list_backups().unwrap();
+        assert_eq!(
+            l.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(),
+            [second.as_str(), first.as_str()]
+        );
+        assert!(l[0].created >= l[1].created && l[1].created > 0);
+        assert_eq!(l[0].app_version, env!("CARGO_PKG_VERSION"));
+        let exists = |path: PathBuf| {
+            l[0].files
+                .iter()
+                .find(|f| Path::new(&f.original) == path)
+                .unwrap()
+                .exists_now
+        };
+        assert!(exists(e.primary()) && exists(e.cloud()) && !exists(e.mirror()));
+    }
+
+    #[test]
+    fn restore_reports_per_file() {
+        let e = Env::new();
+        let before = read(&e.primary());
+        e.w(&e.cloud(), &before);
+        let mut c = applied(&e);
+        let id = last_backup(&e);
+        let written = read(&e.primary());
+        // The cloud copy's folder is gone: refused with a reason, and nothing is written.
+        std::fs::remove_dir_all(e.cloud().parent().unwrap()).unwrap();
+        let n = backup::list(e.data.path(), "cs2").unwrap().len();
+        let r = c.restore_backup(id.clone()).unwrap();
+        assert_eq!(r.report.restored, Vec::<String>::new());
+        assert_eq!(r.report.refused.len(), 1);
+        // Paths compare as paths: the testkit mixes separators on Windows.
+        assert_eq!(PathBuf::from(&r.report.refused[0].path), e.cloud());
+        assert_eq!(r.report.refused[0].reason, "the folder no longer exists");
+        assert!(r.view.is_none());
+        assert_eq!(read(&e.primary()), written);
+        assert_eq!(backup::list(e.data.path(), "cs2").unwrap().len(), n);
+        // The folder is back but the file is not: it is recreated.
+        std::fs::create_dir_all(e.cloud().parent().unwrap()).unwrap();
+        let r = c.restore_backup(id).unwrap();
+        assert_eq!(
+            r.report
+                .restored
+                .iter()
+                .map(PathBuf::from)
+                .collect::<Vec<_>>(),
+            [e.primary(), e.cloud()]
+        );
+        assert!(r.report.refused.is_empty());
+        assert_eq!(read(&e.primary()), before);
+        assert_eq!(read(&e.cloud()), before);
+        assert!(!e.mirror().exists());
+        assert_eq!(backup::list(e.data.path(), "cs2").unwrap().len(), n + 1);
+    }
+
+    #[test]
+    fn restore_refused_while_game_runs() {
+        let e = Env::new();
+        let mut c = applied(&e);
+        let id = last_backup(&e);
+        let written = read(&e.primary());
+        c.guard = running;
+        let err = c.restore_backup(id).err().unwrap();
+        assert!(err.contains("cs2.exe is running"), "{err}");
+        assert_eq!(read(&e.primary()), written);
+        assert_eq!(backup::list(e.data.path(), "cs2").unwrap().len(), 1);
+    }
+
+    #[test]
+    fn restore_then_open_classifies_reverted() {
+        let e = Env::new();
+        let mut c = applied(&e);
+        let r = c.restore_backup(last_backup(&e)).unwrap();
+        assert_eq!(
+            state(&ready(r.view.unwrap())),
+            Some((FileState::Reverted, 2))
+        );
+        assert_eq!(state(&reopen(&e).1), Some((FileState::Reverted, 2)));
+    }
+
+    #[test]
+    fn reveal_rejects_traversal_ids() {
+        let e = Env::new();
+        let mut c = applied(&e);
+        c.reveal = |_| panic!("must not open anything");
+        for id in [
+            "..",
+            "../cs2",
+            "a/b",
+            "a\\b",
+            "",
+            "/etc",
+            "C:\\Windows",
+            "nope",
+        ] {
+            assert!(c.reveal_backup(id.into()).is_err(), "{id}");
+        }
+        c.reveal = |d| {
+            assert!(d.join("manifest.json").is_file());
+            Ok(())
+        };
+        c.reveal_backup(last_backup(&e)).unwrap();
     }
 }

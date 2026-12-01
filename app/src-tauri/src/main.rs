@@ -27,7 +27,10 @@ fn main() {
             commands::restart,
             commands::forget_account,
             commands::which_file_start,
-            commands::which_file_finish
+            commands::which_file_finish,
+            commands::list_backups,
+            commands::restore_backup,
+            commands::reveal_backup
         ]);
     if let Err(e) = app.run(tauri::generate_context!()) {
         // A windows-subsystem exe has no console, so a panic message would be lost.
