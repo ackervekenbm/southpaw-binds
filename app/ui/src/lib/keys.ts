@@ -53,12 +53,13 @@ export function routeKey(s: KeyState, e: KeyLike): Routed {
   }
   const t = e.target as HTMLElement | null | undefined
   if (!s.vm || s.mode !== 'edit' || t?.closest?.('input, textarea, [contenteditable]')) return { prevent: false }
-  if (e.key === 'Delete' && !e.ctrlKey) {
-    // The focused cap's key when it belongs to the selection, else the selection's first key.
+  if (e.key === 'Delete' && !e.ctrlKey && !s.pickerOpen) {
+    // A focused cap clears only its own key, and only when it holds the selection; elsewhere
+    // (a drawer row) the selection's first key.
     const r = rowOf(s.vm, s.selection)
-    if (!r?.keys.length) return { prevent: false }
     const focused = t?.dataset?.key
-    const key = focused && r.keys.includes(focused) ? focused : r.keys[0]
+    if (!r?.keys.length || (focused && !r.keys.includes(focused))) return { prevent: false }
+    const key = focused ?? r.keys[0]
     return { intent: { kind: 'Clear', context: r.context, key }, prevent: true }
   }
   if (!e.ctrlKey) return { prevent: false }

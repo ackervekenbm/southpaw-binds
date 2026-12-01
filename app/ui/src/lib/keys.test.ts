@@ -135,8 +135,17 @@ describe('routeKey', () => {
   it('delete_prefers_the_focused_cap_of_the_selection', () => {
     const s = { ...ed, selection: sel('+attack2') }
     expect(routeKey(s, ev('Delete', 'Delete', false, cap('raw:L_TRIGGER'))).intent).toMatchObject({ key: 'raw:L_TRIGGER' })
-    // A focused cap of another action does not redirect the clear.
-    expect(routeKey(s, ev('Delete', 'Delete', false, cap('F7'))).intent).toMatchObject({ key: 'Mouse2' })
+    // A focused cap that is not one of the selection's keys clears nothing.
+    expect(routeKey(s, ev('Delete', 'Delete', false, cap('F7')))).toEqual({ prevent: false })
+  })
+
+  it('delete_on_empty_default_cap_does_nothing', () => {
+    // Space is Jump's empty default cap: focusing it selects Jump, which now lives on F7.
+    expect(routeKey({ ...ed, selection: sel('+jump') }, ev('Delete', 'Delete', false, cap('Space')))).toEqual({ prevent: false })
+  })
+
+  it('delete_does_nothing_while_picker_is_open', () => {
+    expect(routeKey({ ...ed, selection: sel('+jump'), pickerOpen: true }, ev('Delete', 'Delete'))).toEqual({ prevent: false })
   })
 
   it('delete_without_keys_or_selection_does_nothing', () => {

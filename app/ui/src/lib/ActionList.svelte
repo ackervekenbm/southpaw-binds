@@ -105,7 +105,7 @@
         />
       {/if}
     </span>
-    <small>Enter: assign a key</small>
+    {#if mode === 'edit'}<small>Enter: assign a key</small>{/if}
     {#if row && row.keys.length > 1}<small>Assign moves its first key</small>{/if}
   </div>
   <table>
