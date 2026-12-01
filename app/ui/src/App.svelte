@@ -7,12 +7,14 @@
   import ActionList from './lib/ActionList.svelte'
   import type { ActionRow } from './lib/bindings/ActionRow'
   import type { Intent } from './lib/bindings/Intent'
+  import type { IntentResult } from './lib/bindings/IntentResult'
   import type { Start } from './lib/bindings/Start'
   import type { ViewModel } from './lib/bindings/ViewModel'
   import { mouseCapture, wheelCapture } from './lib/capture'
   import { createDrag, keyAt } from './lib/drag'
   import { assign, routeKey } from './lib/keys'
   import Keyboard from './lib/Keyboard.svelte'
+  import Preview from './lib/Preview.svelte'
   import type { Selection } from './lib/selection'
   import Settings from './lib/Settings.svelte'
   import Shell, { type Mode, type Screen } from './lib/Shell.svelte'
@@ -23,12 +25,16 @@
   let error = $state<string | null>(null)
   let screen = $state<Screen>('games')
   let mode = $state<Mode>('edit')
+  // The Preview & Apply panel replaces the editor body; no intent is sent while it is open.
+  let previewing = $state(false)
 
-  async function run(call: () => Promise<ViewModel>) {
+  // A failed save still returns the new view: show both.
+  async function run(call: () => Promise<IntentResult>) {
     try {
-      vm = await call()
+      const r = await call()
+      vm = r.view
       needsStart = false
-      error = null
+      error = r.error
     } catch (e) {
       error = String(e)
     }
@@ -38,7 +44,7 @@
   // Any Undo, and any other intent that succeeds, makes the undo toast stale.
   // Every intent edits, so none is sent from the read-only defaults view.
   async function act(intent: Intent) {
-    if (mode !== 'edit') return
+    if (mode !== 'edit' || previewing) return
     if (intent.kind === 'Undo') dismissToast()
     await run(() => send(intent))
     if (!error) dismissToast()
@@ -105,7 +111,7 @@
 
   // Both keydown and keyup: capture takes a lone modifier on release and swallows until all keys are up.
   function onkey(e: KeyboardEvent) {
-    const r = routeKey({ capturing, pending, held, selection, mode, pickerOpen: picking, vm: screen === 'games' ? vm : null }, e)
+    const r = routeKey({ capturing, pending, held, selection, mode, pickerOpen: picking, vm: screen === 'games' && !previewing ? vm : null }, e)
     if (r.next) ({ capturing, pending, held } = r.next)
     if (r.prevent) {
       e.preventDefault()
@@ -136,7 +142,7 @@
   }}
 />
 
-<Shell bind:screen bind:mode {vm} {act}>
+<Shell bind:screen bind:mode {vm} {act} {previewing} onpreview={() => (previewing = true)}>
   {#if error}
     <div class="banner" role="alert">
       <span>{error}</span>
@@ -152,6 +158,14 @@
       <button onclick={() => start('fresh')}>Fresh: game defaults + my profile</button>
       <button onclick={() => start('keep')}>Keep my current setup</button>
     </div>
+  {:else if vm && previewing}
+    <Preview
+      onback={() => (previewing = false)}
+      onapplied={(a) => {
+        vm = a.view
+        error = a.error
+      }}
+    />
   {:else if vm}
     <Keyboard {vm} {mode} bind:selection onpick={drag.down} onclear={(kv) => clear(kv.context, kv.key)} />
     <Tray

@@ -4,15 +4,15 @@
 //! The app's logic behind the Tauri commands, free of Tauri types so it can be tested.
 
 use serde::{Deserialize, Serialize};
-use southpaw_binds::cs2;
-use southpaw_binds::discover::steam::parse_loginusers;
+use southpaw_binds::cs2::{self, Cs2Env, PreviewWarning};
+use southpaw_binds::discover::steam::{parse_loginusers, PickedBy};
 use southpaw_binds::editor::{store, view, Overrides, Session, Start, ViewModel};
-use southpaw_binds::game::GameDef;
 use southpaw_binds::keys::KeyId;
 use southpaw_binds::model::{BindKey, BindingSet};
+use southpaw_binds::platform::guard::{self, GuardError, Warning};
 use southpaw_binds::profile::Profile;
 use std::fmt::Display;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
 #[derive(Debug, Serialize, TS)]
@@ -62,15 +62,77 @@ pub enum Intent {
     Reset,
 }
 
+/// The view after a change, with the error if saving the edits failed: the change itself stands.
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../ui/src/lib/bindings/")]
+pub struct IntentResult {
+    pub view: ViewModel,
+    pub error: Option<String>,
+}
+
+/// One action whose keys change. Keys are KeyId strings or `raw:<name>`.
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../ui/src/lib/bindings/")]
+pub struct DiffRowView {
+    pub context: String,
+    pub command: String,
+    pub label: String,
+    pub from: Vec<String>,
+    pub to: Vec<String>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../ui/src/lib/bindings/")]
+pub struct FileView {
+    pub path: String,
+    /// "primary", "cloud" or "mirror".
+    pub role: String,
+    pub written: bool,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../ui/src/lib/bindings/")]
+pub struct WarningView {
+    pub kind: String,
+    pub text: String,
+    /// Apply is refused while this warning stands.
+    pub blocking: bool,
+}
+
+/// What Apply would write. Pass `read_sha` back to `apply`.
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../ui/src/lib/bindings/")]
+pub struct PreviewView {
+    pub rows: Vec<DiffRowView>,
+    /// The written file first, then the existing copies that are not written.
+    pub files: Vec<FileView>,
+    pub backup_root: String,
+    pub warnings: Vec<WarningView>,
+    pub read_sha: String,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../ui/src/lib/bindings/")]
+pub struct Applied {
+    pub backup_id: String,
+    pub view: ViewModel,
+    /// Saving the edits failed after the files were written.
+    pub error: Option<String>,
+}
+
+type Guard = fn(&[String]) -> Result<Vec<Warning>, GuardError>;
+
 pub struct AppCore {
     steam_root: Option<PathBuf>,
     data_dir: Option<PathBuf>,
     game: Option<Game>,
+    /// The running-game check; tests swap it so they never depend on real processes.
+    guard: Guard,
 }
 
 /// The opened game and account: what a session is built from, and where its edits are saved.
 struct Game {
-    def: GameDef,
+    env: Cs2Env,
     profile: Profile,
     defaults: BindingSet,
     current: BindingSet,
@@ -83,7 +145,7 @@ struct Game {
 impl Game {
     fn session(&self, overrides: Overrides) -> Session {
         Session::new(
-            self.def.clone(),
+            self.env.game.clone(),
             self.profile.clone(),
             self.defaults.clone(),
             self.current.clone(),
@@ -94,6 +156,29 @@ impl Game {
 
 fn msg(e: impl Display) -> String {
     format!("{e:#}")
+}
+
+/// Saves the overrides if they changed or the last save failed; the error is for the user.
+fn save(path: &Path, dirty: &mut bool, s: &Session, changed: bool) -> Option<String> {
+    if !(changed || *dirty) {
+        return None;
+    }
+    *dirty = true;
+    if let Err(x) = store::save(path, s.overrides()) {
+        return Some(format!("cannot save your edits to {}: {x}", path.display()));
+    }
+    *dirty = false;
+    None
+}
+
+fn kind(w: &PreviewWarning) -> &'static str {
+    match w {
+        PreviewWarning::SteamRunning => "SteamRunning",
+        PreviewWarning::CloudNotUpdated(_) => "CloudNotUpdated",
+        PreviewWarning::AutoexecBinds(_) => "AutoexecBinds",
+        PreviewWarning::AuthoritativeUnconfirmed => "AuthoritativeUnconfirmed",
+        PreviewWarning::GameRunning(_) => "GameRunning",
+    }
 }
 
 fn key(s: &str) -> Result<BindKey, String> {
@@ -112,6 +197,7 @@ impl AppCore {
             steam_root,
             data_dir,
             game: None,
+            guard: guard::check,
         }
     }
 
@@ -132,7 +218,7 @@ impl AppCore {
             profile: Profile::from_toml(southpaw_binds::PRESET_OKL).map_err(msg)?,
             defaults: cs2::defaults(&e).map_err(msg)?,
             current: cs2::current(&e, &target).map_err(msg)?,
-            def: e.game,
+            env: e,
             path,
             session: None,
             dirty: false,
@@ -149,7 +235,7 @@ impl AppCore {
                     .into_iter()
                     .map(|u| AccountView {
                         id: u.account_id,
-                        picked: u.account_id == e.ctx.account_id,
+                        picked: u.account_id == g.env.ctx.account_id,
                         persona: Some(u.persona).filter(|p| !p.is_empty()),
                     })
                     .collect(),
@@ -160,7 +246,7 @@ impl AppCore {
     }
 
     /// Starts editing from `start`. Nothing is saved until the first edit.
-    pub fn start(&mut self, start: Start) -> Result<ViewModel, String> {
+    pub fn start(&mut self, start: Start) -> Result<IntentResult, String> {
         let g = self.game.as_mut().ok_or("no game is open")?;
         if g.session.is_some() {
             return Err("edits already exist; use Reset to start over".into());
@@ -168,11 +254,14 @@ impl AppCore {
         let s = g.session(Overrides::new(start));
         let v = view(&s, g.profile.physical_layout);
         g.session = Some(s);
-        Ok(v)
+        Ok(IntentResult {
+            view: v,
+            error: None,
+        })
     }
 
     /// Applies one user action and saves the overrides if it changed anything.
-    pub fn intent(&mut self, i: Intent) -> Result<ViewModel, String> {
+    pub fn intent(&mut self, i: Intent) -> Result<IntentResult, String> {
         let g = self.game.as_mut().ok_or("no game is open")?;
         let s = g.session.as_mut().ok_or("choose a start first")?;
         let changed = match i {
@@ -200,13 +289,113 @@ impl AppCore {
             Intent::Redo => s.redo(),
             Intent::Reset => s.reset(),
         };
-        if changed || g.dirty {
-            g.dirty = true;
-            store::save(&g.path, s.overrides())
-                .map_err(|x| format!("cannot save your edits to {}: {x}", g.path.display()))?;
-            g.dirty = false;
+        let error = save(&g.path, &mut g.dirty, s, changed);
+        Ok(IntentResult {
+            view: view(s, g.profile.physical_layout),
+            error,
+        })
+    }
+
+    /// The open game and a fresh preview of its session.
+    fn fresh_preview(&self) -> Result<(&Game, cs2::Preview), String> {
+        let g = self.game.as_ref().ok_or("no game is open")?;
+        let s = g.session.as_ref().ok_or("choose a start first")?;
+        let p = cs2::preview(&g.env, s.desired()).map_err(msg)?;
+        Ok((g, p))
+    }
+
+    /// What Apply would write, and why it may not.
+    pub fn preview(&self) -> Result<PreviewView, String> {
+        let (g, p) = self.fresh_preview()?;
+        let e = &g.env;
+        let roles = cs2::candidates(e);
+        let role = |f: &Path| {
+            roles
+                .iter()
+                .find(|(_, c)| c == f)
+                .map_or("other".into(), |(r, _)| format!("{r:?}").to_lowercase())
+        };
+        let file = |f: &Path, written| FileView {
+            path: f.display().to_string(),
+            role: role(f),
+            written,
+        };
+        let mut files = vec![file(&p.file, true)];
+        files.extend(p.others.iter().map(|f| file(f, false)));
+        // The core checked the real processes; check again with ours, as apply will.
+        let mut warnings: Vec<PreviewWarning> = p
+            .warnings
+            .into_iter()
+            .filter(|w| {
+                !matches!(
+                    w,
+                    PreviewWarning::SteamRunning | PreviewWarning::GameRunning(_)
+                )
+            })
+            .collect();
+        match (self.guard)(&e.game.process_names) {
+            Ok(w) if w.contains(&Warning::SteamRunning) => {
+                warnings.insert(0, PreviewWarning::SteamRunning)
+            }
+            Err(GuardError::GameRunning(n)) => warnings.insert(0, PreviewWarning::GameRunning(n)),
+            _ => {}
         }
-        Ok(view(s, g.profile.physical_layout))
+        let mut warnings: Vec<WarningView> = warnings
+            .iter()
+            .map(|w| WarningView {
+                kind: kind(w).into(),
+                text: w.to_string(),
+                blocking: matches!(w, PreviewWarning::GameRunning(_)),
+            })
+            .collect();
+        if e.picked_by == PickedBy::LatestLogin {
+            warnings.insert(
+                0,
+                WarningView {
+                    kind: "AccountGuessed".into(),
+                    text: "the Steam account was guessed from the latest login; choose the account before applying".into(),
+                    blocking: true,
+                },
+            );
+        }
+        Ok(PreviewView {
+            rows: p
+                .rows
+                .into_iter()
+                .map(|r| DiffRowView {
+                    context: r.context,
+                    command: r.command,
+                    label: r.label,
+                    from: r.from,
+                    to: r.to,
+                })
+                .collect(),
+            files,
+            backup_root: p.backup_root.display().to_string(),
+            warnings,
+            read_sha: p.read_sha,
+        })
+    }
+
+    /// Writes the session's bindings, if the file still matches the preview the user saw.
+    pub fn apply(&mut self, read_sha: String) -> Result<Applied, String> {
+        let (g, p) = self.fresh_preview()?;
+        if p.read_sha != read_sha {
+            return Err(format!(
+                "{} changed since the preview; review it again",
+                p.file.display()
+            ));
+        }
+        let r = cs2::apply_desired(&g.env, &p, &[], &self.guard).map_err(msg)?;
+        let g = self.game.as_mut().ok_or("no game is open")?;
+        let s = g.session.as_ref().ok_or("choose a start first")?;
+        // The written bindings come from these edits, so they must be on disk too.
+        let error = save(&g.path, &mut g.dirty, s, false);
+        Ok(Applied {
+            backup_id: r.backup_id,
+            view: view(s, g.profile.physical_layout),
+            error,
+        })
     }
 }
 
@@ -214,6 +403,8 @@ impl AppCore {
 mod tests {
     use super::*;
     use southpaw_binds::editor::{store, Start};
+    use southpaw_binds::platform::guard::{GuardError, Warning};
+    use southpaw_binds::safety::{backup, state::load_state};
     use southpaw_binds::testkit::Env;
 
     fn core(e: &Env) -> AppCore {
@@ -270,10 +461,10 @@ mod tests {
         let e = Env::new();
         let mut c = core(&e);
         c.open(None).unwrap();
-        let v = c.start(Start::Fresh).unwrap();
+        let v = c.start(Start::Fresh).unwrap().view;
         assert!(!v.keys.is_empty());
         assert!(!saved(&e).exists());
-        let v = c.intent(jump_to_f6()).unwrap();
+        let v = c.intent(jump_to_f6()).unwrap().view;
         assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
         let o = store::load(&saved(&e)).unwrap().unwrap();
         assert_eq!(o.start, Start::Fresh);
@@ -331,9 +522,9 @@ mod tests {
         let mut c = core(&e);
         c.open(None).unwrap();
         c.start(Start::Keep).unwrap();
-        let v = c.intent(jump_to_f6()).unwrap();
+        let v = c.intent(jump_to_f6()).unwrap().view;
         assert!(v.can_undo);
-        let v = c.intent(Intent::Undo).unwrap();
+        let v = c.intent(Intent::Undo).unwrap().view;
         assert_eq!(command_on(&v, "F6"), None);
         assert!(!v.can_undo && v.can_redo);
         assert!(store::load(&saved(&e)).unwrap().unwrap().ops.is_empty());
@@ -368,10 +559,10 @@ mod tests {
         c.start(Start::Keep).unwrap();
         // A directory where the file goes makes every save fail.
         std::fs::create_dir_all(saved(&e)).unwrap();
-        assert!(c.intent(jump_to_f6()).is_err());
-        assert!(c.intent(jump_to_f6()).is_err());
+        assert!(c.intent(jump_to_f6()).unwrap().error.is_some());
+        assert!(c.intent(jump_to_f6()).unwrap().error.is_some());
         std::fs::remove_dir(saved(&e)).unwrap();
-        c.intent(jump_to_f6()).unwrap();
+        assert_eq!(c.intent(jump_to_f6()).unwrap().error, None);
         assert_eq!(store::load(&saved(&e)).unwrap().unwrap().ops.len(), 2);
     }
 
@@ -411,5 +602,126 @@ mod tests {
         ));
         assert!(!store::overrides_path(e.data.path(), "cs2", 43).exists());
         assert_eq!(std::fs::read_to_string(saved(&e)).unwrap(), a);
+    }
+
+    #[test]
+    fn failed_save_still_returns_view() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.open(None).unwrap();
+        c.start(Start::Keep).unwrap();
+        // A directory where the file goes makes the save fail.
+        std::fs::create_dir_all(saved(&e)).unwrap();
+        let r = c.intent(jump_to_f6()).unwrap();
+        assert!(r.error.unwrap().contains("cannot save your edits"));
+        assert_eq!(command_on(&r.view, "F6").as_deref(), Some("+jump"));
+    }
+
+    fn no_game(_: &[String]) -> Result<Vec<Warning>, GuardError> {
+        Ok(vec![])
+    }
+
+    fn running(_: &[String]) -> Result<Vec<Warning>, GuardError> {
+        Err(GuardError::GameRunning("cs2.exe".into()))
+    }
+
+    /// Opened, Keep start, +jump moved to F6, no game running.
+    fn edited(e: &Env) -> AppCore {
+        let mut c = core(e);
+        c.guard = no_game;
+        c.open(Some(42)).unwrap();
+        c.start(Start::Keep).unwrap();
+        c.intent(jump_to_f6()).unwrap();
+        c
+    }
+
+    fn read(p: &std::path::Path) -> String {
+        std::fs::read_to_string(p).unwrap()
+    }
+
+    #[test]
+    fn preview_then_apply_writes_and_records() {
+        let e = Env::new();
+        e.w(&e.cloud(), &read(&e.primary()));
+        let mut c = edited(&e);
+        let p = c.preview().unwrap();
+        let jump = p.rows.iter().find(|r| r.command == "+jump").unwrap();
+        assert!(jump.from.contains(&"Space".into()) && !jump.from.contains(&"F6".into()));
+        assert!(jump.to.contains(&"F6".into()) && !jump.to.contains(&"Space".into()));
+        assert_eq!(p.files.len(), 2);
+        assert!(p.files[0].written && p.files[0].role == "primary");
+        assert_eq!(PathBuf::from(&p.files[0].path), e.primary());
+        assert!(!p.files[1].written && p.files[1].role == "cloud");
+        assert!(p
+            .warnings
+            .iter()
+            .any(|w| w.kind == "CloudNotUpdated" && !w.blocking));
+        assert!(!p.warnings.iter().any(|w| w.blocking));
+        let cloud = read(&e.cloud());
+        let a = c.apply(p.read_sha.clone()).unwrap();
+        assert_eq!(a.error, None);
+        assert!(read(&e.primary()).contains("\"+jump\""));
+        assert_eq!(read(&e.cloud()), cloud);
+        let st = load_state(e.data.path(), "cs2").unwrap();
+        assert_eq!(st.last_applies[&42].backup_id, a.backup_id);
+        assert_eq!(st.last_applies[&42].path, e.primary());
+        // The file now matches: nothing left to apply.
+        assert!(c.preview().unwrap().rows.is_empty());
+    }
+
+    #[test]
+    fn apply_with_stale_sha_is_refused() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        let p = c.preview().unwrap();
+        let played = read(&e.primary()).replace("\"+forward\"", "\"+back\"");
+        e.w(&e.primary(), &played);
+        let err = c.apply(p.read_sha).err().unwrap();
+        assert!(
+            err.contains("changed since the preview; review it again"),
+            "{err}"
+        );
+        assert_eq!(read(&e.primary()), played);
+        assert!(backup::list(e.data.path(), "cs2").unwrap().is_empty());
+        assert!(load_state(e.data.path(), "cs2")
+            .unwrap()
+            .last_applies
+            .is_empty());
+    }
+
+    #[test]
+    fn running_game_blocks_preview_and_apply() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        c.guard = running;
+        let before = read(&e.primary());
+        let p = c.preview().unwrap();
+        let w = p.warnings.iter().find(|w| w.kind == "GameRunning").unwrap();
+        assert!(
+            w.blocking && w.text.contains("cs2.exe is running"),
+            "{}",
+            w.text
+        );
+        let err = c.apply(p.read_sha).err().unwrap();
+        assert!(err.contains("cs2.exe is running"), "{err}");
+        assert_eq!(read(&e.primary()), before);
+        assert!(backup::list(e.data.path(), "cs2").unwrap().is_empty());
+    }
+
+    #[test]
+    fn guessed_account_blocks_apply() {
+        let e = Env::new();
+        e.two_accounts();
+        let mut c = core(&e);
+        c.guard = no_game;
+        c.open(None).unwrap();
+        c.start(Start::Keep).unwrap();
+        let p = c.preview().unwrap();
+        assert!(p
+            .warnings
+            .iter()
+            .any(|w| w.kind == "AccountGuessed" && w.blocking));
+        assert!(c.apply(p.read_sha).is_err());
+        assert!(backup::list(e.data.path(), "cs2").unwrap().is_empty());
     }
 }

@@ -17,12 +17,16 @@
     mode = $bindable(),
     vm,
     act,
+    previewing,
+    onpreview,
     children,
   }: {
     screen: Screen
     mode: Mode
     vm: ViewModel | null
     act: (intent: Intent) => void
+    previewing: boolean
+    onpreview: () => void
     children: Snippet
   } = $props()
 
@@ -36,7 +40,7 @@
     confirming = !confirming
   }
   $effect(() => () => clearTimeout(timer))
-  let ro = $derived(mode !== 'edit')
+  let ro = $derived(mode !== 'edit' || previewing)
   // Leaving the edit view drops a pending reset confirm.
   $effect(() => {
     if (ro) {
@@ -74,11 +78,22 @@
       </button>
       <button
         aria-pressed={mode === 'defaults'}
+        disabled={previewing}
         onclick={() => (mode = mode === 'defaults' ? 'edit' : 'defaults')}
       >
         Show game defaults
       </button>
       <button class:confirm={confirming} disabled={ro} onclick={reset}>{confirming ? 'Confirm reset' : 'Reset'}</button>
+      <button
+        class="primary"
+        disabled={ro}
+        onclick={() => {
+          screen = 'games'
+          onpreview()
+        }}
+      >
+        Preview &amp; Apply
+      </button>
     {:else}
       <h1>Games</h1>
     {/if}
@@ -134,6 +149,10 @@
   }
   .confirm {
     background: var(--danger);
+  }
+  .primary:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .tag {
     font-size: 0.75rem;
