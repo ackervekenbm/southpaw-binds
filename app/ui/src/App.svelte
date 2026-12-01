@@ -124,7 +124,11 @@
     </div>
   {:else if vm}
     <Keyboard {vm} {mode} bind:selected onpick={drag.down} onclear={clear} />
-    <Tray tray={vm.tray} onpick={(...a) => mode === 'edit' && drag.down(...a)} />
+    <Tray
+      {vm}
+      onpick={(...a) => mode === 'edit' && drag.down(...a)}
+      onfix={(context, command, to) => mode === 'edit' && act({ kind: 'Move', context, command, from: null, to, swap: false })}
+    />
   {:else if !error}
     <p>Loading…</p>
   {/if}
