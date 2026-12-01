@@ -2,7 +2,8 @@
 import type { Refusal } from "./Refusal";
 
 /**
- * A restore is all or nothing: either `restored` lists the files put back, or `refused` says
- * why each file could not be, and nothing was written.
+ * A restore is all or nothing: either `restored` and `deleted` list the files it wrote or
+ * deleted (files that already matched are in neither), or `refused` says why each file could
+ * not be restored, and nothing was touched.
  */
-export type RestoreReport = { restored: Array<string>, refused: Array<Refusal>, };
+export type RestoreReport = { restored: Array<string>, deleted: Array<string>, refused: Array<Refusal>, };

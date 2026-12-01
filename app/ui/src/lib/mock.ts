@@ -79,14 +79,15 @@ export const previewApply = async () => mockPreview(vm)
 export const apply = (): Promise<Applied> => Promise.reject('preview mode: applying needs the app')
 
 const keys = `${dir}\\local\\cfg\\cs2_user_keys_0_slot0.vcfg`
-const files = (cloudExists: boolean) => [
-  { original: keys, exists_now: true },
-  { original: `${keys}_lastclouded`, exists_now: false },
-  { original: `${dir}\\remote\\cs2_user_keys.vcfg`, exists_now: cloudExists },
+const files = (cloudExists: boolean): BackupView['files'] => [
+  { original: keys, exists_now: true, action: 'restore' },
+  { original: `${keys}_lastclouded`, exists_now: true, action: 'delete' },
+  { original: `${dir}\\remote\\cs2_user_keys.vcfg`, exists_now: cloudExists, action: cloudExists ? 'none' : 'restore' },
 ]
 const backups: BackupView[] = [
-  { id: '1764590400000', created: 1764590400000, app_version: '0.1.0', files: files(true) },
-  { id: '1764331200000', created: 1764331200000, app_version: '', files: files(false) },
+  { id: '1764590400000', created: 1764590400000, app_version: '0.1.0', files: files(true), damaged: null },
+  { id: '1764417600000', created: 1764417600000, app_version: '', files: [], damaged: 'json error: expected value at line 1 column 1' },
+  { id: '1764331200000', created: 1764331200000, app_version: '', files: files(false), damaged: null },
 ]
 export const listBackups = async () => (params.get('backups') === 'none' ? [] : backups)
 export const restoreBackup = (): Promise<Restored> => Promise.reject('preview mode: restoring needs the app')

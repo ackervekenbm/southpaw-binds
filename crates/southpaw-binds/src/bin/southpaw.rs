@@ -349,7 +349,10 @@ fn run(cli: Cli) -> Result<()> {
         Cmd::Apply { args, also, yes } => do_apply(&e, &args, &also, yes)?,
         Cmd::Backups => {
             for m in backup::list(&e.data_dir, &e.game.id)? {
-                println!("{}  {} file(s)", m.backup_id, m.files.len());
+                match m {
+                    Ok(m) => println!("{}  {} file(s)", m.backup_id, m.files.len()),
+                    Err(d) => println!("{}  damaged ({})", d.backup_id, d.error),
+                }
             }
         }
         Cmd::Restore { id } => {
@@ -360,6 +363,7 @@ fn run(cli: Cli) -> Result<()> {
                 &e.game.process_names,
                 &id,
                 &guard::check,
+                None,
             )?;
             for w in &r.warnings {
                 eprintln!("warning: {w}");

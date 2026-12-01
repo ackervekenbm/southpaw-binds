@@ -128,8 +128,15 @@ pub fn load(data_dir: &Path, game_id: &str, id: &str) -> Result<Manifest, Safety
     Ok(m)
 }
 
-/// All backups for a game, newest first.
-pub fn list(data_dir: &Path, game_id: &str) -> Result<Vec<Manifest>, SafetyError> {
+/// A backup whose manifest cannot be used (unreadable, corrupt, another game's, a bad stored name).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Damaged {
+    pub backup_id: String,
+    pub error: String,
+}
+
+/// All backups for a game, newest first; a damaged one is listed too, so it never hides the rest.
+pub fn list(data_dir: &Path, game_id: &str) -> Result<Vec<Result<Manifest, Damaged>>, SafetyError> {
     let root = game_dir(data_dir, game_id);
     if !root.exists() {
         return Ok(vec![]);
@@ -138,10 +145,20 @@ pub fn list(data_dir: &Path, game_id: &str) -> Result<Vec<Manifest>, SafetyError
     for e in std::fs::read_dir(root)? {
         let e = e?;
         if e.path().join("manifest.json").exists() {
-            out.push(load(data_dir, game_id, &e.file_name().to_string_lossy())?);
+            let id = e.file_name().to_string_lossy().into_owned();
+            out.push(load(data_dir, game_id, &id).map_err(|x| Damaged {
+                backup_id: id,
+                error: x.to_string(),
+            }));
         }
     }
-    out.sort_by_key(|a| std::cmp::Reverse(a.created_unix_ms));
+    // Ids are creation times in ms, so a damaged one still sorts by its id.
+    out.sort_by_key(|r| {
+        std::cmp::Reverse(match r {
+            Ok(m) => m.created_unix_ms,
+            Err(d) => d.backup_id.parse().unwrap_or(0),
+        })
+    });
     Ok(out)
 }
 
@@ -168,7 +185,7 @@ mod tests {
         assert_ne!(a.backup_id, b.backup_id);
         let l = list(d.path(), "g").unwrap();
         assert_eq!(l.len(), 2);
-        assert_eq!(l[0].backup_id, b.backup_id);
+        assert_eq!(l[0].as_ref().unwrap().backup_id, b.backup_id);
         assert!(list(d.path(), "other").unwrap().is_empty());
     }
     #[test]
@@ -218,5 +235,21 @@ mod tests {
             load(d.path(), "g", &m.backup_id),
             Err(InvalidBackup(_))
         ));
+    }
+    #[test]
+    fn list_keeps_damaged_backups() {
+        let d = tempfile::tempdir().unwrap();
+        let a = create(d.path(), "g", &[]).unwrap();
+        let b = create(d.path(), "g", &[]).unwrap();
+        let c = create(d.path(), "g", &[]).unwrap();
+        let dir = game_dir(d.path(), "g").join(&b.backup_id);
+        std::fs::write(dir.join("manifest.json"), "{nope").unwrap();
+        let l = list(d.path(), "g").unwrap();
+        assert_eq!(l.len(), 3);
+        assert_eq!(l[0].as_ref().unwrap().backup_id, c.backup_id);
+        let bad = l[1].as_ref().unwrap_err();
+        assert_eq!(bad.backup_id, b.backup_id);
+        assert!(bad.error.starts_with("json error"), "{}", bad.error);
+        assert_eq!(l[2].as_ref().unwrap().backup_id, a.backup_id);
     }
 }

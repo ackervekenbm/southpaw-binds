@@ -9,4 +9,8 @@ created: number,
 /**
  * Empty for backups made before the version was recorded.
  */
-app_version: string, files: Array<BackupFileView>, };
+app_version: string, files: Array<BackupFileView>, 
+/**
+ * Why this backup cannot be used; it is listed so it never hides the others.
+ */
+damaged: string | null, };

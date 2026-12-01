@@ -73,9 +73,9 @@
           <tr>
             <td>{new Date(b.created).toLocaleString()}</td>
             <td>{b.app_version || '—'}</td>
-            <td>{summary(b)}</td>
+            <td>{#if b.damaged}<span class="warn">Damaged: {b.damaged}</span>{:else}{summary(b)}{/if}</td>
             <td class="actions">
-              <button disabled={busy} onclick={() => ((confirming = b.id), (done = null))}>Restore…</button>
+              <button disabled={busy || !!b.damaged} onclick={() => ((confirming = b.id), (done = null))}>Restore…</button>
               <button onclick={() => reveal(b.id)}>Show in folder</button>
             </td>
           </tr>
@@ -85,7 +85,12 @@
                 <p>Restore these files? Your current files are backed up first.</p>
                 <ul>
                   {#each b.files as f (f.original)}
-                    <li><code>{f.original}</code>{#if !f.exists_now}<span class="muted"> · missing now</span>{/if}</li>
+                    <li>
+                      <code>{f.original}</code>
+                      {#if f.action === 'delete'}<strong class="warn"> · will be deleted</strong>
+                      {:else if f.action === 'none'}<span class="muted"> · already matches</span>
+                      {:else if !f.exists_now}<span class="muted"> · missing now, will be recreated</span>{/if}
+                    </li>
                   {/each}
                 </ul>
                 <div class="row">
@@ -104,13 +109,14 @@
                     <ul>
                       {#each rep.refused as f (f.path)}<li><code>{f.path}</code> — {f.reason}</li>{/each}
                     </ul>
-                  {:else if rep.restored.length}
+                  {:else if rep.restored.length || rep.deleted.length}
                     <p><strong>Restored.</strong></p>
                     <ul>
-                      {#each rep.restored as p (p)}<li><code>{p}</code></li>{/each}
+                      {#each rep.restored as p (p)}<li><code>{p}</code> · restored</li>{/each}
+                      {#each rep.deleted as p (p)}<li><code>{p}</code> · <span class="warn">deleted</span></li>{/each}
                     </ul>
                   {:else}
-                    <p><strong>Nothing to restore: your files already match this backup.</strong></p>
+                    <p><strong>Nothing to restore: your files already match.</strong></p>
                   {/if}
                   {#each done.r.warnings as w (w)}<p class="muted"><strong>Note:</strong> {w}</p>{/each}
                 </div>
@@ -150,10 +156,17 @@
     padding: 0.4rem 0.6rem;
     border-bottom: 1px solid var(--cap-unchanged);
   }
+  th,
+  td:first-child {
+    white-space: nowrap;
+  }
+  /* Not flex: a flex cell drops out of the row's height and borders. */
   .actions {
-    display: flex;
-    gap: 0.4rem;
-    justify-content: flex-end;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .actions button + button {
+    margin-left: 0.4rem;
   }
   .detail td {
     background: var(--panel);
@@ -170,6 +183,12 @@
   }
   .muted {
     color: var(--muted);
+  }
+  .warn {
+    color: var(--fg);
+    background: var(--danger);
+    border-radius: var(--radius);
+    padding: 0 0.3rem;
   }
   .row {
     margin: 0.4rem 0 0;
