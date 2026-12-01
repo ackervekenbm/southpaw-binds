@@ -6,4 +6,8 @@ import type { Layout } from "./Layout";
 import type { Summary } from "./Summary";
 import type { TrayView } from "./TrayView";
 
-export type ViewModel = { game: string, layout: Layout, caps: Array<Cap>, keys: Array<KeyView>, tray: Array<TrayView>, actions: Array<ActionRow>, summary: Summary, can_undo: boolean, can_redo: boolean, };
+export type ViewModel = { game: string, 
+/**
+ * Display name, e.g. "Counter-Strike 2".
+ */
+game_name: string, layout: Layout, caps: Array<Cap>, keys: Array<KeyView>, tray: Array<TrayView>, actions: Array<ActionRow>, summary: Summary, can_undo: boolean, can_redo: boolean, };

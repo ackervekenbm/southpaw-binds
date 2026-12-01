@@ -1,5 +1,6 @@
 {
   "game": "cs2",
+  "game_name": "Counter-Strike 2",
   "layout": "ISO",
   "caps": [
     {
@@ -1375,6 +1376,7 @@
       "context": "default",
       "command": "+back",
       "label": "Back",
+      "short": "Back",
       "category": "movement",
       "default_keys": [
         "KeyS"
@@ -1388,6 +1390,7 @@
       "context": "default",
       "command": "+duck",
       "label": "Crouch",
+      "short": "Crouch",
       "category": "movement",
       "default_keys": [
         "ControlLeft"
@@ -1401,6 +1404,7 @@
       "context": "default",
       "command": "+forward",
       "label": "Forward",
+      "short": "Fwd",
       "category": "movement",
       "default_keys": [
         "KeyW"
@@ -1414,6 +1418,7 @@
       "context": "default",
       "command": "+jump",
       "label": "Jump",
+      "short": "Jump",
       "category": "movement",
       "default_keys": [
         "Space"
@@ -1427,6 +1432,7 @@
       "context": "default",
       "command": "+left",
       "label": "Strafe left",
+      "short": "Left",
       "category": "movement",
       "default_keys": [
         "KeyA"
@@ -1440,6 +1446,7 @@
       "context": "default",
       "command": "+right",
       "label": "Strafe right",
+      "short": "Right",
       "category": "movement",
       "default_keys": [
         "KeyD"
@@ -1453,6 +1460,7 @@
       "context": "default",
       "command": "+sprint",
       "label": "Walk",
+      "short": "Walk",
       "category": "movement",
       "default_keys": [
         "ShiftLeft"
@@ -1466,6 +1474,7 @@
       "context": "default",
       "command": "+attack2",
       "label": "Alt fire",
+      "short": "Alt fire",
       "category": "combat",
       "default_keys": [
         "Mouse2"
@@ -1479,6 +1488,7 @@
       "context": "default",
       "command": "+attack",
       "label": "Fire",
+      "short": "Fire",
       "category": "combat",
       "default_keys": [
         "Mouse1"
@@ -1492,6 +1502,7 @@
       "context": "default",
       "command": "+reload",
       "label": "Reload",
+      "short": "Reload",
       "category": "combat",
       "default_keys": [
         "KeyR"
@@ -1505,6 +1516,7 @@
       "context": "default",
       "command": "drop",
       "label": "Drop weapon",
+      "short": "Drop",
       "category": "weapons",
       "default_keys": [
         "KeyG"
@@ -1518,6 +1530,7 @@
       "context": "default",
       "command": "+lookatweapon",
       "label": "Inspect",
+      "short": "Inspect",
       "category": "weapons",
       "default_keys": [
         "KeyF"
@@ -1531,6 +1544,7 @@
       "context": "default",
       "command": "slot3",
       "label": "Knife",
+      "short": "Knife",
       "category": "weapons",
       "default_keys": [
         "Digit3"
@@ -1544,6 +1558,7 @@
       "context": "default",
       "command": "lastinv",
       "label": "Last weapon",
+      "short": "Last wpn",
       "category": "weapons",
       "default_keys": [
         "KeyQ"
@@ -1557,6 +1572,7 @@
       "context": "default",
       "command": "invnext",
       "label": "Next weapon",
+      "short": "Next wpn",
       "category": "weapons",
       "default_keys": [
         "WheelDown"
@@ -1570,6 +1586,7 @@
       "context": "default",
       "command": "slot2",
       "label": "Pistol",
+      "short": "Pistol",
       "category": "weapons",
       "default_keys": [
         "Digit2"
@@ -1583,6 +1600,7 @@
       "context": "default",
       "command": "invprev",
       "label": "Previous weapon",
+      "short": "Prev wpn",
       "category": "weapons",
       "default_keys": [
         "WheelUp"
@@ -1596,6 +1614,7 @@
       "context": "default",
       "command": "slot1",
       "label": "Primary",
+      "short": "Primary",
       "category": "weapons",
       "default_keys": [
         "Digit1"
@@ -1609,6 +1628,7 @@
       "context": "default",
       "command": "slot5",
       "label": "Bomb",
+      "short": "Bomb",
       "category": "equipment",
       "default_keys": [
         "Digit5"
@@ -1622,6 +1642,7 @@
       "context": "default",
       "command": "slot9",
       "label": "Decoy",
+      "short": "Decoy",
       "category": "equipment",
       "default_keys": [
         "Digit9"
@@ -1635,6 +1656,7 @@
       "context": "default",
       "command": "slot7",
       "label": "Flashbang",
+      "short": "Flash",
       "category": "equipment",
       "default_keys": [
         "Digit7"
@@ -1648,6 +1670,7 @@
       "context": "default",
       "command": "slot4",
       "label": "Grenades",
+      "short": "Nades",
       "category": "equipment",
       "default_keys": [
         "Digit4"
@@ -1661,6 +1684,7 @@
       "context": "default",
       "command": "slot6",
       "label": "HE grenade",
+      "short": "HE",
       "category": "equipment",
       "default_keys": [
         "Digit6"
@@ -1674,6 +1698,7 @@
       "context": "default",
       "command": "slot12",
       "label": "Healthshot (unverified)",
+      "short": "Slot 12",
       "category": "equipment",
       "default_keys": [
         "KeyX"
@@ -1687,6 +1712,7 @@
       "context": "default",
       "command": "slot10",
       "label": "Molotov",
+      "short": "Molly",
       "category": "equipment",
       "default_keys": [
         "Digit0"
@@ -1700,6 +1726,7 @@
       "context": "default",
       "command": "slot8",
       "label": "Smoke",
+      "short": "Smoke",
       "category": "equipment",
       "default_keys": [
         "Digit8"
@@ -1713,6 +1740,7 @@
       "context": "default",
       "command": "slot11",
       "label": "Zeus",
+      "short": "Zeus",
       "category": "equipment",
       "default_keys": [],
       "keys": [],
@@ -1722,6 +1750,7 @@
       "context": "default",
       "command": "messagemode",
       "label": "Chat (all)",
+      "short": "Chat",
       "category": "comms",
       "default_keys": [
         "KeyY"
@@ -1735,6 +1764,7 @@
       "context": "default",
       "command": "messagemode2",
       "label": "Chat (team)",
+      "short": "TeamChat",
       "category": "comms",
       "default_keys": [
         "KeyU"
@@ -1748,6 +1778,7 @@
       "context": "default",
       "command": "player_ping",
       "label": "Ping",
+      "short": "Ping",
       "category": "comms",
       "default_keys": [
         "Mouse3"
@@ -1761,6 +1792,7 @@
       "context": "default",
       "command": "+radialradio",
       "label": "Radial radio",
+      "short": "Radio 1",
       "category": "comms",
       "default_keys": [
         "KeyC"
@@ -1774,6 +1806,7 @@
       "context": "default",
       "command": "+radialradio2",
       "label": "Radial radio 2",
+      "short": "Radio 2",
       "category": "comms",
       "default_keys": [
         "KeyV"
@@ -1787,6 +1820,7 @@
       "context": "default",
       "command": "radio",
       "label": "Radio",
+      "short": "Radio",
       "category": "comms",
       "default_keys": [
         "KeyZ"
@@ -1800,6 +1834,7 @@
       "context": "default",
       "command": "+spray_menu",
       "label": "Spray menu",
+      "short": "Spray",
       "category": "comms",
       "default_keys": [
         "KeyT"
@@ -1813,6 +1848,7 @@
       "context": "default",
       "command": "+voicerecord",
       "label": "Voice",
+      "short": "Voice",
       "category": "comms",
       "default_keys": [
         "Mouse4"
@@ -1826,6 +1862,7 @@
       "context": "default",
       "command": "autobuy",
       "label": "Autobuy",
+      "short": "Autobuy",
       "category": "interface",
       "default_keys": [
         "F3"
@@ -1839,6 +1876,7 @@
       "context": "default",
       "command": "buymenu",
       "label": "Buy menu",
+      "short": "Buy",
       "category": "interface",
       "default_keys": [
         "KeyB"
@@ -1852,6 +1890,7 @@
       "context": "default",
       "command": "buyammo1",
       "label": "Buy primary ammo",
+      "short": "Ammo 1",
       "category": "interface",
       "default_keys": [
         "Comma"
@@ -1865,6 +1904,7 @@
       "context": "default",
       "command": "buyammo2",
       "label": "Buy secondary ammo",
+      "short": "Ammo 2",
       "category": "interface",
       "default_keys": [
         "Period"
@@ -1878,6 +1918,7 @@
       "context": "default",
       "command": "callvote",
       "label": "Call vote",
+      "short": "Vote",
       "category": "interface",
       "default_keys": [],
       "keys": [],
@@ -1887,6 +1928,7 @@
       "context": "default",
       "command": "toggleconsole",
       "label": "Console",
+      "short": "Console",
       "category": "interface",
       "default_keys": [
         "Backquote"
@@ -1900,6 +1942,7 @@
       "context": "default",
       "command": "cancelselect",
       "label": "Menu / cancel",
+      "short": "Esc",
       "category": "interface",
       "default_keys": [
         "Escape"
@@ -1913,6 +1956,7 @@
       "context": "default",
       "command": "cs_quit_prompt",
       "label": "Quit",
+      "short": "Quit",
       "category": "interface",
       "default_keys": [
         "F10"
@@ -1926,6 +1970,7 @@
       "context": "default",
       "command": "rebuy",
       "label": "Rebuy",
+      "short": "Rebuy",
       "category": "interface",
       "default_keys": [
         "F4"
@@ -1939,6 +1984,7 @@
       "context": "default",
       "command": "+showscores",
       "label": "Scoreboard",
+      "short": "Scores",
       "category": "interface",
       "default_keys": [
         "Tab"
@@ -1952,6 +1998,7 @@
       "context": "default",
       "command": "jpeg",
       "label": "Screenshot",
+      "short": "Screen",
       "category": "interface",
       "default_keys": [
         "F5"
@@ -1965,6 +2012,7 @@
       "context": "default",
       "command": "sellbackall",
       "label": "Sell back all",
+      "short": "Sell",
       "category": "interface",
       "default_keys": [
         "Delete"
@@ -1978,6 +2026,7 @@
       "context": "default",
       "command": "show_loadout_toggle",
       "label": "Show loadout",
+      "short": "Loadout",
       "category": "interface",
       "default_keys": [
         "KeyI"
@@ -1991,6 +2040,7 @@
       "context": "default",
       "command": "teammenu",
       "label": "Team menu",
+      "short": "Team",
       "category": "interface",
       "default_keys": [
         "KeyM"
@@ -2004,6 +2054,7 @@
       "context": "default",
       "command": "+use",
       "label": "Use",
+      "short": "Use",
       "category": "interface",
       "default_keys": [
         "KeyE"
@@ -2017,6 +2068,7 @@
       "context": "default",
       "command": "switchhands",
       "label": "Switch hands",
+      "short": "Hands",
       "category": "other",
       "default_keys": [
         "KeyH"
@@ -2030,6 +2082,7 @@
       "context": "default",
       "command": "load quick",
       "label": "load quick",
+      "short": "load qui",
       "category": "other",
       "default_keys": [
         "F7"
@@ -2043,6 +2096,7 @@
       "context": "default",
       "command": "save quick",
       "label": "save quick",
+      "short": "save qui",
       "category": "other",
       "default_keys": [
         "F6"

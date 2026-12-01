@@ -5,4 +5,4 @@ import type { RowStatus } from "./RowStatus";
 /**
  * One row per (context, command): what the action list and "game defaults" views render.
  */
-export type ActionRow = { context: string, command: string, label: string, category: Category, default_keys: Array<string>, keys: Array<string>, status: RowStatus, };
+export type ActionRow = { context: string, command: string, label: string, short: string, category: Category, default_keys: Array<string>, keys: Array<string>, status: RowStatus, };

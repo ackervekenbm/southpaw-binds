@@ -54,6 +54,7 @@ pub struct ActionRow {
     pub context: String,
     pub command: String,
     pub label: String,
+    pub short: String,
     pub category: Category,
     pub default_keys: Vec<String>,
     pub keys: Vec<String>,
@@ -83,6 +84,8 @@ pub struct Summary {
 #[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
 pub struct ViewModel {
     pub game: String,
+    /// Display name, e.g. "Counter-Strike 2".
+    pub game_name: String,
     pub layout: Layout,
     pub caps: Vec<Cap>,
     pub keys: Vec<KeyView>,
@@ -178,11 +181,12 @@ fn action_rows(session: &Session, keys: &[KeyView], tray: &[TrayView]) -> Vec<Ac
                     Some(KeyStatus::Edited) => RowStatus::Edited,
                 }
             };
-            let (label, _, category) = describe(session, context, command);
+            let (label, short, category) = describe(session, context, command);
             ActionRow {
                 context: context.to_string(),
                 command: command.to_string(),
                 label,
+                short,
                 category,
                 default_keys: default_keys(session, context, command),
                 keys: ks,
@@ -245,6 +249,7 @@ pub fn view(session: &Session, layout: Layout) -> ViewModel {
     let actions = action_rows(session, &keys, &tray);
     ViewModel {
         game: session.game().id.clone(),
+        game_name: session.game().name.clone(),
         layout,
         caps: geometry(layout),
         keys,
@@ -412,6 +417,7 @@ mod tests {
             .collect();
         assert_eq!(fwd.len(), 1);
         assert_eq!(fwd[0].default_keys, ["KeyW"]);
+        assert_eq!(fwd[0].short, "Fwd");
         assert_eq!(fwd[0].keys, ["KeyO"]);
         assert_eq!(fwd[0].status, RowStatus::Moved);
     }

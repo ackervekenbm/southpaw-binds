@@ -51,7 +51,7 @@
     {#if screen === 'settings'}
       <h1>Settings</h1>
     {:else if vm}
-      <h1>{vm.game}</h1>
+      <h1>{vm.game_name}</h1>
       <span class="summary">
         {vm.summary.changed} changed · {vm.summary.displaced} displaced · {vm.summary.in_tray} in tray
       </span>
