@@ -43,8 +43,8 @@ pub fn preview_apply(core: Core<'_>) -> Result<PreviewView, String> {
 }
 
 #[tauri::command]
-pub fn apply(core: Core<'_>, read_sha: String) -> Result<Applied, String> {
-    lock(&core).apply(read_sha)
+pub fn apply(core: Core<'_>, token: String) -> Result<Applied, String> {
+    lock(&core).apply(token)
 }
 
 #[tauri::command]

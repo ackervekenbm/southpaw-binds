@@ -16,7 +16,7 @@ use southpaw_binds::model::{BindKey, BindingSet};
 use southpaw_binds::platform::guard::{self, GuardError, Warning};
 use southpaw_binds::profile::Profile;
 use southpaw_binds::profile_store::{self, profile_of, profile_view, ProfileEdit, ProfileView};
-use southpaw_binds::safety::state::{load_state, FileState};
+use southpaw_binds::safety::state::{account_of, load_state, save_state, FileState};
 use southpaw_binds::safety::{apply as safety, backup, SafetyError};
 use std::fmt::Display;
 use std::path::{Path, PathBuf};
@@ -176,16 +176,23 @@ pub enum FileAction {
     Refused,
 }
 
-/// What `safety::restore` would do to `f`, with its refusal reason; it stays the authority.
-fn file_action(f: &backup::BackedUpFile, allowed: &[PathBuf]) -> (FileAction, Option<String>) {
+/// What `safety::restore` would do to `f` (from backup folder `dir`, for `account`), with its
+/// refusal reason; it stays the authority.
+fn file_action(
+    f: &backup::BackedUpFile,
+    allowed: &[PathBuf],
+    dir: &Path,
+    account: u32,
+) -> (FileAction, Option<String>) {
     if !allowed
         .iter()
         .any(|p| safety::same_file_path(p, &f.original))
     {
-        return (
-            FileAction::Refused,
-            Some("not a file this game uses".into()),
-        );
+        let why = match account_of(&f.original) {
+            Some(id) if id != account => "another Steam account's file",
+            _ => "not a file this game uses",
+        };
+        return (FileAction::Refused, Some(why.into()));
     }
     // An unreadable file counts as absent here; the restore itself reports the real error.
     let now = southpaw_binds::safety::write::sha256_file(&f.original).ok();
@@ -197,6 +204,12 @@ fn file_action(f: &backup::BackedUpFile, allowed: &[PathBuf]) -> (FileAction, Op
             return (
                 FileAction::Refused,
                 Some("the folder no longer exists".into()),
+            )
+        }
+        (Some(name), _) if !dir.join(name).is_file() => {
+            return (
+                FileAction::Refused,
+                Some("the backup copy is missing".into()),
             )
         }
         _ => FileAction::Restore,
@@ -508,15 +521,36 @@ impl AppCore {
                 },
             );
         }
-        let target = cs2::target_file(&e).map_err(msg)?;
+        // A broken state.json must not lock the user out: open on the Primary file; preview and
+        // apply keep refusing with its path.
+        let (target, file_confirmed, state_notice) = match load_state(&e.data_dir, &e.game.id) {
+            Ok(st) => (
+                cs2::target_file(&e).map_err(msg)?,
+                st.authoritative_files.contains_key(&e.ctx.account_id),
+                None,
+            ),
+            Err(x) => {
+                let why = match x {
+                    SafetyError::Json(m) => m,
+                    SafetyError::Io(i) => i.to_string(),
+                    x => x.to_string(),
+                };
+                (
+                    cs2::primary_file(&e).map_err(msg)?,
+                    false,
+                    Some(format!("Couldn't read {why}; the file check and apply are off until it's fixed or removed")),
+                )
+            }
+        };
         let path = store::overrides_path(&e.data_dir, &e.game.id, e.ctx.account_id);
         // An unreadable file is reported, never replaced: it holds the user's work.
         let saved = store::load(&path)
             .map_err(|x| format!("cannot read your saved edits in {}: {x}", path.display()))?;
         // Revert detection is a courtesy: no error in it may keep the editor from opening.
-        let (fs, notice) = match file_state(&e) {
-            Ok(fs) => (fs, None),
-            Err(x) => (
+        let (fs, notice) = match (state_notice, file_state(&e)) {
+            (Some(n), _) => (None, Some(n)),
+            (None, Ok(fs)) => (fs, None),
+            (None, Err(x)) => (
                 None,
                 Some(format!(
                     "Couldn't check whether your last apply is still in place: {x}"
@@ -552,10 +586,7 @@ impl AppCore {
             }
             None => Opened::NeedsStart {
                 accounts: account_views(&users, Some(g.env.ctx.account_id)),
-                file_confirmed: load_state(&g.env.data_dir, &g.env.game.id)
-                    .map_err(msg)?
-                    .authoritative_files
-                    .contains_key(&g.env.ctx.account_id),
+                file_confirmed,
             },
         };
         self.game = Some(g);
@@ -596,6 +627,9 @@ impl AppCore {
     pub fn restart(&mut self, start: Start) -> Result<IntentResult, String> {
         self.flush()?;
         let g = self.game.as_mut().ok_or("no game is open")?;
+        // Keep starts from the file as it is now: an apply or the game may have changed it.
+        let target = cs2::target_file(&g.env).map_err(msg)?;
+        g.current = cs2::current(&g.env, &target).map_err(msg)?;
         if g.path.exists() {
             let copy = backup_copy_path(&g.path);
             std::fs::copy(&g.path, &copy).map_err(|x| {
@@ -639,6 +673,8 @@ impl AppCore {
         // shortcut: rebuilding drops undo history; fine while this only runs right after a start.
         let rebuilt = g.session.as_ref().map(|s| g.session(s.overrides().clone()));
         g.session = rebuilt;
+        // The recorded file may have changed, so compare it with the last apply again.
+        g.file_state = file_state(&g.env).unwrap_or(None);
         Ok(WhichFileDone {
             result,
             view: g
@@ -751,7 +787,10 @@ impl AppCore {
             .iter()
             .map(|w| WarningView {
                 kind: kind(w).into(),
-                text: w.to_string(),
+                text: match w {
+                    PreviewWarning::AuthoritativeUnconfirmed => "it is not yet confirmed which file the game reads for this account; run Settings → Check which file counts".into(),
+                    w => w.to_string(),
+                },
                 blocking: matches!(w, PreviewWarning::GameRunning(_)),
             })
             .collect();
@@ -828,25 +867,31 @@ impl AppCore {
             .map_err(msg)?
             .into_iter()
             .map(|r| match r {
-                Ok(m) => BackupView {
-                    id: m.backup_id,
-                    created: m.created_unix_ms as u64,
-                    app_version: m.app_version,
-                    files: m
-                        .files
-                        .iter()
-                        .map(|f| {
-                            let (action, reason) = file_action(f, &allowed);
-                            BackupFileView {
-                                original: f.original.display().to_string(),
-                                exists_now: f.original.exists(),
-                                action,
-                                reason,
-                            }
-                        })
-                        .collect(),
-                    damaged: None,
-                },
+                Ok(m) => {
+                    // An id that passed `list` is a plain name; a bad one just finds no copies.
+                    let dir = backup::backup_dir(&g.env.data_dir, &g.env.game.id, &m.backup_id)
+                        .unwrap_or_default();
+                    BackupView {
+                        id: m.backup_id,
+                        created: m.created_unix_ms as u64,
+                        app_version: m.app_version,
+                        files: m
+                            .files
+                            .iter()
+                            .map(|f| {
+                                let (action, reason) =
+                                    file_action(f, &allowed, &dir, g.env.ctx.account_id);
+                                BackupFileView {
+                                    original: f.original.display().to_string(),
+                                    exists_now: f.original.exists(),
+                                    action,
+                                    reason,
+                                }
+                            })
+                            .collect(),
+                        damaged: None,
+                    }
+                }
                 Err(d) => BackupView {
                     // Ids are creation times in ms.
                     created: d.backup_id.parse().unwrap_or(0),
@@ -895,6 +940,13 @@ impl AppCore {
             }
             r => r.map_err(msg)?,
         };
+        // The user put these files back on purpose: no "undone by Steam Cloud" banner. A failure
+        // here only leaves that banner, so it never fails the restore.
+        if let Ok(mut st) = load_state(&e.data_dir, &e.game.id) {
+            if st.last_applies.remove(&account).is_some() {
+                let _ = save_state(&e.data_dir, &e.game.id, &st);
+            }
+        }
         let paths = |v: &[PathBuf]| v.iter().map(|p| p.display().to_string()).collect();
         let view = self
             .open(Some(account))
@@ -1398,6 +1450,58 @@ mod tests {
     }
 
     #[test]
+    fn restart_keep_after_apply_starts_from_written_file() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        let p = c.preview().unwrap();
+        assert!(p
+            .warnings
+            .iter()
+            .any(|w| w.kind == "AuthoritativeUnconfirmed"
+                && w.text.contains("Settings → Check which file counts")));
+        c.apply(p.token).unwrap();
+        let v = c.restart(Start::Keep).unwrap().view;
+        assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
+        // A file that can't be read refuses the restart, and the edits stay.
+        std::fs::remove_file(e.primary()).unwrap();
+        let ops = read(&saved(&e));
+        assert!(c.restart(Start::Keep).is_err());
+        assert_eq!(read(&saved(&e)), ops);
+    }
+
+    #[test]
+    fn corrupt_state_json_still_opens_with_notice() {
+        let e = Env::new();
+        let state = e.data.path().join("games").join("cs2").join("state.json");
+        e.w(&state, "{nope");
+        let mut c = core(&e);
+        c.guard = no_game;
+        assert!(matches!(
+            c.open(None).unwrap(),
+            Opened::NeedsStart {
+                file_confirmed: false,
+                ..
+            }
+        ));
+        let v = c.start(Start::Keep).unwrap().view;
+        let n = v.notice.clone().unwrap();
+        assert!(
+            n.starts_with(&format!("Couldn't read {}: ", state.display()))
+                && n.ends_with("; the file check and apply are off until it's fixed or removed"),
+            "{n}"
+        );
+        assert_eq!(v.file_state, None);
+        assert!(command_on(&v, "Space").is_some());
+        c.intent(jump_to_f6()).unwrap();
+        let err = c.preview().unwrap_err();
+        assert!(err.contains(&state.display().to_string()), "{err}");
+        assert!(c.list_backups().unwrap().is_empty());
+        // Saved edits open in the editor, with the same notice.
+        let v = ready(core(&e).open(None).unwrap());
+        assert!(v.notice.unwrap().starts_with("Couldn't read "));
+    }
+
+    #[test]
     fn restart_without_overrides_file() {
         let e = Env::new();
         let mut c = core(&e);
@@ -1658,6 +1762,22 @@ mod tests {
             .find(|w| w.kind == "GuardUnavailable")
             .unwrap();
         assert!(w.blocking && w.text.contains("denied"), "{}", w.text);
+    }
+
+    #[test]
+    fn lone_timestamped_account_can_apply() {
+        let e = Env::new();
+        e.one_account_timestamp_only();
+        let mut c = core(&e);
+        c.guard = no_game;
+        c.open(None).unwrap();
+        c.start(Start::Keep).unwrap();
+        c.intent(jump_to_f6()).unwrap();
+        let p = c.preview().unwrap();
+        assert!(!p.warnings.iter().any(|w| w.kind == "AccountGuessed"));
+        let before = read(&e.primary());
+        c.apply(p.token).unwrap();
+        assert_ne!(read(&e.primary()), before);
     }
 
     #[test]
@@ -1983,15 +2103,71 @@ mod tests {
     }
 
     #[test]
-    fn restore_then_open_classifies_reverted() {
+    fn restore_then_open_classifies_none() {
         let e = Env::new();
         let mut c = applied(&e);
         let r = c.restore_backup(last_backup(&e)).unwrap();
-        assert_eq!(
-            state(&ready(r.view.unwrap())),
-            Some((FileState::Reverted, 2))
-        );
-        assert_eq!(state(&reopen(&e).1), Some((FileState::Reverted, 2)));
+        // A restore is on purpose: no "undone by Steam Cloud" banner.
+        assert_eq!(state(&ready(r.view.unwrap())), None);
+        assert_eq!(state(&reopen(&e).1), None);
+    }
+
+    #[test]
+    fn which_file_finish_reclassifies_the_file() {
+        let e = Env::new();
+        let mut c = applied(&e);
+        c.which_file_start().unwrap();
+        play(&e);
+        let v = c.which_file_finish().unwrap().view.unwrap();
+        assert_eq!(state(&v), Some((FileState::ChangedExternally, 3)));
+    }
+
+    #[test]
+    fn restore_clears_last_apply() {
+        let e = Env::new();
+        e.two_accounts();
+        let mut c = applied(&e);
+        let mut st = load_state(e.data.path(), "cs2").unwrap();
+        let other = st.last_applies[&42].clone();
+        st.last_applies.insert(43, other);
+        save_state(e.data.path(), "cs2", &st).unwrap();
+        c.restore_backup(last_backup(&e)).unwrap();
+        let st = load_state(e.data.path(), "cs2").unwrap();
+        assert!(!st.last_applies.contains_key(&42));
+        // Only this account's entry goes.
+        assert!(st.last_applies.contains_key(&43));
+    }
+
+    #[test]
+    fn backup_list_explains_refusals_like_restore() {
+        let e = Env::new();
+        e.two_accounts();
+        let mut c = applied(&e);
+        let id = last_backup(&e);
+        let theirs = e
+            .root
+            .path()
+            .join("userdata/43/730/local/cfg/cs2_user_keys_0_slot0.vcfg");
+        let m = backup::create(e.data.path(), "cs2", std::slice::from_ref(&theirs)).unwrap();
+        e.w(&theirs, "changed");
+        let l = c.list_backups().unwrap();
+        let f = &l.iter().find(|b| b.id == m.backup_id).unwrap().files[0];
+        assert_eq!(f.action, FileAction::Refused);
+        assert_eq!(f.reason.as_deref(), Some("another Steam account's file"));
+        // The primary changed since the apply's backup, whose copy is now gone.
+        e.w(&e.primary(), "changed");
+        let dir = backup::backup_dir(e.data.path(), "cs2", &id).unwrap();
+        let stored = backup::load(e.data.path(), "cs2", &id).unwrap().files[0]
+            .stored
+            .clone()
+            .unwrap();
+        std::fs::remove_file(dir.join(stored)).unwrap();
+        let l = c.list_backups().unwrap();
+        let f = &l.iter().find(|b| b.id == id).unwrap().files[0];
+        assert_eq!(f.action, FileAction::Refused);
+        assert_eq!(f.reason.as_deref(), Some("the backup copy is missing"));
+        let r = c.restore_backup(id).unwrap();
+        assert_eq!(r.report.refused[0].reason, "the backup copy is missing");
     }
 
     #[test]

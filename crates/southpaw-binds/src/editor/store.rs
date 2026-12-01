@@ -44,14 +44,8 @@ pub fn load(path: &Path) -> Result<Option<Overrides>, StoreError> {
 }
 
 pub fn save(path: &Path, overrides: &Overrides) -> Result<(), StoreError> {
-    use std::io::Write;
-    let dir = path.parent().unwrap_or(Path::new("."));
-    std::fs::create_dir_all(dir)?;
     let json = serde_json::to_string_pretty(overrides)?;
-    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
-    tmp.write_all(json.as_bytes())?;
-    tmp.as_file().sync_all()?;
-    tmp.persist(path).map_err(|e| e.error)?;
+    crate::safety::write::write_atomic(path, json.as_bytes())?;
     Ok(())
 }
 

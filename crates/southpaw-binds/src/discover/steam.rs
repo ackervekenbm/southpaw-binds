@@ -138,6 +138,10 @@ pub fn pick_account(
     if let Some(u) = users.iter().find(|u| u.most_recent) {
         return Ok((u.clone(), PickedBy::MostRecent));
     }
+    // A lone account is no guess, timestamp or not.
+    if let [u] = users {
+        return Ok((u.clone(), PickedBy::OnlyAccount));
+    }
     // Real loginusers.vdf has no MostRecent; the unique highest login timestamp stands in for it.
     if let Some(max) = users.iter().filter_map(|u| u.timestamp).max() {
         let mut top = users.iter().filter(|u| u.timestamp == Some(max));
@@ -147,7 +151,6 @@ pub fn pick_account(
     }
     match users {
         [] => Err(DiscoverError::NoAccounts),
-        [u] => Ok((u.clone(), PickedBy::OnlyAccount)),
         _ => Err(DiscoverError::AmbiguousAccount(users.to_vec())),
     }
 }
@@ -244,6 +247,11 @@ mod tests {
         let u = [user(1, Some(100)), user(2, Some(300)), user(3, Some(200))];
         let (p, by) = pick_account(&u, None).unwrap();
         assert_eq!((p.account_id, by), (2, PickedBy::LatestLogin));
+    }
+    #[test]
+    fn lone_timestamped_account_is_only_account() {
+        let (p, by) = pick_account(&[user(7, Some(100))], None).unwrap();
+        assert_eq!((p.account_id, by), (7, PickedBy::OnlyAccount));
     }
     #[test]
     fn timestamp_tie_is_ambiguous() {

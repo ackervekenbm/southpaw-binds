@@ -7,7 +7,7 @@ use super::{candidates, target_file, Cs2Env};
 use crate::discover::steam::PickedBy;
 use crate::editor::key_str;
 use crate::formats::source2_vcfg::{read_bindings, write_bindings, Vcfg};
-use crate::game::{FileRole, GameDef};
+use crate::game::GameDef;
 use crate::model::BindingSet;
 use crate::platform::guard::{self, GuardError, GuardFn, Warning};
 use crate::safety::{
@@ -107,7 +107,7 @@ pub fn preview_file(e: &Cs2Env, file: &Path, desired: &BindingSet) -> Result<Pre
     }
     let others: Vec<PathBuf> = candidates(e)
         .into_iter()
-        .filter(|(r, f)| *r != FileRole::Primary && f != file && f.exists())
+        .filter(|(_, f)| f != file && f.exists())
         .map(|(_, f)| f)
         .collect();
     let mut warnings = vec![];
@@ -362,6 +362,19 @@ mod tests {
             read_bindings(&Vcfg::parse(p.new_text.clone()).unwrap(), &e.game),
             fresh(&e)
         );
+    }
+
+    #[test]
+    fn cloud_target_lists_the_local_primary() {
+        let t = Env::new();
+        t.w(&t.cloud(), &read(&t.primary()));
+        let e = cs2(&t, 42);
+        let mut st = load_state(t.data.path(), "cs2").unwrap();
+        st.authoritative_files.insert(42, t.cloud());
+        crate::safety::state::save_state(t.data.path(), "cs2", &st).unwrap();
+        let p = preview(&e, &fresh(&e)).unwrap();
+        assert_eq!(p.file, t.cloud());
+        assert_eq!(p.others, [t.primary()]);
     }
 
     #[test]

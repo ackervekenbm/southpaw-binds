@@ -112,11 +112,15 @@
       if (opened.notice) error = opened.notice
     }
   }
+  // Nothing opened: the editor area offers Retry instead of a Loading… that never ends.
+  let openFailed = $state(false)
   async function open(account?: number) {
+    openFailed = false
     try {
       show(await openGame(account))
     } catch (e) {
       error = String(e)
+      openFailed = true
     }
   }
   onMount(() => open())
@@ -214,7 +218,12 @@
   {/if}
 
   {#if screen === 'settings'}
-    <Settings open={!!vm && !needsStart} onrestart={restartFrom} onswitch={switchAccount} />
+    <Settings
+      open={!!vm && !needsStart}
+      onrestart={restartFrom}
+      onswitch={switchAccount}
+      onwhichfile={() => ([screen, previewing, checking] = ['games', false, true])}
+    />
   {:else if screen === 'profiles'}
     <!-- A new profile for the open game rebuilds it: show the new view. -->
     <Profiles
@@ -236,7 +245,8 @@
       onview={(v) => (vm = v)}
       oncontinue={() => {
         checking = false
-        previewing = true
+        // From Settings, back to the editor; in the first run, on to Preview.
+        previewing = firstRun
       }}
     />
   {:else if vm && previewing}
@@ -303,6 +313,14 @@
       onassign={(row) => mode === 'edit' && startCapture(row)}
       onpick={(row, to) => act(assign(row, to))}
     />
+  {:else if openFailed}
+    <p>Couldn't open the game.</p>
+    <button
+      onclick={() => {
+        error = null
+        open()
+      }}>Retry</button
+    >
   {:else if !error}
     <p>Loading…</p>
   {/if}
