@@ -28,16 +28,16 @@ to look at.
 
 ## Highlights
 
-- **A visual keyboard editor.** Your keyboard and mouse on screen, every action on its key. Drag an action onto another key to move it.
-- **Fresh or Keep.** Start from the game's defaults moved to your layout, or keep your current binds and move only what you choose.
-- **✦ suggestions.** Keys the app would move are marked ✦. Take them one by one, or all at once with **Apply all suggestions**.
-- **Nothing gets lost.** An action pushed off its key lands in the tray, with a one-click ✦ fix to the nearest free key.
-- **Keyboard only, if you like.** In the action list, select a row, press Enter, then press the key you want.
-- **Preview & Apply, with backups.** See every change before it's written. Every apply takes a backup first, and the Backups screen puts your files back.
-- **Notices when Steam puts the old binds back.** When you open the app it checks the game's file and offers to re-apply, or to import binds you changed in game.
-- **Your layout, not a fixed one.** WASD to OKL;, QERF to IPUJ, 12345 to 7890-= by default. Copy that profile to change any key, its fallbacks and where pushed-off actions go, then pick it per game.
-- **Themes.** Neon, and a High Contrast theme with colour-blind-safe colours.
-- **Safe by default.** It won't touch your files while the game is running, re-checks a file right before writing it, and verifies the result afterwards.
+- 🎮 **A visual keyboard editor.** Your keyboard and mouse on screen, every action on its key. Drag an action onto another key to move it.
+- 🔀 **Fresh or Keep.** Start from the game's defaults moved to your layout, or keep your current binds and move only what you choose.
+- 💡 **✦ suggestions.** Keys the app would move are marked ✦. Take them one by one, or all at once with **Apply all suggestions**.
+- 🧳 **Nothing gets lost.** An action pushed off its key lands in the tray, with a one-click ✦ fix to the nearest free key.
+- ⌨️ **Keyboard only, if you like.** In the action list, select a row, press Enter, then press the key you want.
+- 🛟 **Preview & Apply, with backups.** See every change before it's written. Every apply takes a backup first, and the Backups screen puts your files back.
+- ☁️ **Notices when Steam puts the old binds back.** When you open the app it checks the game's file and offers to re-apply, or to import binds you changed in game.
+- 🪞 **Your layout, not a fixed one.** WASD to OKL;, QERF to IPUJ, 12345 to 7890-= by default. Copy that profile to change any key, its fallbacks and where pushed-off actions go, then pick it per game.
+- 🎨 **Themes.** Neon, and a High Contrast theme with colour-blind-safe colours.
+- 🚦 **Safe by default.** It won't touch your files while the game is running, re-checks a file right before writing it, and verifies the result afterwards.
 
 ## Screenshots
 

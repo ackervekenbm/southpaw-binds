@@ -226,7 +226,7 @@ file or `docs/games/`.
 Before opening a PR, check the README against your change and update it in the
 **same PR** when you add, remove or rename a feature, a command, a flag or a
 setting; change an environment variable; or change what is stored where. Keep
-its style: a banner, one-line tagline and badges up top, short highlights (no emoji; ✦ only where the UI uses it), screenshots,
+its style: a banner, one-line tagline and badges up top, short emoji highlights, screenshots,
 detail in collapsible `<details>` sections, plain user-facing wording, no
 internal jargon. The banner is `scripts/banner.html`, rendered to
 `docs/banner.png` by `scripts/banner.mjs` (Playwright, installed outside the

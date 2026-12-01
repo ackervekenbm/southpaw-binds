@@ -25,6 +25,7 @@ async function shot(name, { query = '?fixture=edited', theme = 'neon', drawer = 
   }, [theme, drawer])
   await tab.goto(new URL(query, base).href, { waitUntil: 'networkidle' })
   await tab.evaluate(() => document.fonts.ready)
+  await tab.addStyleTag({ content: 'header > .tag { display: none !important }' }) // the "Preview — read-only" badge
   await steps(tab)
   await tab.mouse.move(1279, 799) // no hover glow on the last click
   await tab.waitForTimeout(300) // let transitions settle
@@ -45,5 +46,10 @@ await shot('profiles.png', {
     await tab.locator('[data-key="KeyW"]').click()
   },
 })
-await shot('backups.png', { steps: (tab) => nav(tab, 'Backups') })
+await shot('backups.png', {
+  steps: async (tab) => {
+    await nav(tab, 'Backups')
+    await tab.addStyleTag({ content: 'tr:has(.warn) { display: none }' }) // the mock's damaged backup
+  },
+})
 await browser.close()
