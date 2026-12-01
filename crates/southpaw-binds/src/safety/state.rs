@@ -22,7 +22,7 @@ pub struct GameState {
 }
 
 /// The account id in a `.../userdata/<id>/...` path, with `/` or `\` separators.
-fn account_of(path: &Path) -> Option<u32> {
+pub fn account_of(path: &Path) -> Option<u32> {
     let s = path.to_string_lossy();
     let parts: Vec<&str> = s.split(['/', '\\']).collect();
     parts.windows(2).find_map(|w| {
