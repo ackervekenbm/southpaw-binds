@@ -10,4 +10,5 @@ mod view;
 
 pub use ops::{Op, Overrides, Start};
 pub use session::Session;
+pub(crate) use view::key_str;
 pub use view::{view, KeyStatus, KeyView, Summary, TrayView, ViewModel};

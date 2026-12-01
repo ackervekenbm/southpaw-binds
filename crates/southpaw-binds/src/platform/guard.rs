@@ -26,6 +26,9 @@ pub enum GuardError {
     ProcessListUnavailable(String),
 }
 
+/// The process check's shape: `check` in production, a fake in tests.
+pub type GuardFn = dyn Fn(&[String]) -> Result<Vec<Warning>, GuardError>;
+
 fn matches_name(n: &OsStr, wanted: &str) -> bool {
     n.to_string_lossy().eq_ignore_ascii_case(wanted)
 }

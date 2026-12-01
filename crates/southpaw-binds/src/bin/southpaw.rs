@@ -3,19 +3,17 @@
 
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Args, Parser, Subcommand};
-use sha2::{Digest, Sha256};
-use southpaw_binds::cs2::{self, Cs2Env, Plan, Start};
+use southpaw_binds::cs2::{self, Cs2Env, Plan, PreviewWarning};
 use southpaw_binds::discover::steam::{parse_loginusers, PickedBy};
-use southpaw_binds::formats::source2_vcfg::{read_bindings, write_bindings, Vcfg};
-use southpaw_binds::game::FileRole;
+use southpaw_binds::editor::Start;
+use southpaw_binds::formats::source2_vcfg::{read_bindings, Vcfg};
 use southpaw_binds::keys::KeyId;
 use southpaw_binds::model::{BindKey, BindingSet};
 use southpaw_binds::platform::guard;
 use southpaw_binds::profile::Profile;
 use southpaw_binds::safety::{
-    apply::{self, WriteTarget},
-    backup,
-    state::{self, FileState, LastApply},
+    apply, backup,
+    state::{self, FileState},
 };
 use std::path::PathBuf;
 
@@ -183,15 +181,16 @@ fn require_explicit_account(e: &Cs2Env) -> Result<()> {
 fn do_apply(e: &Cs2Env, a: &PlanArgs, also: &[PathBuf], yes: bool) -> Result<()> {
     let (p, file) = run_plan(e, a)?;
     print_plan(e, &p, &file);
+    let pv = cs2::preview_file(e, &file, &p.desired)?;
     // Game-running is checked by apply itself; here only the Steam warning, before anything is written.
-    for w in guard::check(&[]).unwrap_or_default() {
+    for w in pv
+        .warnings
+        .iter()
+        .filter(|w| **w == PreviewWarning::SteamRunning)
+    {
         eprintln!("warning: {w}");
     }
-    let missed: Vec<PathBuf> = cs2::candidates(e)
-        .into_iter()
-        .filter(|(r, f)| *r != FileRole::Primary && *f != file && !also.contains(f) && f.exists())
-        .map(|(_, f)| f)
-        .collect();
+    let missed: Vec<&PathBuf> = pv.others.iter().filter(|f| !also.contains(f)).collect();
     if !missed.is_empty() {
         let flags: String = missed
             .iter()
@@ -207,68 +206,16 @@ fn do_apply(e: &Cs2Env, a: &PlanArgs, also: &[PathBuf], yes: bool) -> Result<()>
     if let Some(f) = also.iter().find(|f| **f == file) {
         bail!("--also {} is the target file itself", f.display());
     }
-    let mut targets = vec![WriteTarget {
-        path: file.clone(),
-        new_text: p.new_text.clone(),
-        read_sha: p.read_sha.clone(),
-    }];
-    let mut outside = vec![(file.clone(), load(&file)?.outside_bindings())];
-    for f in also {
-        if targets.iter().any(|t| t.path == *f) {
-            continue;
-        }
-        let text =
-            std::fs::read_to_string(f).with_context(|| format!("cannot read {}", f.display()))?;
-        let read_sha = hex::encode(Sha256::digest(text.as_bytes()));
-        let mut v = Vcfg::parse(text)?;
-        outside.push((f.clone(), v.outside_bindings()));
-        write_bindings(&mut v, &e.game, &p.desired)?;
-        targets.push(WriteTarget {
-            path: f.clone(),
-            new_text: v.text().to_string(),
-            read_sha,
-        });
-    }
-    let backup_files: Vec<PathBuf> = cs2::candidates(e).into_iter().map(|(_, p)| p).collect();
-    let verify = |path: &std::path::Path, text: &str| -> Result<(), String> {
-        let v = Vcfg::parse(text.to_string()).map_err(|x| x.to_string())?;
-        if read_bindings(&v, &e.game) != p.desired {
-            return Err(format!("{}: bindings differ from plan", path.display()));
-        }
-        match outside.iter().find(|(f, _)| f == path) {
-            Some((_, o)) if *o == v.outside_bindings() => Ok(()),
-            _ => Err(format!(
-                "{}: content outside bindings changed",
-                path.display()
-            )),
-        }
-    };
-    let r = apply::apply(
-        &e.data_dir,
-        &e.game.id,
-        &e.game.process_names,
-        &backup_files,
-        &targets,
-        &verify,
-    )?;
-    let mut st = state::load_state(&e.data_dir, &e.game.id)?;
-    st.last_apply = Some(LastApply {
-        backup_id: r.backup_id.clone(),
-        path: file,
-        written: p.desired,
-    });
+    let r = cs2::apply_desired(e, &pv, also, &guard::check)?;
     println!("applied; backup {}", r.backup_id);
-    state::save_state(&e.data_dir, &e.game.id, &st).map_err(|x| {
-        anyhow!(
-            "files were written (backup {}) but saving state failed: {x}",
-            r.backup_id
-        )
-    })?;
     Ok(())
 }
 
 fn status(e: &Cs2Env) -> Result<()> {
-    let Some(la) = state::load_state(&e.data_dir, &e.game.id)?.last_apply else {
+    let Some(la) = state::load_state(&e.data_dir, &e.game.id)?
+        .last_applies
+        .remove(&e.ctx.account_id)
+    else {
         return {
             println!("never applied");
             Ok(())

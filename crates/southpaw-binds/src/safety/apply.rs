@@ -6,7 +6,7 @@ use super::{
     write::{atomic_write, sha256_file},
     SafetyError,
 };
-use crate::platform::guard::{self, Warning};
+use crate::platform::guard::{self, GuardFn, Warning};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
@@ -104,8 +104,10 @@ pub fn apply(
     backup_files: &[PathBuf],
     targets: &[WriteTarget],
     verify: &dyn Fn(&Path, &str) -> Result<(), String>,
+    // `guard::check` in production; injected so tests never depend on real processes.
+    check: &GuardFn,
 ) -> Result<ApplyReport, SafetyError> {
-    let warnings = guard::check(process_names)?;
+    let warnings = check(process_names)?;
     for t in targets {
         guard::refuse_wsl_windows_path(&t.path)?;
     }
@@ -196,6 +198,7 @@ pub fn restore(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::platform::guard;
     use crate::safety::{backup, write::sha256_file, SafetyError};
     use std::fs;
 
@@ -222,7 +225,16 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let data = d.path().join("data");
         let (p, sha) = setup(d.path());
-        apply(&data, "g", NONE, &[], &[target(&p, &sha)], &ok).unwrap();
+        apply(
+            &data,
+            "g",
+            NONE,
+            &[],
+            &[target(&p, &sha)],
+            &ok,
+            &guard::check,
+        )
+        .unwrap();
         assert_eq!(fs::read_to_string(&p).unwrap(), "new");
         let l = backup::list(&data, "g").unwrap();
         assert_eq!(l.len(), 1);
@@ -238,7 +250,15 @@ mod tests {
         let data = d.path().join("data");
         let (p, sha) = setup(d.path());
         fs::write(&p, "game wrote").unwrap();
-        let r = apply(&data, "g", NONE, &[], &[target(&p, &sha)], &ok);
+        let r = apply(
+            &data,
+            "g",
+            NONE,
+            &[],
+            &[target(&p, &sha)],
+            &ok,
+            &guard::check,
+        );
         assert!(matches!(r, Err(SafetyError::ChangedSinceRead(_))));
         assert_eq!(fs::read_to_string(&p).unwrap(), "game wrote");
         assert_eq!(backup::list(&data, "g").unwrap().len(), 1);
@@ -248,9 +268,15 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let data = d.path().join("data");
         let (p, sha) = setup(d.path());
-        let r = apply(&data, "g", NONE, &[], &[target(&p, &sha)], &|_, _| {
-            Err("bad".into())
-        });
+        let r = apply(
+            &data,
+            "g",
+            NONE,
+            &[],
+            &[target(&p, &sha)],
+            &|_, _| Err("bad".into()),
+            &guard::check,
+        );
         assert!(matches!(r, Err(SafetyError::VerifyFailed(_))));
         assert_eq!(fs::read_to_string(&p).unwrap(), "old");
     }
@@ -259,7 +285,16 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let data = d.path().join("data");
         let (p, sha) = setup(d.path());
-        let rep = apply(&data, "g", NONE, &[], &[target(&p, &sha)], &ok).unwrap();
+        let rep = apply(
+            &data,
+            "g",
+            NONE,
+            &[],
+            &[target(&p, &sha)],
+            &ok,
+            &guard::check,
+        )
+        .unwrap();
         restore(&data, "g", NONE, &rep.backup_id).unwrap();
         assert_eq!(fs::read_to_string(&p).unwrap(), "old");
         assert_eq!(backup::list(&data, "g").unwrap().len(), 2);
@@ -274,7 +309,7 @@ mod tests {
             new_text: "x".into(),
             read_sha: String::new(),
         };
-        let rep = apply(&data, "g", NONE, &[], &[t], &ok).unwrap();
+        let rep = apply(&data, "g", NONE, &[], &[t], &ok, &guard::check).unwrap();
         assert!(p.exists());
         restore(&data, "g", NONE, &rep.backup_id).unwrap();
         assert!(!p.exists());
@@ -290,7 +325,15 @@ mod tests {
             .unwrap()
             .to_string_lossy()
             .to_string();
-        let r = apply(&data, "g", &[me], &[], &[target(&p, &sha)], &ok);
+        let r = apply(
+            &data,
+            "g",
+            &[me],
+            &[],
+            &[target(&p, &sha)],
+            &ok,
+            &guard::check,
+        );
         assert!(matches!(r, Err(SafetyError::Guard(_))));
         assert_eq!(fs::read_to_string(&p).unwrap(), "old");
         assert!(backup::list(&data, "g").unwrap().is_empty());
@@ -311,6 +354,7 @@ mod tests {
             &[],
             &[target(&p1, &s1), target(&p2, &s2)],
             &ok,
+            &guard::check,
         );
         assert!(matches!(r, Err(SafetyError::ChangedSinceRead(_))));
         assert_eq!(fs::read_to_string(&p1).unwrap(), "old");
@@ -321,17 +365,25 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let data = d.path().join("data");
         let (p, sha) = setup(d.path());
-        let r = apply(&data, "g", NONE, &[], &[target(&p, &sha)], &|_, _| {
-            // sabotage: delete the stored copy so the rollback cannot read it
-            let m = &backup::list(&data, "g").unwrap()[0];
-            fs::remove_file(
-                data.join("backups/g")
-                    .join(&m.backup_id)
-                    .join(m.files[0].stored.as_ref().unwrap()),
-            )
-            .unwrap();
-            Err("bad".into())
-        });
+        let r = apply(
+            &data,
+            "g",
+            NONE,
+            &[],
+            &[target(&p, &sha)],
+            &|_, _| {
+                // sabotage: delete the stored copy so the rollback cannot read it
+                let m = &backup::list(&data, "g").unwrap()[0];
+                fs::remove_file(
+                    data.join("backups/g")
+                        .join(&m.backup_id)
+                        .join(m.files[0].stored.as_ref().unwrap()),
+                )
+                .unwrap();
+                Err("bad".into())
+            },
+            &guard::check,
+        );
         match r {
             Err(SafetyError::RollbackFailed {
                 cause, backup_id, ..
@@ -347,9 +399,15 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let data = d.path().join("data");
         let (p, sha) = setup(d.path());
-        let e = apply(&data, "g", NONE, &[], &[target(&p, &sha)], &|_, _| {
-            Err("bad".into())
-        })
+        let e = apply(
+            &data,
+            "g",
+            NONE,
+            &[],
+            &[target(&p, &sha)],
+            &|_, _| Err("bad".into()),
+            &guard::check,
+        )
         .unwrap_err();
         let id = backup::list(&data, "g").unwrap()[0].backup_id.clone();
         assert!(e.to_string().contains(&id));
@@ -371,6 +429,7 @@ mod tests {
                 fs::write(&extra, "e2").unwrap();
                 Err("bad".into())
             },
+            &guard::check,
         );
         assert_eq!(fs::read_to_string(&extra).unwrap(), "e2");
         assert_eq!(fs::read_to_string(&p).unwrap(), "old");
@@ -424,7 +483,15 @@ mod tests {
             new_text: "new".into(),
             read_sha: String::new(),
         };
-        let r = apply(&data, "g", NONE, &[], &[target(&p1, &s1), t2], &ok);
+        let r = apply(
+            &data,
+            "g",
+            NONE,
+            &[],
+            &[target(&p1, &s1), t2],
+            &ok,
+            &guard::check,
+        );
         assert!(matches!(r, Err(SafetyError::Io(_))), "{r:?}");
         assert_eq!(fs::read_to_string(&p1).unwrap(), "old");
         assert!(!p2.exists());
