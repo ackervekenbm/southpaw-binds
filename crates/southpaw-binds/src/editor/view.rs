@@ -34,6 +34,8 @@ pub struct KeyView {
     pub category: Category,
     pub default_keys: Vec<String>,
     pub status: KeyStatus,
+    /// Keep mode's ✦: the key the profile suggests moving this binding to.
+    pub suggestion: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -217,6 +219,7 @@ fn action_rows(session: &Session, keys: &[KeyView], tray: &[TrayView]) -> Vec<Ac
 
 pub fn view(session: &Session, layout: Layout) -> ViewModel {
     let (suggested, edited) = (session.suggested(), session.edited());
+    let keep: std::collections::BTreeMap<_, _> = session.keep_suggestions().into_iter().collect();
     let keys: Vec<KeyView> = session
         .desired()
         .iter()
@@ -243,6 +246,7 @@ pub fn view(session: &Session, layout: Layout) -> ViewModel {
                 category,
                 default_keys,
                 status,
+                suggestion: keep.get(slot).map(|k| k.as_str().to_string()),
             }
         })
         .collect();
@@ -444,6 +448,22 @@ mod tests {
         assert_eq!(t.suggestion.as_deref(), Some("Quote"));
         assert!(v.can_undo);
         write_fixture("edited.json", &v);
+    }
+
+    /// `?fixture=keep`: a Keep session on the CS2 defaults, with ✦ on the left-side bindings.
+    #[test]
+    fn writes_keep_ui_fixture() {
+        let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
+        let d = read_bindings(&Vcfg::parse(fx("user_keys_default.vcfg")).unwrap(), &g);
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let s = Session::new(g, p, d.clone(), d, Overrides::new(Start::Keep));
+        let v = vm(&s);
+        let w = key(&v, "KeyW");
+        assert_eq!(w.status, KeyStatus::Suggested);
+        assert_eq!(w.suggestion.as_deref(), Some("KeyO"));
+        assert_eq!(row(&v, "+forward").status, RowStatus::Suggested);
+        assert_eq!(key(&vm(&fresh()), "Quote").suggestion, None);
+        write_fixture("keep.json", &v);
     }
 
     fn row<'a>(v: &'a ViewModel, command: &str) -> &'a ActionRow {

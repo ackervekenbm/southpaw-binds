@@ -10,6 +10,7 @@
   import type { AccountView } from './lib/bindings/AccountView'
   import type { ActionRow } from './lib/bindings/ActionRow'
   import type { Intent } from './lib/bindings/Intent'
+  import type { KeyView } from './lib/bindings/KeyView'
   import type { Opened } from './lib/bindings/Opened'
   import type { IntentResult } from './lib/bindings/IntentResult'
   import type { Start } from './lib/bindings/Start'
@@ -17,6 +18,7 @@
   import { mouseCapture, wheelCapture } from './lib/capture'
   import { createDrag, keyAt } from './lib/drag'
   import { assign, routeKey } from './lib/keys'
+  import { keyName } from './lib/labels'
   import Keyboard from './lib/Keyboard.svelte'
   import Preview from './lib/Preview.svelte'
   import type { Selection } from './lib/selection'
@@ -54,6 +56,15 @@
     }
   }
   let selection = $state<Selection | null>(null)
+  // Right-click menu on a Keep ✦ cap: move to the suggested key, or clear.
+  let menu = $state<{ kv: KeyView; x: number; y: number } | null>(null)
+  function fromMenu(move: boolean) {
+    const kv = menu?.kv
+    menu = null
+    if (!kv) return
+    if (move && kv.suggestion) act({ kind: 'Move', context: kv.context, command: kv.command, from: kv.key, to: kv.suggestion, swap: false })
+    else clear(kv.context, kv.key)
+  }
   let picking = $state(false)
   // Any Undo, and any other intent that succeeds, makes the undo toast stale.
   // Every intent edits, so none is sent from the read-only defaults view.
@@ -157,6 +168,10 @@
 
   // Both keydown and keyup: capture takes a lone modifier on release and swallows until all keys are up.
   function onkey(e: KeyboardEvent) {
+    if (menu && e.key === 'Escape') {
+      if (e.type === 'keydown') menu = null
+      return e.preventDefault()
+    }
     const r = routeKey({ capturing, pending, held, selection, mode, pickerOpen: picking, vm: screen === 'games' && !previewing ? vm : null }, e)
     if (r.next) ({ capturing, pending, held } = r.next)
     if (r.prevent) {
@@ -246,7 +261,21 @@
         <button onclick={() => (fileStateDismissed = true)} aria-label="Dismiss">×</button>
       </div>
     {/if}
-    <Keyboard {vm} {mode} bind:selection onpick={drag.down} onclear={(kv) => clear(kv.context, kv.key)} />
+    <Keyboard
+      {vm}
+      {mode}
+      bind:selection
+      onpick={drag.down}
+      oncontext={(kv, e) => (kv.suggestion ? (menu = { kv, x: e.clientX, y: e.clientY }) : clear(kv.context, kv.key))}
+    />
+    {#if menu}
+      <!-- Any press outside the menu closes it. -->
+      <div class="menu-away" role="presentation" onpointerdown={() => (menu = null)} oncontextmenu={(e) => e.preventDefault()}></div>
+      <div class="menu" role="menu" style:left="{menu?.x}px" style:top="{menu?.y}px">
+        <button role="menuitem" onclick={() => fromMenu(true)}>Move to suggested key (→ {keyName(menu?.kv.suggestion ?? '')})</button>
+        <button role="menuitem" onclick={() => fromMenu(false)}>Clear</button>
+      </div>
+    {/if}
     <Tray
       {vm}
       {mode}
@@ -328,6 +357,25 @@
     background: color-mix(in srgb, var(--bg) 80%, transparent);
     font-size: 1.2rem;
     text-align: center;
+  }
+  .menu-away {
+    position: fixed;
+    inset: 0;
+    z-index: 6;
+  }
+  .menu {
+    position: fixed;
+    z-index: 7;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    box-shadow: var(--glow);
+    padding: 0.25rem;
+  }
+  .menu button {
+    text-align: left;
   }
   .toast {
     position: fixed;

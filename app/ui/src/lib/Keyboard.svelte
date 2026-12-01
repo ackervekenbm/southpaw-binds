@@ -20,13 +20,13 @@
     mode,
     selection = $bindable(null),
     onpick,
-    onclear,
+    oncontext,
   }: {
     vm: ViewModel
     mode: Mode
     selection?: Selection | null
     onpick: (e: PointerEvent, source: DragSource, label: string) => void
-    onclear: (kv: KeyView) => void
+    oncontext: (kv: KeyView, e: MouseEvent) => void
   } = $props()
 
   type Shown = { context: string; command: string; label: string; short: string; category: Category; status?: KeyStatus }
@@ -99,7 +99,7 @@
         onselect={select}
         onhover={(key) => (hovered = key)}
         {onpick}
-        {onclear}
+        {oncontext}
       />
     {/snippet}
     {#each vm.caps as cap (cap.key)}{@render capView(cap)}{/each}
