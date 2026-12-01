@@ -1,0 +1,331 @@
+// Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//! User profiles in `<data>/profiles/<slug>.toml`, and the active profile per game and account in
+//! `<data>/games/<game>/<account>/profile.txt` (a slug, or [`BUILTIN`]).
+
+use crate::profile::{Profile, ProfileError};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+/// The built-in OKL; preset's id. It is never a file, so it can't be saved or deleted.
+pub const BUILTIN: &str = "builtin:right-hand-okl";
+
+#[derive(Debug, thiserror::Error)]
+pub enum ProfileStoreError {
+    #[error("the built-in profile is read-only; duplicate it to edit")]
+    ReadOnly,
+    #[error("invalid profile id {0:?}")]
+    BadSlug(String),
+    #[error("this profile is in use by a game; pick another one there first")]
+    InUse,
+    #[error(transparent)]
+    Profile(#[from] ProfileError),
+    #[error("io: {0}")]
+    Io(#[from] std::io::Error),
+}
+
+type Result<T> = std::result::Result<T, ProfileStoreError>;
+
+pub fn builtin() -> Profile {
+    Profile::from_toml(crate::PRESET_OKL).expect("the embedded preset is valid")
+}
+
+fn dir(data_dir: &Path) -> PathBuf {
+    data_dir.join("profiles")
+}
+
+/// A user profile's file; the slug must be one safe path component (`[a-z0-9-]+`).
+fn path(data_dir: &Path, slug: &str) -> Result<PathBuf> {
+    if slug == BUILTIN {
+        return Err(ProfileStoreError::ReadOnly);
+    }
+    if slug.is_empty()
+        || !slug
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    {
+        return Err(ProfileStoreError::BadSlug(slug.into()));
+    }
+    Ok(dir(data_dir).join(format!("{slug}.toml")))
+}
+
+/// Lowercase ASCII letters and digits, with `-` between runs of them.
+pub fn slugify(name: &str) -> String {
+    let s = name
+        .to_ascii_lowercase()
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join("-");
+    if s.is_empty() {
+        "profile".into()
+    } else {
+        s
+    }
+}
+
+/// `slugify(name)`, with `-2`, `-3`, … added while a profile with that slug exists.
+pub fn unique_slug(data_dir: &Path, name: &str) -> String {
+    let base = slugify(name);
+    (1..)
+        .map(|n| {
+            if n == 1 {
+                base.clone()
+            } else {
+                format!("{base}-{n}")
+            }
+        })
+        .find(|s| !dir(data_dir).join(format!("{s}.toml")).exists())
+        .expect("an unused slug")
+}
+
+pub fn load(data_dir: &Path, slug: &str) -> Result<Profile> {
+    if slug == BUILTIN {
+        return Ok(builtin());
+    }
+    Ok(Profile::from_toml(&std::fs::read_to_string(path(
+        data_dir, slug,
+    )?)?)?)
+}
+
+/// The built-in first, then every user profile by slug; an unreadable one keeps its error.
+pub fn list(data_dir: &Path) -> Result<Vec<(String, Result<Profile>)>> {
+    let mut slugs = vec![];
+    match std::fs::read_dir(dir(data_dir)) {
+        Ok(rd) => {
+            for e in rd {
+                let name = e?.file_name().to_string_lossy().into_owned();
+                if let Some(slug) = name.strip_suffix(".toml") {
+                    if path(data_dir, slug).is_ok() {
+                        slugs.push(slug.to_string());
+                    }
+                }
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e.into()),
+    }
+    slugs.sort();
+    let mut out = vec![(BUILTIN.to_string(), Ok(builtin()))];
+    out.extend(slugs.into_iter().map(|s| {
+        let p = load(data_dir, &s);
+        (s, p)
+    }));
+    Ok(out)
+}
+
+fn write_atomic(path: &Path, text: &str) -> Result<()> {
+    let dir = path.parent().unwrap_or(Path::new("."));
+    std::fs::create_dir_all(dir)?;
+    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+    tmp.write_all(text.as_bytes())?;
+    tmp.as_file().sync_all()?;
+    tmp.persist(path).map_err(|e| e.error)?;
+    Ok(())
+}
+
+/// Validates by round-tripping through TOML (the rules of `Profile::from_toml`), then writes atomically.
+pub fn save(data_dir: &Path, slug: &str, p: &Profile) -> Result<()> {
+    let path = path(data_dir, slug)?;
+    let text = p.to_toml()?;
+    Profile::from_toml(&text)?;
+    write_atomic(&path, &text)
+}
+
+/// Copies `slug` under a new name and a fresh slug, which it returns.
+pub fn duplicate(data_dir: &Path, slug: &str, name: &str) -> Result<String> {
+    let mut p = load(data_dir, slug)?;
+    p.name = name.trim().to_string();
+    let new = unique_slug(data_dir, &p.name);
+    save(data_dir, &new, &p)?;
+    Ok(new)
+}
+
+/// Whether any game and account uses `slug` as its active profile.
+fn in_use(data_dir: &Path, slug: &str) -> Result<bool> {
+    let Ok(games) = std::fs::read_dir(data_dir.join("games")) else {
+        return Ok(false);
+    };
+    for g in games {
+        let Ok(accounts) = std::fs::read_dir(g?.path()) else {
+            continue;
+        };
+        for a in accounts {
+            if let Ok(t) = std::fs::read_to_string(a?.path().join("profile.txt")) {
+                if t.trim() == slug {
+                    return Ok(true);
+                }
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// Refuses the built-in and a profile some game uses.
+pub fn delete(data_dir: &Path, slug: &str) -> Result<()> {
+    let path = path(data_dir, slug)?;
+    if in_use(data_dir, slug)? {
+        return Err(ProfileStoreError::InUse);
+    }
+    Ok(std::fs::remove_file(path)?)
+}
+
+pub fn active_path(data_dir: &Path, game_id: &str, account_id: u32) -> PathBuf {
+    data_dir
+        .join("games")
+        .join(game_id)
+        .join(account_id.to_string())
+        .join("profile.txt")
+}
+
+/// The active profile's slug and profile. A missing file means the built-in; a profile that
+/// can't be loaded falls back to the built-in, with a notice saying why.
+pub fn active(
+    data_dir: &Path,
+    game_id: &str,
+    account_id: u32,
+) -> (String, Profile, Option<String>) {
+    let slug = match std::fs::read_to_string(active_path(data_dir, game_id, account_id)) {
+        Ok(t) => t.trim().to_string(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => BUILTIN.to_string(),
+        Err(e) => return fallback(format!("cannot read the active profile: {e}")),
+    };
+    match load(data_dir, &slug) {
+        Ok(p) => (slug, p, None),
+        Err(e) => fallback(format!("cannot load your profile {slug:?}: {e}")),
+    }
+}
+
+fn fallback(why: String) -> (String, Profile, Option<String>) {
+    let p = builtin();
+    let notice = format!("{why}. Using the built-in {} for this game.", p.name);
+    (BUILTIN.to_string(), p, Some(notice))
+}
+
+/// Makes `slug` the active profile, after checking it loads; returns it.
+pub fn set_active(data_dir: &Path, game_id: &str, account_id: u32, slug: &str) -> Result<Profile> {
+    let p = load(data_dir, slug)?;
+    write_atomic(&active_path(data_dir, game_id, account_id), slug)?;
+    Ok(p)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::keys::{KeyId, Layout};
+
+    #[test]
+    fn builtin_is_read_only() {
+        let d = tempfile::tempdir().unwrap();
+        let p = builtin();
+        assert!(matches!(
+            save(d.path(), BUILTIN, &p),
+            Err(ProfileStoreError::ReadOnly)
+        ));
+        assert!(matches!(
+            delete(d.path(), BUILTIN),
+            Err(ProfileStoreError::ReadOnly)
+        ));
+        // Its copy is an ordinary, editable profile.
+        let s = duplicate(d.path(), BUILTIN, "My OKL").unwrap();
+        assert_eq!(s, "my-okl");
+        let mut copy = load(d.path(), &s).unwrap();
+        assert_eq!(copy.name, "My OKL");
+        copy.physical_layout = Layout::Ansi;
+        save(d.path(), &s, &copy).unwrap();
+        assert_eq!(load(d.path(), &s).unwrap(), copy);
+        assert_eq!(load(d.path(), BUILTIN).unwrap(), p);
+    }
+
+    #[test]
+    fn slug_is_safe_and_unique() {
+        let d = tempfile::tempdir().unwrap();
+        assert_eq!(slugify("  Right-hand OKL; (v2) "), "right-hand-okl-v2");
+        assert_eq!(slugify("../../etc"), "etc");
+        assert_eq!(slugify("Ünïcode ✦"), "n-code");
+        assert_eq!(slugify("✦"), "profile");
+        assert_eq!(duplicate(d.path(), BUILTIN, "Mine").unwrap(), "mine");
+        assert_eq!(duplicate(d.path(), BUILTIN, "mine!").unwrap(), "mine-2");
+        assert_eq!(duplicate(d.path(), BUILTIN, "MINE").unwrap(), "mine-3");
+        for bad in ["", "../x", "a/b", "a\\b", "A", "x.toml", ".."] {
+            assert!(
+                matches!(load(d.path(), bad), Err(ProfileStoreError::BadSlug(_))),
+                "{bad}"
+            );
+            assert!(matches!(
+                save(d.path(), bad, &builtin()),
+                Err(ProfileStoreError::BadSlug(_))
+            ));
+        }
+        let slugs: Vec<_> = list(d.path())
+            .unwrap()
+            .into_iter()
+            .map(|(s, _)| s)
+            .collect();
+        assert_eq!(slugs, [BUILTIN, "mine", "mine-2", "mine-3"]);
+    }
+
+    #[test]
+    fn save_rejects_invalid_profile() {
+        let d = tempfile::tempdir().unwrap();
+        let s = duplicate(d.path(), BUILTIN, "x").unwrap();
+        let before = std::fs::read_to_string(dir(d.path()).join("x.toml")).unwrap();
+        let k = |s: &str| KeyId::parse(s).unwrap();
+        let mut empty = builtin();
+        empty.mappings[0].to.clear();
+        let mut dup = builtin();
+        dup.mappings[1].from = k("KeyW");
+        let mut off = builtin();
+        off.physical_layout = Layout::Ansi;
+        off.mappings[0].to = vec![k("IntlBackslash")];
+        for (p, want) in [
+            (empty, "no targets"),
+            (dup, "duplicate"),
+            (off, "does not exist"),
+        ] {
+            let e = save(d.path(), &s, &p).unwrap_err();
+            assert!(e.to_string().contains(want), "{e}");
+        }
+        // Nothing was written.
+        assert_eq!(
+            std::fs::read_to_string(dir(d.path()).join("x.toml")).unwrap(),
+            before
+        );
+    }
+
+    #[test]
+    fn delete_refuses_active_and_builtin() {
+        let d = tempfile::tempdir().unwrap();
+        let a = duplicate(d.path(), BUILTIN, "a").unwrap();
+        let b = duplicate(d.path(), BUILTIN, "b").unwrap();
+        set_active(d.path(), "cs2", 7, &a).unwrap();
+        assert!(matches!(
+            delete(d.path(), &a),
+            Err(ProfileStoreError::InUse)
+        ));
+        assert!(matches!(
+            delete(d.path(), BUILTIN),
+            Err(ProfileStoreError::ReadOnly)
+        ));
+        delete(d.path(), &b).unwrap();
+        assert!(load(d.path(), &b).is_err());
+        set_active(d.path(), "cs2", 7, BUILTIN).unwrap();
+        delete(d.path(), &a).unwrap();
+    }
+
+    #[test]
+    fn active_falls_back_to_builtin() {
+        let d = tempfile::tempdir().unwrap();
+        let (s, p, n) = active(d.path(), "cs2", 7);
+        assert_eq!((s.as_str(), n), (BUILTIN, None));
+        assert_eq!(p, builtin());
+        std::fs::create_dir_all(active_path(d.path(), "cs2", 7).parent().unwrap()).unwrap();
+        std::fs::write(active_path(d.path(), "cs2", 7), "gone\n").unwrap();
+        let (s, _, n) = active(d.path(), "cs2", 7);
+        assert_eq!(s, BUILTIN);
+        assert!(n.unwrap().contains("\"gone\""));
+        // set_active refuses a profile that doesn't load.
+        assert!(set_active(d.path(), "cs2", 7, "gone").is_err());
+    }
+}

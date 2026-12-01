@@ -141,6 +141,27 @@ mod tests {
             .get("default", &BindKey::Known(KeyId::parse(k).unwrap()))
             .cloned()
     }
+    /// The preset on ANSI: every target exists there, so it loads and translates. A target missing
+    /// on the layout (IntlBackslash) is rejected when the profile loads, never skipped at runtime.
+    #[test]
+    fn preset_targets_exist_on_ansi() {
+        let (d, _, g) = setup();
+        let ansi =
+            crate::PRESET_OKL.replace(r#"physical_layout = "ISO""#, r#"physical_layout = "ANSI""#);
+        let p = Profile::from_toml(&ansi).unwrap();
+        assert_eq!(p.physical_layout, crate::keys::Layout::Ansi);
+        let r = translate(&d, &p, &g);
+        assert_eq!(at(&r, "KeyO").as_deref(), Some("+forward"));
+        let bad = ansi.replace(
+            r#"to = ["ControlRight", "Slash"]"#,
+            r#"to = ["IntlBackslash", "Slash"]"#,
+        );
+        assert_ne!(bad, ansi);
+        assert!(matches!(
+            Profile::from_toml(&bad),
+            Err(crate::profile::ProfileError::KeyNotOnLayout(k)) if k == "IntlBackslash"
+        ));
+    }
     #[test]
     fn translates_core_cluster() {
         let (d, p, g) = setup();

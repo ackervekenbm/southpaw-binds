@@ -204,6 +204,16 @@ mod tests {
     use super::*;
     use crate::profile::Profile;
 
+    /// The browser preview's ANSI keyboard for the profile editor (mock.ts; ISO comes from
+    /// fresh.json); CI checks it for drift.
+    #[test]
+    fn writes_ansi_caps_fixture() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../app/ui/src/lib/fixtures/ansi-caps.json");
+        let json = serde_json::to_string(&geometry(Layout::Ansi)).unwrap() + "\n";
+        std::fs::write(path, json).unwrap();
+    }
+
     fn find(caps: &[Cap], k: &str) -> Option<Cap> {
         caps.iter().find(|c| c.key.as_str() == k).cloned()
     }
