@@ -44,7 +44,7 @@
     new Set(vm.keys.filter((kv) => !kv.default_keys.includes(kv.key)).flatMap((kv) => kv.default_keys)),
   )
   // The mouse panel sits right of the keyboard in the same coordinate space (one overlay).
-  const GAP = 2
+  const GAP = 8
   let kbWidth = $derived(Math.max(...vm.caps.map((c) => c.x + c.w)))
   let mouseCaps = $derived(MOUSE_CAPS.map((c) => ({ ...c, x: c.x + kbWidth + GAP })))
   let allCaps = $derived([...vm.caps, ...mouseCaps])
