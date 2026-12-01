@@ -1661,6 +1661,22 @@ mod tests {
     }
 
     #[test]
+    fn lone_timestamped_account_can_apply() {
+        let e = Env::new();
+        e.one_account_timestamp_only();
+        let mut c = core(&e);
+        c.guard = no_game;
+        c.open(None).unwrap();
+        c.start(Start::Keep).unwrap();
+        c.intent(jump_to_f6()).unwrap();
+        let p = c.preview().unwrap();
+        assert!(!p.warnings.iter().any(|w| w.kind == "AccountGuessed"));
+        let before = read(&e.primary());
+        c.apply(p.token).unwrap();
+        assert_ne!(read(&e.primary()), before);
+    }
+
+    #[test]
     fn guessed_account_blocks_apply() {
         let e = Env::new();
         let mut c = edited(&e);

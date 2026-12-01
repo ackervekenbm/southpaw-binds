@@ -79,6 +79,11 @@ impl Env {
             AUTHOR,
         );
     }
+    /// Account 42 alone, as real Steam writes it: a login timestamp, no MostRecent.
+    pub fn one_account_timestamp_only(&self) {
+        self.w(&self.root.path().join("config/loginusers.vdf"),
+            "\"users\"\n{\n\"76561197960265770\"\n{\n\"PersonaName\" \"A\"\n\"Timestamp\" \"100\"\n}\n}\n");
+    }
     /// Like `two_accounts`, but without timestamps, so no account can be picked.
     pub fn two_accounts_unpicked(&self) {
         self.two_accounts();

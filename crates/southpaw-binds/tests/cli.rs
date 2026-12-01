@@ -198,6 +198,20 @@ fn authoritative_file_is_per_account() {
     );
 }
 #[test]
+fn lone_timestamped_account_can_apply() {
+    let e = Env::new();
+    e.one_account_timestamp_only();
+    assert!(e.ok(&["plan"]).contains("only account"));
+    let Some(out) = apply_or_skip(&e, &["apply", "--yes"]) else {
+        return;
+    };
+    assert!(out.contains("backup"), "{out}");
+    assert_ne!(
+        read(&e.primary()),
+        include_str!("fixtures/cs2_user_keys_author.vcfg")
+    );
+}
+#[test]
 fn writes_refuse_a_guessed_account() {
     let e = Env::new();
     e.two_accounts();
