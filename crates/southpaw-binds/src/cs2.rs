@@ -128,6 +128,7 @@ fn which_file_snapshot(e: &Cs2Env) -> PathBuf {
     e.data_dir
         .join("games")
         .join(&e.game.id)
+        .join(e.ctx.account_id.to_string())
         .join("which-file.json")
 }
 

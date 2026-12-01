@@ -91,7 +91,10 @@
     {/each}
 
     {#if firstRun}
-      <p class="summary">{pv.rows.length} bindings will change. {firstRun.inTray} actions have no key yet.</p>
+      <p class="summary">
+        {pv.rows.length === 1 ? '1 binding will change.' : `${pv.rows.length} bindings will change.`}
+        {firstRun.inTray === 1 ? '1 action has no key yet.' : firstRun.inTray > 1 ? `${firstRun.inTray} actions have no key yet.` : ''}
+      </p>
       <div class="row intro">
         <button
           disabled={busy || !firstRun.suggestions}

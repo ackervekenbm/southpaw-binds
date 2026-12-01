@@ -350,19 +350,17 @@ impl AppCore {
         Ok(opened)
     }
 
-    /// Starts editing from `start`. Nothing is saved until the first edit.
+    /// Starts editing from `start` and saves it right away, so the choice survives a reopen.
     pub fn start(&mut self, start: Start) -> Result<IntentResult, String> {
         let g = self.game.as_mut().ok_or("no game is open")?;
         if g.session.is_some() {
             return Err("edits already exist; use Reset to start over".into());
         }
         let s = g.session(Overrides::new(start));
+        let error = save(&g.path, &mut g.dirty, &s, true);
         let v = view(&s, g.profile.physical_layout);
         g.session = Some(s);
-        Ok(IntentResult {
-            view: v,
-            error: None,
-        })
+        Ok(IntentResult { view: v, error })
     }
 
     /// Starts over from `start` with no edits. The old overrides are copied to
@@ -563,8 +561,8 @@ impl AppCore {
         let r = cs2::apply_desired(&g.env, &p, &[], &self.guard).map_err(msg)?;
         let g = self.game.as_mut().ok_or("no game is open")?;
         let s = g.session.as_ref().ok_or("choose a start first")?;
-        // The written bindings come from these edits, so they must be on disk too (even a bare start).
-        let error = save(&g.path, &mut g.dirty, s, !g.path.exists());
+        // The written bindings come from these edits, so they must be on disk too.
+        let error = save(&g.path, &mut g.dirty, s, false);
         Ok(Applied {
             backup_id: r.backup_id,
             view: view(s, g.profile.physical_layout),
@@ -638,7 +636,6 @@ mod tests {
         c.open(None).unwrap();
         let v = c.start(Start::Fresh).unwrap().view;
         assert!(!v.keys.is_empty());
-        assert!(!saved(&e).exists());
         let v = c.intent(jump_to_f6()).unwrap().view;
         assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
         let o = store::load(&saved(&e)).unwrap().unwrap();
@@ -756,7 +753,8 @@ mod tests {
         );
         // Keep starts from the file as it is now, so the in-game change is not undone.
         assert!(c.preview().unwrap().rows.is_empty());
-        assert!(file_confirmed(core(&e).open(None).unwrap()));
+        let st = load_state(e.data.path(), "cs2").unwrap();
+        assert_eq!(st.authoritative_files[&42], e.primary());
     }
 
     #[test]
@@ -769,7 +767,10 @@ mod tests {
         let r = c.which_file_finish().unwrap();
         assert_eq!(r.result, WhichFileResult::NothingChanged);
         assert!(!r.view.unwrap().keys.is_empty());
-        assert!(!file_confirmed(core(&e).open(None).unwrap()));
+        assert!(load_state(e.data.path(), "cs2")
+            .unwrap()
+            .authoritative_files
+            .is_empty());
     }
 
     #[test]
@@ -801,14 +802,13 @@ mod tests {
     }
 
     #[test]
-    fn apply_without_edits_saves_the_start() {
+    fn start_choice_survives_reopen() {
         let e = Env::new();
         let mut c = core(&e);
-        c.guard = no_game;
         c.open(None).unwrap();
-        c.start(Start::Fresh).unwrap();
-        let p = c.preview().unwrap();
-        assert_eq!(c.apply(p.token).unwrap().error, None);
+        assert_eq!(c.start(Start::Fresh).unwrap().error, None);
+        let o = store::load(&saved(&e)).unwrap().unwrap();
+        assert!(o.start == Start::Fresh && o.ops.is_empty());
         assert!(matches!(core(&e).open(None).unwrap(), Opened::Ready(_)));
     }
 
@@ -854,6 +854,7 @@ mod tests {
         c.open(None).unwrap();
         c.start(Start::Keep).unwrap();
         // A directory where the file goes makes every save fail.
+        std::fs::remove_file(saved(&e)).unwrap();
         std::fs::create_dir_all(saved(&e)).unwrap();
         assert!(c.intent(jump_to_f6()).unwrap().error.is_some());
         assert!(c.intent(jump_to_f6()).unwrap().error.is_some());
@@ -907,6 +908,7 @@ mod tests {
         c.open(None).unwrap();
         c.start(Start::Keep).unwrap();
         // A directory where the file goes makes the save fail.
+        std::fs::remove_file(saved(&e)).unwrap();
         std::fs::create_dir_all(saved(&e)).unwrap();
         let r = c.intent(jump_to_f6()).unwrap();
         assert!(r.error.unwrap().contains("cannot save your edits"));
