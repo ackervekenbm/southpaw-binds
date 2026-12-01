@@ -97,6 +97,8 @@ pub struct ViewModel {
     pub can_redo: bool,
     /// Set by the app on open; `None` when this account never applied or the backup is gone.
     pub file_state: Option<FileStateView>,
+    /// Set by the app on open: something worth saying that blocks nothing.
+    pub notice: Option<String>,
 }
 
 /// How the game file compares with the last apply, and how many slots differ from what was written.
@@ -276,6 +278,7 @@ pub fn view(session: &Session, layout: Layout) -> ViewModel {
         can_undo: session.can_undo(),
         can_redo: session.can_redo(),
         file_state: None,
+        notice: None,
     }
 }
 

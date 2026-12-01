@@ -46,7 +46,7 @@
       const r = await call()
       vm = r.view
       needsStart = false
-      error = r.error
+      error = r.error ?? r.view.notice
     } catch (e) {
       error = String(e)
     }
@@ -93,7 +93,10 @@
       else if (opened.kind === 'NeedsStart') {
         needsStart = true
         fileConfirmed = opened.file_confirmed
-      } else vm = opened
+      } else {
+        vm = opened
+        if (opened.notice) error = opened.notice
+      }
     } catch (e) {
       error = String(e)
     }

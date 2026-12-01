@@ -170,6 +170,8 @@ struct Game {
     dirty: bool,
     /// The file against the last apply, for the banner; cleared once imported.
     file_state: Option<FileStateView>,
+    /// Why the file couldn't be classified; shown once, with the first view.
+    notice: Option<String>,
 }
 
 impl Game {
@@ -349,11 +351,22 @@ impl AppCore {
         // An unreadable file is reported, never replaced: it holds the user's work.
         let saved = store::load(&path)
             .map_err(|x| format!("cannot read your saved edits in {}: {x}", path.display()))?;
+        // Revert detection is a courtesy: no error in it may keep the editor from opening.
+        let (fs, notice) = match file_state(&e) {
+            Ok(fs) => (fs, None),
+            Err(x) => (
+                None,
+                Some(format!(
+                    "Couldn't check whether your last apply is still in place: {x}"
+                )),
+            ),
+        };
         let mut g = Game {
             profile: Profile::from_toml(southpaw_binds::PRESET_OKL).map_err(msg)?,
             defaults: cs2::defaults(&e).map_err(msg)?,
             current: cs2::current(&e, &target).map_err(msg)?,
-            file_state: file_state(&e)?,
+            file_state: fs,
+            notice,
             env: e,
             path,
             session: None,
@@ -362,7 +375,8 @@ impl AppCore {
         let opened = match saved {
             Some(o) => {
                 let s = g.session(o);
-                let v = view(&s, g.profile.physical_layout, g.file_state);
+                let mut v = view(&s, g.profile.physical_layout, g.file_state);
+                v.notice = g.notice.take();
                 g.session = Some(s);
                 Opened::Ready(v)
             }
@@ -386,7 +400,8 @@ impl AppCore {
         }
         let s = g.session(Overrides::new(start));
         let error = save(&g.path, &mut g.dirty, &s, true);
-        let v = view(&s, g.profile.physical_layout, g.file_state);
+        let mut v = view(&s, g.profile.physical_layout, g.file_state);
+        v.notice = g.notice.take();
         g.session = Some(s);
         Ok(IntentResult { view: v, error })
     }
@@ -502,6 +517,7 @@ impl AppCore {
                     .ok_or("nothing was applied yet")?;
                 let current = cs2::current(&g.env, &la.path).map_err(msg)?;
                 // The session now holds the file's bindings; only Apply would record them.
+                // Undoing the import doesn't bring the banner back: the file still holds the in-game bindings.
                 g.file_state = None;
                 s.import_external(&current, &la.written)
             }
@@ -1280,5 +1296,41 @@ mod tests {
         assert!(c.intent(Intent::ImportExternal).is_ok());
         // Imported: the banner is gone, so a second import is refused.
         assert!(c.intent(Intent::ImportExternal).is_err());
+    }
+
+    fn notice_on_open(e: &Env) -> ViewModel {
+        let v = reopen(e).1;
+        assert_eq!(state(&v), None);
+        let n = v.notice.clone().unwrap();
+        assert!(
+            n.starts_with("Couldn't check whether your last apply is still in place: "),
+            "{n}"
+        );
+        v
+    }
+
+    #[test]
+    fn corrupt_manifest_still_opens() {
+        let e = Env::new();
+        let c = applied(&e);
+        let id = load_state(e.data.path(), "cs2").unwrap().last_applies[&42]
+            .backup_id
+            .clone();
+        drop(c);
+        let dir = backup::backup_dir(e.data.path(), "cs2", &id).unwrap();
+        std::fs::write(dir.join("manifest.json"), "{nope").unwrap();
+        notice_on_open(&e);
+    }
+
+    #[test]
+    fn unreadable_game_file_still_opens() {
+        let e = Env::new();
+        drop(applied(&e));
+        // The last apply's file is gone (the session's own file still reads).
+        let mut st = load_state(e.data.path(), "cs2").unwrap();
+        st.last_applies.get_mut(&42).unwrap().path = e.cloud();
+        southpaw_binds::safety::state::save_state(e.data.path(), "cs2", &st).unwrap();
+        let v = notice_on_open(&e);
+        assert!(v.notice.unwrap().contains("cannot read"));
     }
 }

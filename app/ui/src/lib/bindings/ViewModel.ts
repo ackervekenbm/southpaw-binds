@@ -15,4 +15,8 @@ game_name: string, layout: Layout, caps: Array<Cap>, keys: Array<KeyView>, tray:
 /**
  * Set by the app on open; `None` when this account never applied or the backup is gone.
  */
-file_state: FileStateView | null, };
+file_state: FileStateView | null, 
+/**
+ * Set by the app on open: something worth saying that blocks nothing.
+ */
+notice: string | null, };
