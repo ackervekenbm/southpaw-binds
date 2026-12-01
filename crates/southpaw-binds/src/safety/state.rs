@@ -38,7 +38,9 @@ pub struct LastApply {
     pub written: BindingSet,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The game file compared with this account's last apply (spec 8.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
 pub enum FileState {
     Ok,
     Reverted,

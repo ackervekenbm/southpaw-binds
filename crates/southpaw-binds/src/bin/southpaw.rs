@@ -8,7 +8,7 @@ use southpaw_binds::discover::steam::{parse_loginusers, PickedBy};
 use southpaw_binds::editor::Start;
 use southpaw_binds::formats::source2_vcfg::{read_bindings, Vcfg};
 use southpaw_binds::keys::KeyId;
-use southpaw_binds::model::{BindKey, BindingSet};
+use southpaw_binds::model::BindKey;
 use southpaw_binds::platform::guard;
 use southpaw_binds::profile::Profile;
 use southpaw_binds::safety::{
@@ -212,37 +212,13 @@ fn do_apply(e: &Cs2Env, a: &PlanArgs, also: &[PathBuf], yes: bool) -> Result<()>
 }
 
 fn status(e: &Cs2Env) -> Result<()> {
-    let Some(la) = state::load_state(&e.data_dir, &e.game.id)?
-        .last_applies
-        .remove(&e.ctx.account_id)
-    else {
-        return {
-            println!("never applied");
-            Ok(())
-        };
-    };
-    let current = read_bindings(&load(&la.path)?, &e.game);
-    let m = backup::load(&e.data_dir, &e.game.id, &la.backup_id)?;
-    let stored = m
-        .files
-        .iter()
-        .find(|f| f.original == la.path)
-        .and_then(|f| f.stored.clone());
-    let pre = match stored {
-        Some(n) => read_bindings(
-            &Vcfg::parse(std::fs::read_to_string(
-                backup::backup_dir(&e.data_dir, &e.game.id, &la.backup_id)?.join(n),
-            )?)?,
-            &e.game,
-        ),
-        None => BindingSet::default(),
-    };
     println!(
         "{}",
-        match state::classify(&current, &la.written, &pre) {
-            FileState::Ok => "ok",
-            FileState::Reverted => "reverted",
-            FileState::ChangedExternally => "changed-externally",
+        match cs2::file_state(e)? {
+            None => "never applied",
+            Some((FileState::Ok, _)) => "ok",
+            Some((FileState::Reverted, _)) => "reverted",
+            Some((FileState::ChangedExternally, _)) => "changed-externally",
         }
     );
     Ok(())

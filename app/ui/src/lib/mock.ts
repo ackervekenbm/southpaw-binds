@@ -3,7 +3,8 @@
 
 // Browser preview (`npm run dev` outside Tauri): the fresh CS2 + OKL view model, read-only;
 // `?fixture=edited` shows a session with edits; `?flow=first-run` walks the account pick, start
-// and "Which file counts?" screens first. Both fixtures are written by Rust tests in view.rs.
+// and "Which file counts?" screens first; `?state=reverted` or `?state=changed` shows the revert
+// banner. Both fixtures are written by Rust tests in view.rs.
 
 import type { Applied } from './bindings/Applied'
 import type { Intent } from './bindings/Intent'
@@ -17,7 +18,14 @@ import edited from './fixtures/edited.json'
 import fresh from './fixtures/fresh.json'
 
 const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '')
-const vm = (params.get('fixture') === 'edited' ? edited : fresh) as unknown as ViewModel
+const fileStates: Record<string, ViewModel['file_state']> = {
+  reverted: { kind: 'Reverted', differences: 2 },
+  changed: { kind: 'ChangedExternally', differences: 3 },
+}
+const vm: ViewModel = {
+  ...((params.get('fixture') === 'edited' ? edited : fresh) as unknown as ViewModel),
+  file_state: fileStates[params.get('state') ?? ''] ?? null,
+}
 const firstRun = params.get('flow') === 'first-run'
 // Made-up accounts: never real persona names or ids.
 const accounts: AccountView[] = [
@@ -37,6 +45,7 @@ export const whichFileFinish = async (): Promise<WhichFileDone> => ({
 })
 export const chooseStart = async (): Promise<IntentResult> => ({ view: vm, error: null })
 export async function send(intent: Intent): Promise<IntentResult> {
+  if (intent.kind === 'ImportExternal') return { view: { ...vm, file_state: null }, error: null }
   if (intent.kind === 'Undo' || intent.kind === 'Redo' || intent.kind === 'AcceptAll') return { view: vm, error: null }
   // Rejects with a plain string, like Tauri's invoke, so the banner shows it as-is.
   return Promise.reject('preview mode: edits need the app')

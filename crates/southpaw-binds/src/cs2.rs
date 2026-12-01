@@ -14,7 +14,8 @@ use crate::model::{diff, BindingSet, Change};
 use crate::platform::paths::{resolve, PathContext};
 use crate::profile::Profile;
 use crate::remap::Remap;
-use crate::safety::state::{self, load_state};
+use crate::safety::backup::{self, BackedUpFile};
+use crate::safety::state::{self, load_state, FileState};
 use anyhow::{anyhow, bail, Context, Result};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -194,6 +195,33 @@ pub fn defaults(e: &Cs2Env) -> Result<BindingSet> {
             .with_context(|| format!("cannot read defaults {}", p.display()))?,
     )?;
     Ok(read_bindings(&d, &e.game))
+}
+
+/// How the file this account last applied to compares with that apply (spec 8.2), and how many
+/// slots differ from what was written. `None` if the account never applied; a missing backup is
+/// `SafetyError::NoSuchBackup`.
+pub fn file_state(e: &Cs2Env) -> Result<Option<(FileState, usize)>> {
+    let Some(la) = load_state(&e.data_dir, &e.game.id)?
+        .last_applies
+        .remove(&e.ctx.account_id)
+    else {
+        return Ok(None);
+    };
+    let now = current(e, &la.path)?;
+    let m = backup::load(&e.data_dir, &e.game.id, &la.backup_id)?;
+    let pre = match m.files.iter().find(|f| f.original == la.path) {
+        Some(BackedUpFile {
+            stored: Some(n), ..
+        }) => current(
+            e,
+            &backup::backup_dir(&e.data_dir, &e.game.id, &la.backup_id)?.join(n),
+        )?,
+        _ => BindingSet::default(),
+    };
+    Ok(Some((
+        state::classify(&now, &la.written, &pre),
+        diff(&la.written, &now).len(),
+    )))
 }
 
 /// The bindings currently in `file`.

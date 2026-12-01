@@ -36,6 +36,9 @@
   let mode = $state<Mode>('edit')
   // The Preview & Apply panel replaces the editor body; no intent is sent while it is open.
   let previewing = $state(false)
+  // The revert banner's ×: until the game is opened again.
+  let fileStateDismissed = $state(false)
+  const fileState = $derived(vm?.file_state?.kind === 'Ok' || fileStateDismissed ? null : (vm?.file_state ?? null))
 
   // A failed save still returns the new view: show both.
   async function run(call: () => Promise<IntentResult>) {
@@ -43,7 +46,7 @@
       const r = await call()
       vm = r.view
       needsStart = false
-      error = r.error
+      error = r.error ?? r.view.notice
     } catch (e) {
       error = String(e)
     }
@@ -85,12 +88,15 @@
   async function open(account?: number) {
     try {
       const opened = await openGame(account)
-      ;[vm, accounts, needsStart, checking, previewing, firstRun, selection] = [null, null, false, false, false, false, null]
+      ;[vm, accounts, needsStart, checking, previewing, firstRun, selection, fileStateDismissed] = [null, null, false, false, false, false, null, false]
       if (opened.kind === 'PickAccount') accounts = opened.accounts
       else if (opened.kind === 'NeedsStart') {
         needsStart = true
         fileConfirmed = opened.file_confirmed
-      } else vm = opened
+      } else {
+        vm = opened
+        if (opened.notice) error = opened.notice
+      }
     } catch (e) {
       error = String(e)
     }
@@ -215,6 +221,19 @@
         : null}
     />
   {:else if vm}
+    {#if fileState && mode === 'edit'}
+      <div class="banner info" role="status">
+        {#if fileState.kind === 'Reverted'}
+          <span>Your last apply was undone (Steam Cloud or a game update). Re-apply?</span>
+          <button class="act" onclick={() => (previewing = true)}>Re-apply</button>
+        {:else}
+          {@const n = fileState.differences}
+          <span>{n} {n === 1 ? 'binding' : 'bindings'} changed in game since your last apply. Import them?</span>
+          <button class="act" onclick={() => act({ kind: 'ImportExternal' })}>Import</button>
+        {/if}
+        <button onclick={() => (fileStateDismissed = true)} aria-label="Dismiss">×</button>
+      </div>
+    {/if}
     <Keyboard {vm} {mode} bind:selection onpick={drag.down} onclear={(kv) => clear(kv.context, kv.key)} />
     <Tray
       {vm}
