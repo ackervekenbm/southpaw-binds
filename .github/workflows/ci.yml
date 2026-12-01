@@ -55,13 +55,17 @@ jobs:
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
+      # Generated files are rewritten by the tests, so stale files of removed types show up as drift.
+      - name: Remove generated TS bindings and UI fixtures
+        run: rm -f app/ui/src/lib/bindings/*.ts app/ui/src/lib/fixtures/*.json
+
       - name: Run tests
         run: cargo test --workspace --locked
 
-      - name: Generated TS bindings are up to date
+      - name: Generated TS bindings and UI fixtures are up to date
         run: |
-          git diff --exit-code app/ui/src/lib/bindings
-          test -z "$(git status --porcelain app/ui/src/lib/bindings)"
+          git diff --exit-code app/ui/src/lib/bindings app/ui/src/lib/fixtures
+          test -z "$(git status --porcelain app/ui/src/lib/bindings app/ui/src/lib/fixtures)"
 
   # The tool's real home: registry lookup, MoveFileEx replace and process names
   # only get exercised here.
