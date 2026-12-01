@@ -27,7 +27,7 @@ member, so plain `cargo` commands build and test only it) and the desktop app
 | `src/formats/` | Lossless parsers/writers (`kv1.rs` tokenizer, `source2_vcfg.rs`) |
 | `src/discover/` | Steam root, accounts (`loginusers.vdf`), libraries |
 | `src/platform/` | Path templates, process guard, the `/mnt/` write refusal |
-| `src/safety/` | Backups + manifest (`app_version` since 1c, empty on older ones), atomic write, apply/restore with verify and rollback (process guard injected), state (authoritative file and last apply per account; `load_state` errors name `state.json`). `list` returns every backup, newest first, a damaged one (unreadable or corrupt manifest, another game's, bad stored name) as `Err(Damaged { backup_id, error })` so it never hides the rest. `restore` is all or nothing: it checks every file first and refuses with `SafetyError::RestoreRefused` (a reason per file: "not a file this game uses" when an `allowed` list is given, "the folder no longer exists", "the backup copy is missing") before any backup or write; a missing file whose folder exists is recreated; it returns the files it actually `restored` and `deleted`; a write that still fails puts back the files already restored from the fresh backup (`RolledBack`: "Restore failed and was rolled back; nothing changed: …") |
+| `src/safety/` | Backups + manifest (`app_version` since 1c, empty on older ones), atomic write (`write.rs`: `atomic_write` for game files, only if the file still has the expected sha; `write_atomic` (creates the folder) for the app's own `state.json`, `overrides.json`, profiles and `profile.txt`), apply/restore with verify and rollback (process guard injected), state (authoritative file and last apply per account; `load_state` errors name `state.json`). `list` returns every backup, newest first, a damaged one (unreadable or corrupt manifest, another game's, bad stored name) as `Err(Damaged { backup_id, error })` so it never hides the rest. `restore` is all or nothing: it checks every file first and refuses with `SafetyError::RestoreRefused` (a reason per file: "not a file this game uses" when an `allowed` list is given, "the folder no longer exists", "the backup copy is missing") before any backup or write; a missing file whose folder exists is recreated; it returns the files it actually `restored` and `deleted`; a write that still fails puts back the files already restored from the fresh backup (`RolledBack`: "Restore failed and was rolled back; nothing changed: …") |
 | `src/cs2.rs`, `src/cs2/preview.rs` | CS2 glue used by the CLI and the app: environment, plan, the one apply path (`preview` → `apply_desired`, which records the last apply per account), and `file_state` (spec 8.2: the last apply's file against what was written and its pre-apply backup → `FileState` plus the number of differing slots; the CLI's `status` uses it), and the "Which file counts?" check (`which_file_start` snapshots the candidates in `<data>/games/<id>/<account>/which-file.json`; `which_file_finish` → `WhichFileResult`: `Confirmed` records the one changed Primary/Cloud file per account and deletes the snapshot, else `NothingChanged`, `Several` or `OnlyCopies` (only a mirror changed)) |
 | `src/bin/southpaw.rs` | The CLI |
 | `definitions/` | Embedded profile presets and game definitions |
@@ -198,14 +198,17 @@ are skipped).
 
 ## Releases
 
-- `.github/workflows/release.yml` (job `release`, Windows) builds the app as
+- `.github/workflows/release.yml`: job `build` (Windows, `contents: read`,
+  checkout with `persist-credentials: false`) builds the app as
   the `windows` job does, fails if `dumpbin /dependents` shows `vcruntime140`
   or `WebView2Loader.dll` (both must be linked statically: the release is one
   exe), copies it to `SouthpawBinds-<version>-portable.exe` (version from
   `tauri.conf.json`) and writes `<exe>.sha256` (`<hex>  <name>`).
-- A manual run (`workflow_dispatch`) uploads both as the artifact
-  `southpaw-binds-portable`. A `v*` tag creates a **draft** release with both
-  files, and fails if the tag isn't `v<version>`.
+- Every run uploads both as the artifact `southpaw-binds-portable`; a manual
+  run (`workflow_dispatch`) stops there. On a `v*` tag, job `release`
+  (`needs: build`, Ubuntu, the only job with `contents: write`) downloads the
+  artifact and creates a **draft** release with both files; `build` fails if
+  the tag isn't `v<version>`.
 - Process: bump the version in `app/src-tauri/tauri.conf.json`, both
   `Cargo.toml`s (then `cargo build` updates `Cargo.lock`) and
   `app/ui/package.json` (+ `package-lock.json`) in a PR; after it merges, tag

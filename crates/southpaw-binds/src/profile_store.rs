@@ -6,8 +6,8 @@
 
 use crate::keys::{KeyId, Layout};
 use crate::profile::{Mapping, Profile, ProfileError};
+use crate::safety::write::write_atomic;
 use serde::{Deserialize, Serialize};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
@@ -134,16 +134,6 @@ pub fn list(data_dir: &Path) -> Result<Vec<(String, Result<Profile>)>> {
     Ok(out)
 }
 
-fn write_atomic(path: &Path, text: &str) -> Result<()> {
-    let dir = path.parent().unwrap_or(Path::new("."));
-    std::fs::create_dir_all(dir)?;
-    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
-    tmp.write_all(text.as_bytes())?;
-    tmp.as_file().sync_all()?;
-    tmp.persist(path).map_err(|e| e.error)?;
-    Ok(())
-}
-
 /// Validates by round-tripping through TOML (the rules of `Profile::from_toml`), then writes atomically.
 pub fn save(data_dir: &Path, slug: &str, p: &Profile) -> Result<()> {
     let path = path(data_dir, slug)?;
@@ -152,7 +142,7 @@ pub fn save(data_dir: &Path, slug: &str, p: &Profile) -> Result<()> {
     }
     let text = p.to_toml()?;
     Profile::from_toml(&text)?;
-    write_atomic(&path, &text)
+    Ok(write_atomic(&path, text.as_bytes())?)
 }
 
 /// Copies `slug` under a new name and a fresh slug, which it returns.
@@ -232,7 +222,7 @@ fn fallback(why: String) -> (String, Profile, Option<String>) {
 /// Makes `slug` the active profile, after checking it loads; returns it.
 pub fn set_active(data_dir: &Path, game_id: &str, account_id: u32, slug: &str) -> Result<Profile> {
     let p = load(data_dir, slug)?;
-    write_atomic(&active_path(data_dir, game_id, account_id), slug)?;
+    write_atomic(&active_path(data_dir, game_id, account_id), slug.as_bytes())?;
     Ok(p)
 }
 

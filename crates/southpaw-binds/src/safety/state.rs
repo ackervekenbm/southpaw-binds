@@ -73,15 +73,8 @@ pub fn load_state(data_dir: &Path, game_id: &str) -> Result<GameState, SafetyErr
 }
 
 pub fn save_state(data_dir: &Path, game_id: &str, s: &GameState) -> Result<(), SafetyError> {
-    use std::io::Write;
-    let p = state_path(data_dir, game_id);
-    let dir = p.parent().unwrap_or(data_dir);
-    std::fs::create_dir_all(dir)?;
     let json = serde_json::to_string_pretty(s).map_err(|e| SafetyError::Json(e.to_string()))?;
-    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
-    tmp.write_all(json.as_bytes())?;
-    tmp.as_file().sync_all()?;
-    tmp.persist(&p).map_err(|e| e.error)?;
+    super::write::write_atomic(&state_path(data_dir, game_id), json.as_bytes())?;
     Ok(())
 }
 
