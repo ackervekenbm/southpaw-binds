@@ -24,7 +24,7 @@
     onselect,
     onhover,
     onpick,
-    onclear,
+    oncontext,
   }: {
     cap: Cap
     shown: Shown[]
@@ -39,8 +39,8 @@
     onselect: (key: string) => void
     onhover: (key: string | null) => void
     onpick: (e: PointerEvent, source: DragSource, label: string) => void
-    /** Right-click; Delete goes through the window's routeKey. */
-    onclear: (kv: KeyView) => void
+    /** Right-click: clears, or offers a Keep ✦ move; Delete goes through the window's routeKey. */
+    oncontext: (kv: KeyView, e: MouseEvent) => void
   } = $props()
 
   const badge: Record<KeyStatus, string> = { Unchanged: '', Moved: '', Suggested: '✦', Edited: '✎' }
@@ -87,7 +87,7 @@
   }}
   oncontextmenu={(e) => {
     e.preventDefault()
-    if (editable(mode, kv)) onclear(kv)
+    if (editable(mode, kv)) oncontext(kv, e)
   }}
 >
   <span class="legend">{legend}</span>

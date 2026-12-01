@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Browser preview (`npm run dev` outside Tauri): the fresh CS2 + OKL view model, read-only;
-// `?fixture=edited` shows a session with edits; `?flow=first-run` walks the account pick, start
+// `?fixture=edited` shows a session with edits; `?fixture=keep` a Keep start with ✦ moves; `?flow=first-run` walks the account pick, start
 // and "Which file counts?" screens first; `?state=reverted` or `?state=changed` shows the revert
-// banner; Backups lists two made-up backups, or none with `?backups=none`. Both fixtures are written by Rust tests in view.rs.
+// banner; Backups lists two made-up backups, or none with `?backups=none`. The fixtures are written by Rust tests in view.rs.
 
 import type { Applied } from './bindings/Applied'
 import type { BackupView } from './bindings/BackupView'
@@ -18,6 +18,7 @@ import type { ViewModel } from './bindings/ViewModel'
 import type { WhichFileDone } from './bindings/WhichFileDone'
 import edited from './fixtures/edited.json'
 import fresh from './fixtures/fresh.json'
+import keep from './fixtures/keep.json'
 
 const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '')
 const fileStates: Record<string, ViewModel['file_state']> = {
@@ -25,7 +26,7 @@ const fileStates: Record<string, ViewModel['file_state']> = {
   changed: { kind: 'ChangedExternally', differences: 3 },
 }
 const vm: ViewModel = {
-  ...((params.get('fixture') === 'edited' ? edited : fresh) as unknown as ViewModel),
+  ...(({ edited, keep }[params.get('fixture') ?? ''] ?? fresh) as unknown as ViewModel),
   file_state: fileStates[params.get('state') ?? ''] ?? null,
 }
 const firstRun = params.get('flow') === 'first-run'

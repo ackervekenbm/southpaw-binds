@@ -1,0 +1,2223 @@
+{
+  "game": "cs2",
+  "game_name": "Counter-Strike 2",
+  "layout": "ISO",
+  "caps": [
+    {
+      "key": "Escape",
+      "x": 0,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F1",
+      "x": 8,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F2",
+      "x": 12,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F3",
+      "x": 16,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F4",
+      "x": 20,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F5",
+      "x": 26,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F6",
+      "x": 30,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F7",
+      "x": 34,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F8",
+      "x": 38,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F9",
+      "x": 44,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F10",
+      "x": 48,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F11",
+      "x": 52,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F12",
+      "x": 56,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "PrintScreen",
+      "x": 61,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "ScrollLock",
+      "x": 65,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Pause",
+      "x": 69,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Backquote",
+      "x": 0,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit1",
+      "x": 4,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit2",
+      "x": 8,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit3",
+      "x": 12,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit4",
+      "x": 16,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit5",
+      "x": 20,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit6",
+      "x": 24,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit7",
+      "x": 28,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit8",
+      "x": 32,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit9",
+      "x": 36,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit0",
+      "x": 40,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Minus",
+      "x": 44,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Equal",
+      "x": 48,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Backspace",
+      "x": 52,
+      "y": 6,
+      "w": 8,
+      "h": 4
+    },
+    {
+      "key": "Tab",
+      "x": 0,
+      "y": 10,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "key": "KeyQ",
+      "x": 6,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyW",
+      "x": 10,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyE",
+      "x": 14,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyR",
+      "x": 18,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyT",
+      "x": 22,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyY",
+      "x": 26,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyU",
+      "x": 30,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyI",
+      "x": 34,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyO",
+      "x": 38,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyP",
+      "x": 42,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "BracketLeft",
+      "x": 46,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "BracketRight",
+      "x": 50,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "CapsLock",
+      "x": 0,
+      "y": 14,
+      "w": 7,
+      "h": 4
+    },
+    {
+      "key": "KeyA",
+      "x": 7,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyS",
+      "x": 11,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyD",
+      "x": 15,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyF",
+      "x": 19,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyG",
+      "x": 23,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyH",
+      "x": 27,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyJ",
+      "x": 31,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyK",
+      "x": 35,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyL",
+      "x": 39,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Semicolon",
+      "x": 43,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Quote",
+      "x": 47,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "ControlLeft",
+      "x": 0,
+      "y": 22,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "key": "MetaLeft",
+      "x": 5,
+      "y": 22,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "key": "AltLeft",
+      "x": 10,
+      "y": 22,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "key": "Space",
+      "x": 15,
+      "y": 22,
+      "w": 25,
+      "h": 4
+    },
+    {
+      "key": "AltRight",
+      "x": 40,
+      "y": 22,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "key": "MetaRight",
+      "x": 45,
+      "y": 22,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "key": "ContextMenu",
+      "x": 50,
+      "y": 22,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "key": "ControlRight",
+      "x": 55,
+      "y": 22,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "key": "Enter",
+      "x": 55,
+      "y": 10,
+      "w": 5,
+      "h": 8
+    },
+    {
+      "key": "Backslash",
+      "x": 51,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "ShiftLeft",
+      "x": 0,
+      "y": 18,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "key": "IntlBackslash",
+      "x": 5,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyZ",
+      "x": 9,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyX",
+      "x": 13,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyC",
+      "x": 17,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyV",
+      "x": 21,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyB",
+      "x": 25,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyN",
+      "x": 29,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyM",
+      "x": 33,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Comma",
+      "x": 37,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Period",
+      "x": 41,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Slash",
+      "x": 45,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "ShiftRight",
+      "x": 49,
+      "y": 18,
+      "w": 11,
+      "h": 4
+    },
+    {
+      "key": "Insert",
+      "x": 61,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Home",
+      "x": 65,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "PageUp",
+      "x": 69,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Delete",
+      "x": 61,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "End",
+      "x": 65,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "PageDown",
+      "x": 69,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "ArrowUp",
+      "x": 65,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "ArrowLeft",
+      "x": 61,
+      "y": 22,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "ArrowDown",
+      "x": 65,
+      "y": 22,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "ArrowRight",
+      "x": 69,
+      "y": 22,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "NumLock",
+      "x": 74,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "NumpadDivide",
+      "x": 78,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "NumpadMultiply",
+      "x": 82,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "NumpadSubtract",
+      "x": 86,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Numpad7",
+      "x": 74,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Numpad8",
+      "x": 78,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Numpad9",
+      "x": 82,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "NumpadAdd",
+      "x": 86,
+      "y": 10,
+      "w": 4,
+      "h": 8
+    },
+    {
+      "key": "Numpad4",
+      "x": 74,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Numpad5",
+      "x": 78,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Numpad6",
+      "x": 82,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Numpad1",
+      "x": 74,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Numpad2",
+      "x": 78,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Numpad3",
+      "x": 82,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "NumpadEnter",
+      "x": 86,
+      "y": 18,
+      "w": 4,
+      "h": 8
+    },
+    {
+      "key": "Numpad0",
+      "x": 74,
+      "y": 22,
+      "w": 8,
+      "h": 4
+    },
+    {
+      "key": "NumpadDecimal",
+      "x": 82,
+      "y": 22,
+      "w": 4,
+      "h": 4
+    }
+  ],
+  "keys": [
+    {
+      "context": "default",
+      "key": "Backquote",
+      "command": "toggleconsole",
+      "label": "Console",
+      "short": "Console",
+      "category": "interface",
+      "default_keys": [
+        "Backquote"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Comma",
+      "command": "buyammo1",
+      "label": "Buy primary ammo",
+      "short": "Ammo 1",
+      "category": "interface",
+      "default_keys": [
+        "Comma"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "ControlLeft",
+      "command": "+duck",
+      "label": "Crouch",
+      "short": "Crouch",
+      "category": "movement",
+      "default_keys": [
+        "ControlLeft"
+      ],
+      "status": "Suggested",
+      "suggestion": "ControlRight"
+    },
+    {
+      "context": "default",
+      "key": "Delete",
+      "command": "sellbackall",
+      "label": "Sell back all",
+      "short": "Sell",
+      "category": "interface",
+      "default_keys": [
+        "Delete"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Digit0",
+      "command": "slot10",
+      "label": "Molotov",
+      "short": "Molly",
+      "category": "equipment",
+      "default_keys": [
+        "Digit0"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Digit1",
+      "command": "slot1",
+      "label": "Primary",
+      "short": "Primary",
+      "category": "weapons",
+      "default_keys": [
+        "Digit1"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Digit2",
+      "command": "slot2",
+      "label": "Pistol",
+      "short": "Pistol",
+      "category": "weapons",
+      "default_keys": [
+        "Digit2"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Digit3",
+      "command": "slot3",
+      "label": "Knife",
+      "short": "Knife",
+      "category": "weapons",
+      "default_keys": [
+        "Digit3"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Digit4",
+      "command": "slot4",
+      "label": "Grenades",
+      "short": "Nades",
+      "category": "equipment",
+      "default_keys": [
+        "Digit4"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Digit5",
+      "command": "slot5",
+      "label": "Bomb",
+      "short": "Bomb",
+      "category": "equipment",
+      "default_keys": [
+        "Digit5"
+      ],
+      "status": "Suggested",
+      "suggestion": "Minus"
+    },
+    {
+      "context": "default",
+      "key": "Digit6",
+      "command": "slot6",
+      "label": "HE grenade",
+      "short": "HE",
+      "category": "equipment",
+      "default_keys": [
+        "Digit6"
+      ],
+      "status": "Suggested",
+      "suggestion": "Equal"
+    },
+    {
+      "context": "default",
+      "key": "Digit7",
+      "command": "slot7",
+      "label": "Flashbang",
+      "short": "Flash",
+      "category": "equipment",
+      "default_keys": [
+        "Digit7"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Digit8",
+      "command": "slot8",
+      "label": "Smoke",
+      "short": "Smoke",
+      "category": "equipment",
+      "default_keys": [
+        "Digit8"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Digit9",
+      "command": "slot9",
+      "label": "Decoy",
+      "short": "Decoy",
+      "category": "equipment",
+      "default_keys": [
+        "Digit9"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Escape",
+      "command": "cancelselect",
+      "label": "Menu / cancel",
+      "short": "Esc",
+      "category": "interface",
+      "default_keys": [
+        "Escape"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "F10",
+      "command": "cs_quit_prompt",
+      "label": "Quit",
+      "short": "Quit",
+      "category": "interface",
+      "default_keys": [
+        "F10"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "F3",
+      "command": "autobuy",
+      "label": "Autobuy",
+      "short": "Autobuy",
+      "category": "interface",
+      "default_keys": [
+        "F3"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "F4",
+      "command": "rebuy",
+      "label": "Rebuy",
+      "short": "Rebuy",
+      "category": "interface",
+      "default_keys": [
+        "F4"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "F5",
+      "command": "jpeg",
+      "label": "Screenshot",
+      "short": "Screen",
+      "category": "interface",
+      "default_keys": [
+        "F5"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "F6",
+      "command": "save quick",
+      "label": "save quick",
+      "short": "save qui",
+      "category": "other",
+      "default_keys": [
+        "F6"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "F7",
+      "command": "load quick",
+      "label": "load quick",
+      "short": "load qui",
+      "category": "other",
+      "default_keys": [
+        "F7"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "KeyA",
+      "command": "+left",
+      "label": "Strafe left",
+      "short": "Left",
+      "category": "movement",
+      "default_keys": [
+        "KeyA"
+      ],
+      "status": "Suggested",
+      "suggestion": "KeyK"
+    },
+    {
+      "context": "default",
+      "key": "KeyB",
+      "command": "buymenu",
+      "label": "Buy menu",
+      "short": "Buy",
+      "category": "interface",
+      "default_keys": [
+        "KeyB"
+      ],
+      "status": "Suggested",
+      "suggestion": "KeyN"
+    },
+    {
+      "context": "default",
+      "key": "KeyC",
+      "command": "+radialradio",
+      "label": "Radial radio",
+      "short": "Radio 1",
+      "category": "comms",
+      "default_keys": [
+        "KeyC"
+      ],
+      "status": "Suggested",
+      "suggestion": "Slash"
+    },
+    {
+      "context": "default",
+      "key": "KeyD",
+      "command": "+right",
+      "label": "Strafe right",
+      "short": "Right",
+      "category": "movement",
+      "default_keys": [
+        "KeyD"
+      ],
+      "status": "Suggested",
+      "suggestion": "Semicolon"
+    },
+    {
+      "context": "default",
+      "key": "KeyE",
+      "command": "+use",
+      "label": "Use",
+      "short": "Use",
+      "category": "interface",
+      "default_keys": [
+        "KeyE"
+      ],
+      "status": "Suggested",
+      "suggestion": "KeyP"
+    },
+    {
+      "context": "default",
+      "key": "KeyF",
+      "command": "+lookatweapon",
+      "label": "Inspect",
+      "short": "Inspect",
+      "category": "weapons",
+      "default_keys": [
+        "KeyF"
+      ],
+      "status": "Suggested",
+      "suggestion": "KeyJ"
+    },
+    {
+      "context": "default",
+      "key": "KeyG",
+      "command": "drop",
+      "label": "Drop weapon",
+      "short": "Drop",
+      "category": "weapons",
+      "default_keys": [
+        "KeyG"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "KeyH",
+      "command": "switchhands",
+      "label": "Switch hands",
+      "short": "Hands",
+      "category": "other",
+      "default_keys": [
+        "KeyH"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "KeyI",
+      "command": "show_loadout_toggle",
+      "label": "Show loadout",
+      "short": "Loadout",
+      "category": "interface",
+      "default_keys": [
+        "KeyI"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "KeyM",
+      "command": "teammenu",
+      "label": "Team menu",
+      "short": "Team",
+      "category": "interface",
+      "default_keys": [
+        "KeyM"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "KeyQ",
+      "command": "lastinv",
+      "label": "Last weapon",
+      "short": "Last wpn",
+      "category": "weapons",
+      "default_keys": [
+        "KeyQ"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "KeyR",
+      "command": "+reload",
+      "label": "Reload",
+      "short": "Reload",
+      "category": "combat",
+      "default_keys": [
+        "KeyR"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "KeyS",
+      "command": "+back",
+      "label": "Back",
+      "short": "Back",
+      "category": "movement",
+      "default_keys": [
+        "KeyS"
+      ],
+      "status": "Suggested",
+      "suggestion": "KeyL"
+    },
+    {
+      "context": "default",
+      "key": "KeyT",
+      "command": "+spray_menu",
+      "label": "Spray menu",
+      "short": "Spray",
+      "category": "comms",
+      "default_keys": [
+        "KeyT"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "KeyU",
+      "command": "messagemode2",
+      "label": "Chat (team)",
+      "short": "TeamChat",
+      "category": "comms",
+      "default_keys": [
+        "KeyU"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "KeyV",
+      "command": "+radialradio2",
+      "label": "Radial radio 2",
+      "short": "Radio 2",
+      "category": "comms",
+      "default_keys": [
+        "KeyV"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "KeyW",
+      "command": "+forward",
+      "label": "Forward",
+      "short": "Fwd",
+      "category": "movement",
+      "default_keys": [
+        "KeyW"
+      ],
+      "status": "Suggested",
+      "suggestion": "KeyO"
+    },
+    {
+      "context": "default",
+      "key": "KeyX",
+      "command": "slot12",
+      "label": "Healthshot (unverified)",
+      "short": "Slot 12",
+      "category": "equipment",
+      "default_keys": [
+        "KeyX"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "KeyY",
+      "command": "messagemode",
+      "label": "Chat (all)",
+      "short": "Chat",
+      "category": "comms",
+      "default_keys": [
+        "KeyY"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "KeyZ",
+      "command": "radio",
+      "label": "Radio",
+      "short": "Radio",
+      "category": "comms",
+      "default_keys": [
+        "KeyZ"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Mouse1",
+      "command": "+attack",
+      "label": "Fire",
+      "short": "Fire",
+      "category": "combat",
+      "default_keys": [
+        "Mouse1"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Mouse2",
+      "command": "+attack2",
+      "label": "Alt fire",
+      "short": "Alt fire",
+      "category": "combat",
+      "default_keys": [
+        "Mouse2"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Mouse3",
+      "command": "player_ping",
+      "label": "Ping",
+      "short": "Ping",
+      "category": "comms",
+      "default_keys": [
+        "Mouse3"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Mouse4",
+      "command": "+voicerecord",
+      "label": "Voice",
+      "short": "Voice",
+      "category": "comms",
+      "default_keys": [
+        "Mouse4"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Period",
+      "command": "buyammo2",
+      "label": "Buy secondary ammo",
+      "short": "Ammo 2",
+      "category": "interface",
+      "default_keys": [
+        "Period"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "ShiftLeft",
+      "command": "+sprint",
+      "label": "Walk",
+      "short": "Walk",
+      "category": "movement",
+      "default_keys": [
+        "ShiftLeft"
+      ],
+      "status": "Suggested",
+      "suggestion": "ShiftRight"
+    },
+    {
+      "context": "default",
+      "key": "Space",
+      "command": "+jump",
+      "label": "Jump",
+      "short": "Jump",
+      "category": "movement",
+      "default_keys": [
+        "Space"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Tab",
+      "command": "+showscores",
+      "label": "Scoreboard",
+      "short": "Scores",
+      "category": "interface",
+      "default_keys": [
+        "Tab"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "WheelDown",
+      "command": "invnext",
+      "label": "Next weapon",
+      "short": "Next wpn",
+      "category": "weapons",
+      "default_keys": [
+        "WheelDown"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "WheelUp",
+      "command": "invprev",
+      "label": "Previous weapon",
+      "short": "Prev wpn",
+      "category": "weapons",
+      "default_keys": [
+        "WheelUp"
+      ],
+      "status": "Unchanged",
+      "suggestion": null
+    }
+  ],
+  "tray": [
+    {
+      "context": "default",
+      "command": "callvote",
+      "label": "Call vote",
+      "category": "interface",
+      "reason": "UnboundByDefault",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "command": "slot11",
+      "label": "Zeus",
+      "category": "equipment",
+      "reason": "UnboundByDefault",
+      "suggestion": null
+    }
+  ],
+  "actions": [
+    {
+      "context": "default",
+      "command": "+back",
+      "label": "Back",
+      "short": "Back",
+      "category": "movement",
+      "default_keys": [
+        "KeyS"
+      ],
+      "keys": [
+        "KeyS"
+      ],
+      "status": "Suggested",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "+duck",
+      "label": "Crouch",
+      "short": "Crouch",
+      "category": "movement",
+      "default_keys": [
+        "ControlLeft"
+      ],
+      "keys": [
+        "ControlLeft"
+      ],
+      "status": "Suggested",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "+forward",
+      "label": "Forward",
+      "short": "Fwd",
+      "category": "movement",
+      "default_keys": [
+        "KeyW"
+      ],
+      "keys": [
+        "KeyW"
+      ],
+      "status": "Suggested",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "+jump",
+      "label": "Jump",
+      "short": "Jump",
+      "category": "movement",
+      "default_keys": [
+        "Space"
+      ],
+      "keys": [
+        "Space"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "+left",
+      "label": "Strafe left",
+      "short": "Left",
+      "category": "movement",
+      "default_keys": [
+        "KeyA"
+      ],
+      "keys": [
+        "KeyA"
+      ],
+      "status": "Suggested",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "+right",
+      "label": "Strafe right",
+      "short": "Right",
+      "category": "movement",
+      "default_keys": [
+        "KeyD"
+      ],
+      "keys": [
+        "KeyD"
+      ],
+      "status": "Suggested",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "+sprint",
+      "label": "Walk",
+      "short": "Walk",
+      "category": "movement",
+      "default_keys": [
+        "ShiftLeft"
+      ],
+      "keys": [
+        "ShiftLeft"
+      ],
+      "status": "Suggested",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "+attack2",
+      "label": "Alt fire",
+      "short": "Alt fire",
+      "category": "combat",
+      "default_keys": [
+        "Mouse2"
+      ],
+      "keys": [
+        "Mouse2"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "+attack",
+      "label": "Fire",
+      "short": "Fire",
+      "category": "combat",
+      "default_keys": [
+        "Mouse1"
+      ],
+      "keys": [
+        "Mouse1"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "+reload",
+      "label": "Reload",
+      "short": "Reload",
+      "category": "combat",
+      "default_keys": [
+        "KeyR"
+      ],
+      "keys": [
+        "KeyR"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "drop",
+      "label": "Drop weapon",
+      "short": "Drop",
+      "category": "weapons",
+      "default_keys": [
+        "KeyG"
+      ],
+      "keys": [
+        "KeyG"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "+lookatweapon",
+      "label": "Inspect",
+      "short": "Inspect",
+      "category": "weapons",
+      "default_keys": [
+        "KeyF"
+      ],
+      "keys": [
+        "KeyF"
+      ],
+      "status": "Suggested",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "slot3",
+      "label": "Knife",
+      "short": "Knife",
+      "category": "weapons",
+      "default_keys": [
+        "Digit3"
+      ],
+      "keys": [
+        "Digit3"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "lastinv",
+      "label": "Last weapon",
+      "short": "Last wpn",
+      "category": "weapons",
+      "default_keys": [
+        "KeyQ"
+      ],
+      "keys": [
+        "KeyQ"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "invnext",
+      "label": "Next weapon",
+      "short": "Next wpn",
+      "category": "weapons",
+      "default_keys": [
+        "WheelDown"
+      ],
+      "keys": [
+        "WheelDown"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "slot2",
+      "label": "Pistol",
+      "short": "Pistol",
+      "category": "weapons",
+      "default_keys": [
+        "Digit2"
+      ],
+      "keys": [
+        "Digit2"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "invprev",
+      "label": "Previous weapon",
+      "short": "Prev wpn",
+      "category": "weapons",
+      "default_keys": [
+        "WheelUp"
+      ],
+      "keys": [
+        "WheelUp"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "slot1",
+      "label": "Primary",
+      "short": "Primary",
+      "category": "weapons",
+      "default_keys": [
+        "Digit1"
+      ],
+      "keys": [
+        "Digit1"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "slot5",
+      "label": "Bomb",
+      "short": "Bomb",
+      "category": "equipment",
+      "default_keys": [
+        "Digit5"
+      ],
+      "keys": [
+        "Digit5"
+      ],
+      "status": "Suggested",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "slot9",
+      "label": "Decoy",
+      "short": "Decoy",
+      "category": "equipment",
+      "default_keys": [
+        "Digit9"
+      ],
+      "keys": [
+        "Digit9"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "slot7",
+      "label": "Flashbang",
+      "short": "Flash",
+      "category": "equipment",
+      "default_keys": [
+        "Digit7"
+      ],
+      "keys": [
+        "Digit7"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "slot4",
+      "label": "Grenades",
+      "short": "Nades",
+      "category": "equipment",
+      "default_keys": [
+        "Digit4"
+      ],
+      "keys": [
+        "Digit4"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "slot6",
+      "label": "HE grenade",
+      "short": "HE",
+      "category": "equipment",
+      "default_keys": [
+        "Digit6"
+      ],
+      "keys": [
+        "Digit6"
+      ],
+      "status": "Suggested",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "slot12",
+      "label": "Healthshot (unverified)",
+      "short": "Slot 12",
+      "category": "equipment",
+      "default_keys": [
+        "KeyX"
+      ],
+      "keys": [
+        "KeyX"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "slot10",
+      "label": "Molotov",
+      "short": "Molly",
+      "category": "equipment",
+      "default_keys": [
+        "Digit0"
+      ],
+      "keys": [
+        "Digit0"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "slot8",
+      "label": "Smoke",
+      "short": "Smoke",
+      "category": "equipment",
+      "default_keys": [
+        "Digit8"
+      ],
+      "keys": [
+        "Digit8"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "slot11",
+      "label": "Zeus",
+      "short": "Zeus",
+      "category": "equipment",
+      "default_keys": [],
+      "keys": [],
+      "status": "InTray",
+      "tray_reason": "UnboundByDefault"
+    },
+    {
+      "context": "default",
+      "command": "messagemode",
+      "label": "Chat (all)",
+      "short": "Chat",
+      "category": "comms",
+      "default_keys": [
+        "KeyY"
+      ],
+      "keys": [
+        "KeyY"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "messagemode2",
+      "label": "Chat (team)",
+      "short": "TeamChat",
+      "category": "comms",
+      "default_keys": [
+        "KeyU"
+      ],
+      "keys": [
+        "KeyU"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "player_ping",
+      "label": "Ping",
+      "short": "Ping",
+      "category": "comms",
+      "default_keys": [
+        "Mouse3"
+      ],
+      "keys": [
+        "Mouse3"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "+radialradio",
+      "label": "Radial radio",
+      "short": "Radio 1",
+      "category": "comms",
+      "default_keys": [
+        "KeyC"
+      ],
+      "keys": [
+        "KeyC"
+      ],
+      "status": "Suggested",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "+radialradio2",
+      "label": "Radial radio 2",
+      "short": "Radio 2",
+      "category": "comms",
+      "default_keys": [
+        "KeyV"
+      ],
+      "keys": [
+        "KeyV"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "radio",
+      "label": "Radio",
+      "short": "Radio",
+      "category": "comms",
+      "default_keys": [
+        "KeyZ"
+      ],
+      "keys": [
+        "KeyZ"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "+spray_menu",
+      "label": "Spray menu",
+      "short": "Spray",
+      "category": "comms",
+      "default_keys": [
+        "KeyT"
+      ],
+      "keys": [
+        "KeyT"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "+voicerecord",
+      "label": "Voice",
+      "short": "Voice",
+      "category": "comms",
+      "default_keys": [
+        "Mouse4"
+      ],
+      "keys": [
+        "Mouse4"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "autobuy",
+      "label": "Autobuy",
+      "short": "Autobuy",
+      "category": "interface",
+      "default_keys": [
+        "F3"
+      ],
+      "keys": [
+        "F3"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "buymenu",
+      "label": "Buy menu",
+      "short": "Buy",
+      "category": "interface",
+      "default_keys": [
+        "KeyB"
+      ],
+      "keys": [
+        "KeyB"
+      ],
+      "status": "Suggested",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "buyammo1",
+      "label": "Buy primary ammo",
+      "short": "Ammo 1",
+      "category": "interface",
+      "default_keys": [
+        "Comma"
+      ],
+      "keys": [
+        "Comma"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "buyammo2",
+      "label": "Buy secondary ammo",
+      "short": "Ammo 2",
+      "category": "interface",
+      "default_keys": [
+        "Period"
+      ],
+      "keys": [
+        "Period"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "callvote",
+      "label": "Call vote",
+      "short": "Vote",
+      "category": "interface",
+      "default_keys": [],
+      "keys": [],
+      "status": "InTray",
+      "tray_reason": "UnboundByDefault"
+    },
+    {
+      "context": "default",
+      "command": "toggleconsole",
+      "label": "Console",
+      "short": "Console",
+      "category": "interface",
+      "default_keys": [
+        "Backquote"
+      ],
+      "keys": [
+        "Backquote"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "cancelselect",
+      "label": "Menu / cancel",
+      "short": "Esc",
+      "category": "interface",
+      "default_keys": [
+        "Escape"
+      ],
+      "keys": [
+        "Escape"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "cs_quit_prompt",
+      "label": "Quit",
+      "short": "Quit",
+      "category": "interface",
+      "default_keys": [
+        "F10"
+      ],
+      "keys": [
+        "F10"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "rebuy",
+      "label": "Rebuy",
+      "short": "Rebuy",
+      "category": "interface",
+      "default_keys": [
+        "F4"
+      ],
+      "keys": [
+        "F4"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "+showscores",
+      "label": "Scoreboard",
+      "short": "Scores",
+      "category": "interface",
+      "default_keys": [
+        "Tab"
+      ],
+      "keys": [
+        "Tab"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "jpeg",
+      "label": "Screenshot",
+      "short": "Screen",
+      "category": "interface",
+      "default_keys": [
+        "F5"
+      ],
+      "keys": [
+        "F5"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "sellbackall",
+      "label": "Sell back all",
+      "short": "Sell",
+      "category": "interface",
+      "default_keys": [
+        "Delete"
+      ],
+      "keys": [
+        "Delete"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "show_loadout_toggle",
+      "label": "Show loadout",
+      "short": "Loadout",
+      "category": "interface",
+      "default_keys": [
+        "KeyI"
+      ],
+      "keys": [
+        "KeyI"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "teammenu",
+      "label": "Team menu",
+      "short": "Team",
+      "category": "interface",
+      "default_keys": [
+        "KeyM"
+      ],
+      "keys": [
+        "KeyM"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "+use",
+      "label": "Use",
+      "short": "Use",
+      "category": "interface",
+      "default_keys": [
+        "KeyE"
+      ],
+      "keys": [
+        "KeyE"
+      ],
+      "status": "Suggested",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "switchhands",
+      "label": "Switch hands",
+      "short": "Hands",
+      "category": "other",
+      "default_keys": [
+        "KeyH"
+      ],
+      "keys": [
+        "KeyH"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "load quick",
+      "label": "load quick",
+      "short": "load qui",
+      "category": "other",
+      "default_keys": [
+        "F7"
+      ],
+      "keys": [
+        "F7"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "default",
+      "command": "save quick",
+      "label": "save quick",
+      "short": "save qui",
+      "category": "other",
+      "default_keys": [
+        "F6"
+      ],
+      "keys": [
+        "F6"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    }
+  ],
+  "summary": {
+    "changed": 0,
+    "displaced": 0,
+    "in_tray": 2
+  },
+  "can_undo": false,
+  "can_redo": false,
+  "file_state": null,
+  "notice": null
+}
