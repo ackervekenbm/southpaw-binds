@@ -10,10 +10,12 @@ use southpaw_binds::discover::steam::{
     parse_loginusers, pick_account, steam_root, PickedBy, SteamUser,
 };
 use southpaw_binds::editor::{store, FileStateView, Overrides, Session, Start, ViewModel};
+use southpaw_binds::keyboard::{geometry, Cap};
 use southpaw_binds::keys::{KeyId, Layout};
 use southpaw_binds::model::{BindKey, BindingSet};
 use southpaw_binds::platform::guard::{self, GuardError, Warning};
 use southpaw_binds::profile::Profile;
+use southpaw_binds::profile_store::{self, profile_of, profile_view, ProfileEdit, ProfileView};
 use southpaw_binds::safety::state::{load_state, FileState};
 use southpaw_binds::safety::{apply as safety, backup, SafetyError};
 use std::fmt::Display;
@@ -273,6 +275,19 @@ fn reveal(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../ui/src/lib/bindings/")]
+pub struct ProfileSummary {
+    /// A file name stem, or `builtin:right-hand-okl`.
+    pub slug: String,
+    pub name: String,
+    pub builtin: bool,
+    /// The open game's profile.
+    pub active: bool,
+    /// Why the file can't be loaded; it can still be deleted.
+    pub error: Option<String>,
+}
+
 pub struct AppCore {
     steam_root: Option<PathBuf>,
     data_dir: Option<PathBuf>,
@@ -286,6 +301,8 @@ pub struct AppCore {
 /// The opened game and account: what a session is built from, and where its edits are saved.
 struct Game {
     env: Cs2Env,
+    /// The active profile's slug (`profile_store`), and the profile itself.
+    profile_slug: String,
     profile: Profile,
     defaults: BindingSet,
     current: BindingSet,
@@ -308,6 +325,25 @@ impl Game {
             self.current.clone(),
             overrides,
         )
+    }
+
+    /// Rebuilds the session on `profile`: Fresh re-translates its base, Keep keeps it and
+    /// recomputes its ✦; the ops replay unchanged. The new view, once a start was chosen.
+    fn use_profile(&mut self, slug: String, profile: Profile) -> Option<ViewModel> {
+        self.profile_slug = slug;
+        self.profile = profile;
+        // shortcut: the rebuild drops undo history; carry it over if users miss it after a profile change.
+        self.session = self
+            .session
+            .as_ref()
+            .map(|s| self.session(s.overrides().clone()));
+        self.session.as_ref().map(|s| {
+            let mut v = view(s, self.profile.physical_layout, self.file_state);
+            if !s.overrides().ops.is_empty() {
+                v.notice = Some("Your own edits were kept and replayed on the new profile.".into());
+            }
+            v
+        })
     }
 }
 
@@ -487,8 +523,16 @@ impl AppCore {
                 )),
             ),
         };
+        // A profile that can't be loaded falls back to the built-in, with a notice.
+        let (profile_slug, profile, why) =
+            profile_store::active(&e.data_dir, &e.game.id, e.ctx.account_id);
+        let notice = match (notice, why) {
+            (Some(a), Some(b)) => Some(format!("{a}\n{b}")),
+            (a, b) => a.or(b),
+        };
         let mut g = Game {
-            profile: Profile::from_toml(southpaw_binds::PRESET_OKL).map_err(msg)?,
+            profile_slug,
+            profile,
             defaults: cs2::defaults(&e).map_err(msg)?,
             current: cs2::current(&e, &target).map_err(msg)?,
             file_state: fs,
@@ -876,6 +920,86 @@ impl AppCore {
         }
         (self.reveal)(&dir)
     }
+
+    /// The data folder: the open game's, else the configured or default one.
+    fn data(&self) -> Result<PathBuf, String> {
+        match &self.game {
+            Some(g) => Ok(g.env.data_dir.clone()),
+            None => cs2::data_dir_or_default(self.data_dir.clone()).map_err(msg),
+        }
+    }
+
+    /// The built-in first, then the user's profiles.
+    pub fn list_profiles(&self) -> Result<Vec<ProfileSummary>, String> {
+        let active = self.game.as_ref().map(|g| g.profile_slug.as_str());
+        Ok(profile_store::list(&self.data()?)
+            .map_err(msg)?
+            .into_iter()
+            .map(|(slug, p)| {
+                let (name, error) = match p {
+                    Ok(p) => (p.name, None),
+                    Err(e) => (slug.clone(), Some(msg(e))),
+                };
+                ProfileSummary {
+                    builtin: slug == profile_store::BUILTIN,
+                    active: active == Some(slug.as_str()),
+                    slug,
+                    name,
+                    error,
+                }
+            })
+            .collect())
+    }
+
+    pub fn get_profile(&self, slug: String) -> Result<ProfileView, String> {
+        Ok(profile_view(
+            profile_store::load(&self.data()?, &slug).map_err(msg)?,
+        ))
+    }
+
+    /// Validates and saves a user profile; when it's the open game's, rebuilds the session and
+    /// returns the new view.
+    pub fn save_profile(
+        &mut self,
+        slug: String,
+        edit: ProfileEdit,
+    ) -> Result<Option<ViewModel>, String> {
+        let p = profile_of(edit)?;
+        // Rebuilding the open game must not drop edits that exist only in memory.
+        if self.game.as_ref().is_some_and(|g| g.profile_slug == slug) {
+            self.flush()?;
+        }
+        profile_store::save(&self.data()?, &slug, &p).map_err(msg)?;
+        Ok(match self.game.as_mut() {
+            Some(g) if g.profile_slug == slug => g.use_profile(slug, p),
+            _ => None,
+        })
+    }
+
+    /// Copies a profile under `name`; returns the copy's slug.
+    pub fn duplicate_profile(&self, slug: String, name: String) -> Result<String, String> {
+        profile_store::duplicate(&self.data()?, &slug, &name).map_err(msg)
+    }
+
+    /// Refuses the built-in and any game's active profile.
+    pub fn delete_profile(&self, slug: String) -> Result<(), String> {
+        profile_store::delete(&self.data()?, &slug).map_err(msg)
+    }
+
+    /// Makes `slug` the open game's profile and rebuilds its session.
+    pub fn set_active_profile(&mut self, slug: String) -> Result<Option<ViewModel>, String> {
+        self.flush()?;
+        let g = self.game.as_mut().ok_or("no game is open")?;
+        let p =
+            profile_store::set_active(&g.env.data_dir, &g.env.game.id, g.env.ctx.account_id, &slug)
+                .map_err(msg)?;
+        Ok(g.use_profile(slug, p))
+    }
+
+    /// The keyboard drawn for a layout, for the profile editor's layout switch.
+    pub fn layout_caps(layout: Layout) -> Vec<Cap> {
+        geometry(layout)
+    }
 }
 
 #[cfg(test)]
@@ -884,6 +1008,7 @@ mod tests {
     use southpaw_binds::editor::{store, Start};
     use southpaw_binds::formats::source2_vcfg::{read_bindings, Vcfg};
     use southpaw_binds::platform::guard::{GuardError, Warning};
+    use southpaw_binds::profile_store;
     use southpaw_binds::safety::state::FileState;
     use southpaw_binds::safety::{backup, state::load_state};
     use southpaw_binds::testkit::Env;
@@ -986,6 +1111,143 @@ mod tests {
         let v = ready(core(&e).open(Some(42)).unwrap());
         assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
         assert!(!v.can_undo);
+    }
+
+    /// A copy of the built-in with W on ArrowUp; saved, but not active yet.
+    fn w_on_arrow_up(c: &mut AppCore) -> String {
+        let slug = c
+            .duplicate_profile(profile_store::BUILTIN.into(), "Arrows".into())
+            .unwrap();
+        let mut p = c.get_profile(slug.clone()).unwrap();
+        p.maps
+            .iter_mut()
+            .find(|m| m.from == "KeyW")
+            .unwrap()
+            .targets = vec!["ArrowUp".into()];
+        assert!(c.save_profile(slug.clone(), p).unwrap().is_none());
+        slug
+    }
+
+    fn suggestion_on(v: &ViewModel, key: &str) -> Option<String> {
+        v.keys
+            .iter()
+            .find(|k| k.key == key)
+            .and_then(|k| k.suggestion.clone())
+    }
+
+    #[test]
+    fn set_active_profile_retranslates_fresh_game() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.open(None).unwrap();
+        c.start(Start::Fresh).unwrap();
+        let v = c.intent(jump_to_f6()).unwrap().view;
+        assert_eq!(command_on(&v, "KeyO").as_deref(), Some("+forward"));
+        let slug = w_on_arrow_up(&mut c);
+        let v = c.set_active_profile(slug.clone()).unwrap().unwrap();
+        assert_eq!(command_on(&v, "ArrowUp").as_deref(), Some("+forward"));
+        assert_ne!(command_on(&v, "KeyO").as_deref(), Some("+forward"));
+        // The ops replay on the new base; undo history starts over.
+        assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
+        assert!(!v.can_undo);
+        assert_eq!(
+            v.notice.as_deref(),
+            Some("Your own edits were kept and replayed on the new profile.")
+        );
+        let txt = profile_store::active_path(e.data.path(), "cs2", 42);
+        assert_eq!(std::fs::read_to_string(txt).unwrap(), slug);
+        // Saving the active profile rebuilds too, and survives a reopen.
+        let mut p = c.get_profile(slug.clone()).unwrap();
+        p.maps
+            .iter_mut()
+            .find(|m| m.from == "KeyW")
+            .unwrap()
+            .targets = vec!["ArrowDown".into()];
+        let v = c.save_profile(slug, p).unwrap().unwrap();
+        assert_eq!(command_on(&v, "ArrowDown").as_deref(), Some("+forward"));
+        let v = ready(core(&e).open(Some(42)).unwrap());
+        assert_eq!(command_on(&v, "ArrowDown").as_deref(), Some("+forward"));
+        assert_eq!(v.notice, None);
+        let active: Vec<_> = c
+            .list_profiles()
+            .unwrap()
+            .into_iter()
+            .filter(|p| p.active)
+            .collect();
+        assert_eq!(active.len(), 1);
+        assert_eq!(active[0].name, "Arrows");
+        assert!(c.delete_profile(active[0].slug.clone()).is_err());
+    }
+
+    #[test]
+    fn keep_game_ignores_profile_change() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.open(None).unwrap();
+        let before = c.start(Start::Keep).unwrap().view;
+        assert_ne!(suggestion_on(&before, "KeyW").as_deref(), Some("ArrowUp"));
+        let slug = w_on_arrow_up(&mut c);
+        let v = c.set_active_profile(slug).unwrap().unwrap();
+        // The base is the file as it was; only the ✦ follows the new profile.
+        let bound = |v: &ViewModel| {
+            v.keys
+                .iter()
+                .map(|k| (k.context.clone(), k.key.clone(), k.command.clone()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(bound(&v), bound(&before));
+        assert_eq!(suggestion_on(&v, "KeyW").as_deref(), Some("ArrowUp"));
+        // No edits of its own, so nothing to say.
+        assert_eq!(v.notice, None);
+    }
+
+    #[test]
+    fn profile_switch_refused_while_edits_are_unsaved() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        let slug = w_on_arrow_up(&mut c);
+        std::fs::remove_file(saved(&e)).unwrap();
+        std::fs::create_dir_all(saved(&e)).unwrap();
+        let mut to_f7 = jump_to_f6();
+        if let Intent::Move { to, .. } = &mut to_f7 {
+            *to = "F7".into();
+        }
+        assert!(c.intent(to_f7).unwrap().error.is_some());
+        let err = c.set_active_profile(slug.clone()).unwrap_err();
+        assert!(err.contains("couldn't be saved"), "{err}");
+        assert!(!profile_store::active_path(e.data.path(), "cs2", 42).exists());
+        // Saving the active profile is refused the same way, and writes nothing.
+        let p = c.get_profile(profile_store::BUILTIN.into()).unwrap();
+        std::fs::remove_dir(saved(&e)).unwrap();
+        c.set_active_profile(slug.clone()).unwrap();
+        std::fs::remove_file(saved(&e)).unwrap();
+        std::fs::create_dir_all(saved(&e)).unwrap();
+        c.intent(jump_to_f6()).unwrap();
+        let file = e.data.path().join("profiles").join(format!("{slug}.toml"));
+        let before = std::fs::read_to_string(&file).unwrap();
+        assert!(c
+            .save_profile(slug.clone(), p)
+            .unwrap_err()
+            .contains("couldn't be saved"));
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+    }
+
+    #[test]
+    fn missing_active_profile_falls_back_with_notice() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.open(None).unwrap();
+        c.start(Start::Fresh).unwrap();
+        let txt = profile_store::active_path(e.data.path(), "cs2", 42);
+        std::fs::write(&txt, "gone").unwrap();
+        let v = ready(core(&e).open(Some(42)).unwrap());
+        let n = v.notice.clone().unwrap();
+        assert!(n.contains("\"gone\"") && n.contains("built-in"), "{n}");
+        // Translated with the built-in.
+        assert_eq!(command_on(&v, "KeyO").as_deref(), Some("+forward"));
+        // The built-in can't be saved over.
+        let p = c.get_profile(profile_store::BUILTIN.into()).unwrap();
+        assert!(c.save_profile(profile_store::BUILTIN.into(), p).is_err());
     }
 
     fn picker(o: Opened) -> Vec<AccountView> {

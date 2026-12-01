@@ -4,10 +4,15 @@
 // Browser preview (`npm run dev` outside Tauri): the fresh CS2 + OKL view model, read-only;
 // `?fixture=edited` shows a session with edits; `?fixture=keep` a Keep start with ✦ moves; `?flow=first-run` walks the account pick, start
 // and "Which file counts?" screens first; `?state=reverted` or `?state=changed` shows the revert
-// banner; Backups lists two made-up backups, or none with `?backups=none`. The fixtures are written by Rust tests in view.rs.
+// banner; Backups lists two made-up backups, or none with `?backups=none`; Profiles holds the built-in and one made-up
+// profile, and saves stay in memory. The fixtures are written by Rust tests in view.rs and profile_store.rs.
 
 import type { Applied } from './bindings/Applied'
 import type { BackupView } from './bindings/BackupView'
+import type { Cap } from './bindings/Cap'
+import type { Layout } from './bindings/Layout'
+import type { ProfileSummary } from './bindings/ProfileSummary'
+import type { ProfileView } from './bindings/ProfileView'
 import type { Intent } from './bindings/Intent'
 import type { IntentResult } from './bindings/IntentResult'
 import type { Opened } from './bindings/Opened'
@@ -19,6 +24,7 @@ import type { WhichFileDone } from './bindings/WhichFileDone'
 import edited from './fixtures/edited.json'
 import fresh from './fixtures/fresh.json'
 import keep from './fixtures/keep.json'
+import profile from './fixtures/profile.json'
 
 const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '')
 const fileStates: Record<string, ViewModel['file_state']> = {
@@ -93,3 +99,49 @@ const backups: BackupView[] = [
 export const listBackups = async () => (params.get('backups') === 'none' ? [] : backups)
 export const restoreBackup = (): Promise<Restored> => Promise.reject('preview mode: restoring needs the app')
 export const revealBackup = (): Promise<void> => Promise.reject('preview mode: opening folders needs the app')
+
+const BUILTIN = 'builtin:right-hand-okl'
+const okl = profile.okl as ProfileView
+// A made-up user profile: the built-in with movement on the arrow keys.
+const arrows: Record<string, string[]> = { KeyW: ['ArrowUp'], KeyA: ['ArrowLeft'], KeyS: ['ArrowDown'], KeyD: ['ArrowRight'] }
+const profiles = new Map<string, ProfileView>([
+  [BUILTIN, okl],
+  [
+    'arrows',
+    {
+      ...okl,
+      name: 'Arrows',
+      maps: okl.maps.map((m) => ({ ...m, targets: arrows[m.from] ?? m.targets })),
+    },
+  ],
+])
+let active = BUILTIN
+const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v))
+export const listProfiles = async (): Promise<ProfileSummary[]> =>
+  [...profiles].map(([slug, p]) => ({ slug, name: p.name, builtin: slug === BUILTIN, active: slug === active, error: null }))
+export async function getProfile(slug: string): Promise<ProfileView> {
+  const p = profiles.get(slug)
+  return p ? copy(p) : Promise.reject(`no profile ${slug}`)
+}
+export async function saveProfile(slug: string, edit: ProfileView): Promise<ViewModel | null> {
+  if (slug === BUILTIN) return Promise.reject('the built-in profile is read-only; duplicate it to edit')
+  profiles.set(slug, copy(edit))
+  return null
+}
+export async function duplicateProfile(slug: string, name: string): Promise<string> {
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'profile'
+  let s = base
+  for (let n = 2; profiles.has(s); n++) s = `${base}-${n}`
+  profiles.set(s, { ...copy(await getProfile(slug)), name })
+  return s
+}
+export async function deleteProfile(slug: string): Promise<void> {
+  if (slug === BUILTIN) return Promise.reject('the built-in profile is read-only; duplicate it to edit')
+  if (slug === active) return Promise.reject('this profile is in use by a game; pick another one there first')
+  profiles.delete(slug)
+}
+export async function setActiveProfile(slug: string): Promise<ViewModel | null> {
+  active = slug
+  return null
+}
+export const layoutCaps = async (layout: Layout): Promise<Cap[]> => (layout === 'ANSI' ? (profile.ansi_caps as Cap[]) : vm.caps)

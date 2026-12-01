@@ -7,12 +7,17 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { Applied } from './bindings/Applied'
 import type { BackupView } from './bindings/BackupView'
+import type { Cap } from './bindings/Cap'
 import type { Intent } from './bindings/Intent'
 import type { IntentResult } from './bindings/IntentResult'
 import type { Opened } from './bindings/Opened'
+import type { Layout } from './bindings/Layout'
 import type { PreviewView } from './bindings/PreviewView'
+import type { ProfileSummary } from './bindings/ProfileSummary'
+import type { ProfileView } from './bindings/ProfileView'
 import type { Restored } from './bindings/Restored'
 import type { Start } from './bindings/Start'
+import type { ViewModel } from './bindings/ViewModel'
 import type { WhichFileDone } from './bindings/WhichFileDone'
 import * as mock from './mock'
 
@@ -34,3 +39,17 @@ export const whichFileFinish = () => (preview ? mock.whichFileFinish() : invoke<
 export const listBackups = () => (preview ? mock.listBackups() : invoke<BackupView[]>('list_backups'))
 export const restoreBackup = (id: string) => (preview ? mock.restoreBackup() : invoke<Restored>('restore_backup', { id }))
 export const revealBackup = (id: string) => (preview ? mock.revealBackup() : invoke<void>('reveal_backup', { id }))
+export const listProfiles = () => (preview ? mock.listProfiles() : invoke<ProfileSummary[]>('list_profiles'))
+export const getProfile = (slug: string) =>
+  preview ? mock.getProfile(slug) : invoke<ProfileView>('get_profile', { slug })
+/** The open game's new view when this is its profile, else null. */
+export const saveProfile = (slug: string, edit: ProfileView) =>
+  preview ? mock.saveProfile(slug, edit) : invoke<ViewModel | null>('save_profile', { slug, edit })
+export const duplicateProfile = (slug: string, name: string) =>
+  preview ? mock.duplicateProfile(slug, name) : invoke<string>('duplicate_profile', { slug, name })
+export const deleteProfile = (slug: string) =>
+  preview ? mock.deleteProfile(slug) : invoke<void>('delete_profile', { slug })
+export const setActiveProfile = (slug: string) =>
+  preview ? mock.setActiveProfile(slug) : invoke<ViewModel | null>('set_active_profile', { slug })
+export const layoutCaps = (layout: Layout) =>
+  preview ? mock.layoutCaps(layout) : invoke<Cap[]>('layout_caps', { layout })

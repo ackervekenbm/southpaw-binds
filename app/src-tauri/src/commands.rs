@@ -4,10 +4,13 @@
 //! The Tauri commands: each locks the AppCore and forwards. Errors are strings the UI shows.
 
 use crate::core::{
-    AppCore, Applied, BackupView, Intent, IntentResult, Opened, PreviewView, Restored,
-    WhichFileDone,
+    AppCore, Applied, BackupView, Intent, IntentResult, Opened, PreviewView, ProfileSummary,
+    Restored, WhichFileDone,
 };
-use southpaw_binds::editor::Start;
+use southpaw_binds::editor::{Start, ViewModel};
+use southpaw_binds::keyboard::Cap;
+use southpaw_binds::keys::Layout;
+use southpaw_binds::profile_store::{ProfileEdit, ProfileView};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use tauri::State;
 
@@ -76,4 +79,43 @@ pub fn restore_backup(core: Core<'_>, id: String) -> Result<Restored, String> {
 #[tauri::command]
 pub fn reveal_backup(core: Core<'_>, id: String) -> Result<(), String> {
     lock(&core).reveal_backup(id)
+}
+
+#[tauri::command]
+pub fn list_profiles(core: Core<'_>) -> Result<Vec<ProfileSummary>, String> {
+    lock(&core).list_profiles()
+}
+
+#[tauri::command]
+pub fn get_profile(core: Core<'_>, slug: String) -> Result<ProfileView, String> {
+    lock(&core).get_profile(slug)
+}
+
+#[tauri::command]
+pub fn save_profile(
+    core: Core<'_>,
+    slug: String,
+    edit: ProfileEdit,
+) -> Result<Option<ViewModel>, String> {
+    lock(&core).save_profile(slug, edit)
+}
+
+#[tauri::command]
+pub fn duplicate_profile(core: Core<'_>, slug: String, name: String) -> Result<String, String> {
+    lock(&core).duplicate_profile(slug, name)
+}
+
+#[tauri::command]
+pub fn delete_profile(core: Core<'_>, slug: String) -> Result<(), String> {
+    lock(&core).delete_profile(slug)
+}
+
+#[tauri::command]
+pub fn set_active_profile(core: Core<'_>, slug: String) -> Result<Option<ViewModel>, String> {
+    lock(&core).set_active_profile(slug)
+}
+
+#[tauri::command]
+pub fn layout_caps(layout: Layout) -> Vec<Cap> {
+    AppCore::layout_caps(layout)
 }

@@ -11,6 +11,7 @@ pub mod keys;
 pub mod model;
 pub mod platform;
 pub mod profile;
+pub mod profile_store;
 pub mod remap;
 pub mod safety;
 #[doc(hidden)]

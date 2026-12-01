@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use crate::keys::{KeyId, Layout};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
 #[derive(Debug, thiserror::Error)]
@@ -17,16 +17,16 @@ pub enum ProfileError {
     EmptyTargets(String),
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Mapping {
     pub from: KeyId,
     pub to: Vec<KeyId>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub suggested: bool,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Profile {
     pub name: String,
@@ -58,6 +58,11 @@ impl Profile {
             }
         }
         Ok(p)
+    }
+
+    /// The same TOML shape as the preset; `from_toml` reads it back.
+    pub fn to_toml(&self) -> Result<String, ProfileError> {
+        toml::to_string(self).map_err(|e| ProfileError::Toml(e.to_string()))
     }
 
     pub fn target(&self, from: &KeyId, allowed: impl Fn(&KeyId) -> bool) -> Target {
@@ -137,6 +142,13 @@ mod tests {
             p.relocation().map(|k| k.as_str()).collect::<Vec<_>>(),
             ["Quote"]
         );
+    }
+    #[test]
+    fn profile_roundtrips_toml() {
+        let p = preset();
+        let text = p.to_toml().unwrap();
+        assert_eq!(Profile::from_toml(&text).unwrap(), p);
+        assert!(!text.contains("suggested = false"), "{text}");
     }
     #[test]
     fn duplicate_source_is_error() {

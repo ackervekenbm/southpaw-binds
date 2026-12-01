@@ -28,7 +28,8 @@
   }: {
     cap: Cap
     shown: Shown[]
-    mode: Mode
+    /** 'profile': the profile editor, where every cap is a drag source and a click target. */
+    mode: Mode | 'profile'
     /** The KeyView for edit intents; undefined in the defaults view or when empty. */
     kv: KeyView | undefined
     inert: boolean
@@ -82,12 +83,13 @@
   onpointerdown={(e) => {
     if (e.button !== 0) return
     // A draggable cap is selected by the drag's onClick (no movement); others select here.
-    if (editable(mode, kv)) onpick(e, { kind: 'key', key: cap.key, command: kv.command, context: kv.context }, kv.label)
+    if (mode === 'profile') onpick(e, { kind: 'key', key: cap.key, command: '', context: 'profile' }, s?.label ?? legend)
+    else if (editable(mode, kv)) onpick(e, { kind: 'key', key: cap.key, command: kv.command, context: kv.context }, kv.label)
     else onselect(cap.key)
   }}
   oncontextmenu={(e) => {
     e.preventDefault()
-    if (editable(mode, kv)) oncontext(kv, e)
+    if (mode !== 'profile' && editable(mode, kv)) oncontext(kv, e)
   }}
 >
   <span class="legend">{legend}</span>
