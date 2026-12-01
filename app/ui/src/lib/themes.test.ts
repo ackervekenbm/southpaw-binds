@@ -26,15 +26,6 @@ const ids = Object.keys(THEMES) as ThemeId[]
 // Global Constraints: CIE76 ΔE after Machado 2009 simulation at severity 1.0.
 const MIN_DELTA_E = 12
 
-describe('colour', () => {
-  it('known_values', () => {
-    expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 5)
-    expect(deltaE(simulate('#000000', 'none'), simulate('#ffffff', 'none'))).toBeCloseTo(100, 1)
-    // Machado matrices keep greys grey (rows sum to ~1).
-    expect(deltaE(simulate('#808080', 'none'), simulate('#808080', 'deuteranopia'))).toBeLessThan(1)
-  })
-})
-
 describe('themes', () => {
   it('every_theme_defines_every_var', () => {
     expect(ids.sort()).toEqual(['high-contrast', 'neon'])

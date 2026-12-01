@@ -45,10 +45,15 @@ export function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05)
 }
 
+/** Linear sRGB of `hex` as seen with `kind`, clamped to 0..1. */
+export function simulateLinear(hex: string, kind: Deficiency): Vec {
+  const rgb = linear(hex)
+  return kind === 'none' ? rgb : (mul(MACHADO[kind], rgb).map((c) => Math.min(1, Math.max(0, c))) as Vec)
+}
+
 /** CIELAB (D65) of `hex` as seen with `kind`. */
 export function simulate(hex: string, kind: Deficiency): Vec {
-  let rgb = linear(hex)
-  if (kind !== 'none') rgb = mul(MACHADO[kind], rgb).map((c) => Math.min(1, Math.max(0, c))) as Vec
+  const rgb = simulateLinear(hex, kind)
   const xyz = mul(
     [
       [0.4124564, 0.3575761, 0.1804375],
