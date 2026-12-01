@@ -23,6 +23,7 @@
     act,
     previewing,
     onpreview,
+    profileDirty = $bindable(false),
     children,
   }: {
     screen: Screen
@@ -31,6 +32,8 @@
     act: (intent: Intent) => void
     previewing: boolean
     onpreview: () => void
+    /** The Profiles screen has unsaved edits: leaving it asks first. */
+    profileDirty?: boolean
     children: Snippet
   } = $props()
 
@@ -44,6 +47,16 @@
     confirming = !confirming
   }
   $effect(() => () => clearTimeout(timer))
+  // Where the user wanted to go while the profile editor had unsaved edits.
+  let leaving = $state<Screen | null>(null)
+  function go(to: Screen) {
+    if (screen === 'profiles' && to !== 'profiles' && profileDirty) leaving = to
+    else screen = to
+  }
+  function discard() {
+    if (leaving) screen = leaving
+    ;[leaving, profileDirty] = [null, false]
+  }
   let ro = $derived(mode !== 'edit' || previewing)
   // Leaving the edit view drops a pending reset confirm.
   $effect(() => {
@@ -57,14 +70,21 @@
 <div class="shell">
   <nav aria-label="Main">
     <span class="brand">Southpaw Binds</span>
-    <button aria-current={screen === 'games' ? 'page' : undefined} onclick={() => (screen = 'games')}>Games</button>
-    <button aria-current={screen === 'profiles' ? 'page' : undefined} onclick={() => (screen = 'profiles')}>
+    <button aria-current={screen === 'games' ? 'page' : undefined} onclick={() => go('games')}>Games</button>
+    <button aria-current={screen === 'profiles' ? 'page' : undefined} onclick={() => go('profiles')}>
       Profiles
     </button>
-    <button aria-current={screen === 'backups' ? 'page' : undefined} onclick={() => (screen = 'backups')}>Backups</button>
-    <button aria-current={screen === 'settings' ? 'page' : undefined} onclick={() => (screen = 'settings')}>
+    <button aria-current={screen === 'backups' ? 'page' : undefined} onclick={() => go('backups')}>Backups</button>
+    <button aria-current={screen === 'settings' ? 'page' : undefined} onclick={() => go('settings')}>
       Settings
     </button>
+    {#if leaving}
+      <div class="leave" role="alertdialog" aria-label="Unsaved profile changes">
+        <p>Discard unsaved profile changes?</p>
+        <button class="confirm" onclick={discard}>Discard</button>
+        <button onclick={() => (leaving = null)}>Stay</button>
+      </div>
+    {/if}
   </nav>
 
   <header>
@@ -161,6 +181,16 @@
   }
   .confirm {
     background: var(--danger);
+  }
+  .leave {
+    margin-top: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .leave p {
+    margin: 0;
+    font-size: 0.85rem;
   }
   .primary:not(:disabled) {
     border-color: var(--accent);

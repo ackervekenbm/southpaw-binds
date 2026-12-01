@@ -22,6 +22,8 @@ pub enum ProfileStoreError {
     BadSlug(String),
     #[error("this profile is in use by a game; pick another one there first")]
     InUse,
+    #[error("Give the profile a name")]
+    NoName,
     #[error(transparent)]
     Profile(#[from] ProfileError),
     #[error("io: {0}")]
@@ -53,7 +55,15 @@ fn path(data_dir: &Path, slug: &str) -> Result<PathBuf> {
     Ok(dir(data_dir).join(format!("{slug}.toml")))
 }
 
-/// Lowercase ASCII letters and digits, with `-` between runs of them.
+const MAX_SLUG: usize = 64;
+
+/// `s` cut to `max` bytes (all ASCII), without a trailing `-`.
+fn cut(s: &str, max: usize) -> &str {
+    s[..s.len().min(max)].trim_end_matches('-')
+}
+
+/// Lowercase ASCII letters and digits, with `-` between runs of them, at most 64 long; Windows
+/// device names (`con`, `com1`, …) get `-profile`, since `con.toml` can't be a file there.
 pub fn slugify(name: &str) -> String {
     let s = name
         .to_ascii_lowercase()
@@ -61,10 +71,15 @@ pub fn slugify(name: &str) -> String {
         .filter(|w| !w.is_empty())
         .collect::<Vec<_>>()
         .join("-");
-    if s.is_empty() {
-        "profile".into()
-    } else {
-        s
+    let s = cut(&s, MAX_SLUG);
+    let reserved = ["con", "prn", "aux", "nul"].contains(&s)
+        || (s.len() == 4
+            && (s.starts_with("com") || s.starts_with("lpt"))
+            && matches!(s.as_bytes()[3], b'1'..=b'9'));
+    match s {
+        "" => "profile".into(),
+        _ if reserved => format!("{s}-profile"),
+        _ => s.into(),
     }
 }
 
@@ -76,7 +91,8 @@ pub fn unique_slug(data_dir: &Path, name: &str) -> String {
             if n == 1 {
                 base.clone()
             } else {
-                format!("{base}-{n}")
+                let n = format!("-{n}");
+                format!("{}{n}", cut(&base, MAX_SLUG - n.len()))
             }
         })
         .find(|s| !dir(data_dir).join(format!("{s}.toml")).exists())
@@ -131,6 +147,9 @@ fn write_atomic(path: &Path, text: &str) -> Result<()> {
 /// Validates by round-tripping through TOML (the rules of `Profile::from_toml`), then writes atomically.
 pub fn save(data_dir: &Path, slug: &str, p: &Profile) -> Result<()> {
     let path = path(data_dir, slug)?;
+    if p.name.trim().is_empty() {
+        return Err(ProfileStoreError::NoName);
+    }
     let text = p.to_toml()?;
     Profile::from_toml(&text)?;
     write_atomic(&path, &text)
@@ -140,6 +159,9 @@ pub fn save(data_dir: &Path, slug: &str, p: &Profile) -> Result<()> {
 pub fn duplicate(data_dir: &Path, slug: &str, name: &str) -> Result<String> {
     let mut p = load(data_dir, slug)?;
     p.name = name.trim().to_string();
+    if p.name.is_empty() {
+        return Err(ProfileStoreError::NoName);
+    }
     let new = unique_slug(data_dir, &p.name);
     save(data_dir, &new, &p)?;
     Ok(new)
@@ -165,10 +187,11 @@ fn in_use(data_dir: &Path, slug: &str) -> Result<bool> {
     Ok(false)
 }
 
-/// Refuses the built-in and a profile some game uses.
+/// Refuses the built-in and a profile some game uses. A profile that doesn't load is used by
+/// no game (each falls back to the built-in), so it can always be deleted.
 pub fn delete(data_dir: &Path, slug: &str) -> Result<()> {
     let path = path(data_dir, slug)?;
-    if in_use(data_dir, slug)? {
+    if load(data_dir, slug).is_ok() && in_use(data_dir, slug)? {
         return Err(ProfileStoreError::InUse);
     }
     Ok(std::fs::remove_file(path)?)
@@ -345,6 +368,31 @@ mod tests {
     }
 
     #[test]
+    fn slug_avoids_windows_reserved_names() {
+        let d = tempfile::tempdir().unwrap();
+        for (name, slug) in [
+            ("CON", "con-profile"),
+            ("nul.", "nul-profile"),
+            ("Lpt9", "lpt9-profile"),
+            ("com1", "com1-profile"),
+            ("com10", "com10"),
+            ("console", "console"),
+        ] {
+            assert_eq!(slugify(name), slug, "{name}");
+        }
+        assert_eq!(slugify(&"a".repeat(200)).len(), 64);
+        assert_eq!(
+            duplicate(d.path(), BUILTIN, &"b".repeat(200))
+                .unwrap()
+                .len(),
+            64
+        );
+        let second = duplicate(d.path(), BUILTIN, &"b".repeat(200)).unwrap();
+        assert!(second.len() <= 64 && second.ends_with("-2"), "{second}");
+        assert_eq!(duplicate(d.path(), BUILTIN, "aux").unwrap(), "aux-profile");
+    }
+
+    #[test]
     fn save_rejects_invalid_profile() {
         let d = tempfile::tempdir().unwrap();
         let s = duplicate(d.path(), BUILTIN, "x").unwrap();
@@ -357,10 +405,17 @@ mod tests {
         let mut off = builtin();
         off.physical_layout = Layout::Ansi;
         off.mappings[0].to = vec![k("IntlBackslash")];
+        let mut unnamed = builtin();
+        unnamed.name = "  ".into();
+        assert!(duplicate(d.path(), BUILTIN, " ")
+            .unwrap_err()
+            .to_string()
+            .contains("Give the profile a name"));
         for (p, want) in [
             (empty, "no targets"),
             (dup, "duplicate"),
             (off, "does not exist"),
+            (unnamed, "Give the profile a name"),
         ] {
             let e = save(d.path(), &s, &p).unwrap_err();
             assert!(e.to_string().contains(want), "{e}");
@@ -390,6 +445,11 @@ mod tests {
         assert!(load(d.path(), &b).is_err());
         set_active(d.path(), "cs2", 7, BUILTIN).unwrap();
         delete(d.path(), &a).unwrap();
+        // A broken profile is used by no game (they fall back to the built-in), so it can go.
+        let c = duplicate(d.path(), BUILTIN, "c").unwrap();
+        set_active(d.path(), "cs2", 7, &c).unwrap();
+        std::fs::write(dir(d.path()).join("c.toml"), "nope").unwrap();
+        delete(d.path(), &c).unwrap();
     }
 
     #[test]

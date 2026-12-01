@@ -337,9 +337,13 @@ impl Game {
             .session
             .as_ref()
             .map(|s| self.session(s.overrides().clone()));
-        self.session
-            .as_ref()
-            .map(|s| view(s, self.profile.physical_layout, self.file_state))
+        self.session.as_ref().map(|s| {
+            let mut v = view(s, self.profile.physical_layout, self.file_state);
+            if !s.overrides().ops.is_empty() {
+                v.notice = Some("Your own edits were kept and replayed on the new profile.".into());
+            }
+            v
+        })
     }
 }
 
@@ -961,6 +965,10 @@ impl AppCore {
         edit: ProfileEdit,
     ) -> Result<Option<ViewModel>, String> {
         let p = profile_of(edit)?;
+        // Rebuilding the open game must not drop edits that exist only in memory.
+        if self.game.as_ref().is_some_and(|g| g.profile_slug == slug) {
+            self.flush()?;
+        }
         profile_store::save(&self.data()?, &slug, &p).map_err(msg)?;
         Ok(match self.game.as_mut() {
             Some(g) if g.profile_slug == slug => g.use_profile(slug, p),
@@ -980,6 +988,7 @@ impl AppCore {
 
     /// Makes `slug` the open game's profile and rebuilds its session.
     pub fn set_active_profile(&mut self, slug: String) -> Result<Option<ViewModel>, String> {
+        self.flush()?;
         let g = self.game.as_mut().ok_or("no game is open")?;
         let p =
             profile_store::set_active(&g.env.data_dir, &g.env.game.id, g.env.ctx.account_id, &slug)
@@ -1141,6 +1150,10 @@ mod tests {
         // The ops replay on the new base; undo history starts over.
         assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
         assert!(!v.can_undo);
+        assert_eq!(
+            v.notice.as_deref(),
+            Some("Your own edits were kept and replayed on the new profile.")
+        );
         let txt = profile_store::active_path(e.data.path(), "cs2", 42);
         assert_eq!(std::fs::read_to_string(txt).unwrap(), slug);
         // Saving the active profile rebuilds too, and survives a reopen.
@@ -1184,6 +1197,39 @@ mod tests {
         };
         assert_eq!(bound(&v), bound(&before));
         assert_eq!(suggestion_on(&v, "KeyW").as_deref(), Some("ArrowUp"));
+        // No edits of its own, so nothing to say.
+        assert_eq!(v.notice, None);
+    }
+
+    #[test]
+    fn profile_switch_refused_while_edits_are_unsaved() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        let slug = w_on_arrow_up(&mut c);
+        std::fs::remove_file(saved(&e)).unwrap();
+        std::fs::create_dir_all(saved(&e)).unwrap();
+        let mut to_f7 = jump_to_f6();
+        if let Intent::Move { to, .. } = &mut to_f7 {
+            *to = "F7".into();
+        }
+        assert!(c.intent(to_f7).unwrap().error.is_some());
+        let err = c.set_active_profile(slug.clone()).unwrap_err();
+        assert!(err.contains("couldn't be saved"), "{err}");
+        assert!(!profile_store::active_path(e.data.path(), "cs2", 42).exists());
+        // Saving the active profile is refused the same way, and writes nothing.
+        let p = c.get_profile(profile_store::BUILTIN.into()).unwrap();
+        std::fs::remove_dir(saved(&e)).unwrap();
+        c.set_active_profile(slug.clone()).unwrap();
+        std::fs::remove_file(saved(&e)).unwrap();
+        std::fs::create_dir_all(saved(&e)).unwrap();
+        c.intent(jump_to_f6()).unwrap();
+        let file = e.data.path().join("profiles").join(format!("{slug}.toml"));
+        let before = std::fs::read_to_string(&file).unwrap();
+        assert!(c
+            .save_profile(slug.clone(), p)
+            .unwrap_err()
+            .contains("couldn't be saved"));
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
     }
 
     #[test]

@@ -41,6 +41,7 @@
   let mode = $state<Mode>('edit')
   // The Preview & Apply panel replaces the editor body; no intent is sent while it is open.
   let previewing = $state(false)
+  let profileDirty = $state(false)
   // The revert banner's ×: until the game is opened again.
   let fileStateDismissed = $state(false)
   const fileState = $derived(vm?.file_state?.kind === 'Ok' || fileStateDismissed ? null : (vm?.file_state ?? null))
@@ -204,7 +205,7 @@
   }}
 />
 
-<Shell bind:screen bind:mode {vm} {act} previewing={previewing || checking} onpreview={() => (previewing = true)}>
+<Shell bind:screen bind:mode bind:profileDirty {vm} {act} previewing={previewing || checking} onpreview={() => (previewing = true)}>
   {#if error}
     <div class="banner" role="alert">
       <span>{error}</span>
@@ -217,6 +218,7 @@
   {:else if screen === 'profiles'}
     <!-- A new profile for the open game rebuilds it: show the new view. -->
     <Profiles
+      bind:dirty={profileDirty}
       gameOpen={!!vm || needsStart}
       onview={(v) => {
         vm = v

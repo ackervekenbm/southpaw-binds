@@ -12,7 +12,7 @@ export const onLayout = (key: string, layout: Layout) => !(key === 'IntlBackslas
 
 /** Why Save would be refused, the rules of Rust's `Profile::from_toml`. */
 export function problems(p: ProfileView): string[] {
-  const out: string[] = []
+  const out: string[] = p.name.trim() ? [] : ['Give the profile a name']
   for (const m of p.maps) {
     if (!m.targets.length) out.push(`${keyName(m.from)} has no targets`)
     for (const t of m.targets.filter((t) => !onLayout(t, p.layout)))

@@ -26,6 +26,7 @@ describe('problems', () => {
       'Z → IntlBackslash is not on ANSI',
     ])
     expect(problems(p('ISO', [['KeyO'], ['IntlBackslash']]))).toEqual([])
+    expect(problems({ ...p('ISO', [['KeyO']]), name: '  ' })).toEqual(['Give the profile a name'])
   })
 })
 

@@ -15,7 +15,12 @@
   import { onLayout, problems, shift } from './profile'
 
   // `gameOpen`: a game and account are open, so a profile can be used for it.
-  let { gameOpen, onview }: { gameOpen: boolean; onview: (v: ViewModel) => void } = $props()
+  // `dirty`: unsaved edits, for the sidebar's "Discard unsaved profile changes?".
+  let {
+    gameOpen,
+    onview,
+    dirty = $bindable(false),
+  }: { gameOpen: boolean; onview: (v: ViewModel) => void; dirty?: boolean } = $props()
 
   let list = $state<ProfileSummary[]>([])
   let slug = $state<string | null>(null)
@@ -34,7 +39,9 @@
   const clone = (p: ProfileView): ProfileView => JSON.parse(JSON.stringify(p))
   let current = $derived(list.find((p) => p.slug === slug))
   let ro = $derived(!current || current.builtin)
-  let dirty = $derived(!!doc && !!saved && JSON.stringify(doc) !== JSON.stringify(saved))
+  $effect(() => {
+    dirty = !!doc && !!saved && JSON.stringify(doc) !== JSON.stringify(saved)
+  })
   let issues = $derived(doc ? problems(doc) : [])
   let map = $derived(doc?.maps.find((m) => m.from === source))
 
@@ -46,9 +53,11 @@
       error = String(e)
     }
   }
+  // Selected even when it fails to load (the error shows), so a broken profile can still be deleted.
   async function select(s: string) {
+    ;[slug, saved, doc, source, adding, deleting] = [s, null, null, null, null, false]
     const p = await getProfile(s)
-    ;[slug, saved, doc, source, adding, deleting] = [s, p, clone(p), null, null, false]
+    ;[saved, doc] = [p, clone(p)]
   }
   async function reload(s?: string) {
     list = await listProfiles()
@@ -270,7 +279,7 @@
         <section class="panel" aria-label="Relocation preference">
           <h2>Relocation preference</h2>
           <p class="hint">Where displaced actions go, first to last{doc.layout === 'ANSI' ? '; keys not on ANSI are skipped' : ''}.</p>
-          <div class="scroll">{@render keyRows(doc.relocation, (r) => doc && (doc.relocation = r), 'relocation')}</div>
+          {@render keyRows(doc.relocation, (r) => doc && (doc.relocation = r), 'relocation')}
           <div class="actions"><button disabled={ro} onclick={() => (adding = 'relocation')}>Add key</button></div>
         </section>
       </div>
@@ -370,6 +379,7 @@
   .panels {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    align-items: start;
     gap: 1rem;
     margin-top: 1rem;
   }
@@ -402,9 +412,5 @@
   }
   .keys button {
     padding: 0 0.45rem;
-  }
-  .scroll {
-    max-height: 16rem;
-    overflow-y: auto;
   }
 </style>
