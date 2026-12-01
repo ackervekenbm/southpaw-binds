@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Window keydown/keyup routing: capture mode swallows every key until all are released;
-// otherwise Escape, Ctrl+Z and Ctrl+Y.
+// otherwise Escape (picker, then selection), Delete and Ctrl+Z/Y.
 
 import type { ActionRow } from './bindings/ActionRow'
 import type { Intent } from './bindings/Intent'
 import type { ViewModel } from './bindings/ViewModel'
 import { captureKey } from './capture'
+import { rowOf, type Selection } from './selection'
+import type { Mode } from './Shell.svelte'
 
 export type KeyState = {
   /** The row Assign is capturing for, or null. */
@@ -16,13 +18,17 @@ export type KeyState = {
   pending: string | null
   /** Codes pressed since capture began and not yet released; events are swallowed until empty. */
   held: string[]
-  selected: string | null
+  selection: Selection | null
+  /** Only 'edit' allows Delete and Ctrl+Z/Y. */
+  mode: Mode
+  /** The key picker is open: Escape closes it first. */
+  pickerOpen: boolean
   /** Null when no editor is shown: shortcuts are off. */
   vm: ViewModel | null
 }
 type Swallow = Pick<KeyState, 'capturing' | 'pending' | 'held'>
 /** `next`, when set, replaces the capture fields of the state. */
-export type Routed = { intent?: Intent; action?: 'cancel' | 'deselect' | 'none'; prevent: boolean; next?: Swallow }
+export type Routed = { intent?: Intent; action?: 'cancel' | 'deselect' | 'closePicker' | 'none'; prevent: boolean; next?: Swallow }
 type KeyLike = { type: string; repeat?: boolean; code: string; key: string; ctrlKey: boolean; target?: EventTarget | null }
 
 // CS2 has no chords: a modifier is only ever bound on its own.
@@ -41,9 +47,22 @@ export const assign = (row: ActionRow, to: string): Intent => ({
 export function routeKey(s: KeyState, e: KeyLike): Routed {
   if (s.capturing || s.held.length) return swallow(s, e)
   if (e.type !== 'keydown') return { prevent: false }
-  if (e.key === 'Escape') return { action: s.selected === null ? 'cancel' : 'deselect', prevent: false }
+  if (e.key === 'Escape') {
+    if (s.pickerOpen) return { action: 'closePicker', prevent: true }
+    return { action: s.selection === null ? 'cancel' : 'deselect', prevent: false }
+  }
   const t = e.target as HTMLElement | null | undefined
-  if (!e.ctrlKey || !s.vm || t?.closest?.('input, textarea, [contenteditable]')) return { prevent: false }
+  if (!s.vm || s.mode !== 'edit' || t?.closest?.('input, textarea, [contenteditable]')) return { prevent: false }
+  if (e.key === 'Delete' && !e.ctrlKey && !s.pickerOpen) {
+    // A focused cap clears only its own key, and only when it holds the selection; elsewhere
+    // (a drawer row) the selection's first key.
+    const r = rowOf(s.vm, s.selection)
+    const focused = t?.dataset?.key
+    if (!r?.keys.length || (focused && !r.keys.includes(focused))) return { prevent: false }
+    const key = focused ?? r.keys[0]
+    return { intent: { kind: 'Clear', context: r.context, key }, prevent: true }
+  }
+  if (!e.ctrlKey) return { prevent: false }
   const k = e.key.toLowerCase()
   if (k === 'z' && s.vm.can_undo) return { intent: { kind: 'Undo' }, prevent: true }
   if (k === 'y' && s.vm.can_redo) return { intent: { kind: 'Redo' }, prevent: true }

@@ -7,20 +7,24 @@
   import type { ViewModel } from './bindings/ViewModel'
   import { filterRows, type Only } from './filter'
   import KeyPicker from './KeyPicker.svelte'
-  import { capLabel } from './labels'
+  import { capLabel, keyName } from './labels'
+  import { rowOf, type Selection } from './selection'
   import type { Mode } from './Shell.svelte'
   import { CATEGORIES } from './themes'
 
   let {
     vm,
     mode,
-    selected = $bindable(null),
+    selection = $bindable(null),
+    picking = $bindable(false),
     onassign,
     onpick,
   }: {
     vm: ViewModel
     mode: Mode
-    selected?: string | null
+    selection?: Selection | null
+    /** The key picker is open; App closes it on Escape. */
+    picking?: boolean
     /** Enter capture mode for this row. */
     onassign: (row: ActionRow) => void
     /** Assign a key that capture mode can't see. */
@@ -49,23 +53,27 @@
   let only = $state<Only>('all')
   let rows = $derived(filterRows(vm.actions, { text, category, only }, capLabel))
 
-  // The drawer's own selection, by identity so it survives a new view model.
-  let picked = $state<{ context: string; command: string } | null>(null)
-  let row = $derived(picked && vm.actions.find((r) => r.context === picked!.context && r.command === picked!.command))
-  let picking = $state(false)
+  let row = $derived(rowOf(vm, selection))
   let editable = $derived(mode === 'edit' && !!row)
-
-  // The key this drawer last selected: any other change to `selected` (Escape, a cap click) drops the row.
-  let mine: string | null = null
+  // The picker never outlives an editable row (the defaults view is read-only).
   $effect(() => {
-    if (selected !== mine) picked = null
+    if (!editable) picking = false
   })
-  function select(r: ActionRow) {
-    picked = { context: r.context, command: r.command }
-    mine = r.keys[0] ?? null
-    selected = mine
+  // Focus goes back to Pick… whenever the picker closes.
+  let pickButton: HTMLButtonElement | undefined = $state()
+  let wasPicking = false
+  $effect(() => {
+    if (wasPicking && !picking) pickButton?.focus()
+    wasPicking = picking
+  })
+  const select = (r: ActionRow) => (selection = { context: r.context, command: r.command })
+  // Enter assigns straight away; Space only selects.
+  function rowKey(e: KeyboardEvent, r: ActionRow) {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
+    select(r)
+    if (e.key === 'Enter' && mode === 'edit') onassign(r)
   }
-  const keyName = (k: string) => (k.startsWith('raw:') ? k.slice(4) : (capLabel(k) ?? k))
   const STATUS: Record<string, string> = { InTray: 'in tray' }
 </script>
 
@@ -85,7 +93,7 @@
     </select>
     <span class="assign">
       <button disabled={!editable} onclick={() => row && onassign(row)}>Assign</button>
-      <button disabled={!editable} aria-expanded={picking} onclick={() => (picking = !picking)}>Pick…</button>
+      <button bind:this={pickButton} disabled={!editable} aria-expanded={picking} onclick={() => (picking = !picking)}>Pick…</button>
       {#if picking && row}
         {@const r = row}
         <KeyPicker
@@ -97,6 +105,7 @@
         />
       {/if}
     </span>
+    {#if mode === 'edit'}<small>Enter: assign a key</small>{/if}
     {#if row && row.keys.length > 1}<small>Assign moves its first key</small>{/if}
   </div>
   <table>
@@ -110,7 +119,7 @@
           aria-current={r === row ? 'true' : undefined}
           class:current={r === row}
           onclick={() => select(r)}
-          onkeydown={(e) => e.key === 'Enter' && select(r)}
+          onkeydown={(e) => rowKey(e, r)}
         >
           <td>{r.label}</td>
           <td><span class="dot" style:background={`var(--cat-${r.category})`}></span>{r.category}</td>
@@ -172,7 +181,8 @@
   th,
   td {
     padding: 0.25rem 0.5rem;
-    border-bottom: 1px solid var(--cap);
+    /* Not --cap: it equals --bg in High Contrast. */
+    border-bottom: 1px solid var(--muted);
   }
   tbody tr {
     cursor: pointer;
@@ -189,7 +199,7 @@
   }
   kbd {
     font: inherit;
-    background: var(--cap);
+    background: var(--cap-unchanged);
     border-radius: 3px;
     padding: 0 0.3rem;
     margin-right: 0.2rem;
@@ -200,8 +210,7 @@
     padding: 0 0.5rem;
     font-size: 0.75rem;
   }
-  .pill.InTray,
-  .pill.Unbound {
+  .pill.InTray {
     border-color: var(--danger);
   }
   .pill.Suggested,

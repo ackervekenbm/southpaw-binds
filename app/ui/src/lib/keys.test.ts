@@ -4,12 +4,16 @@
 import { describe, expect, it } from 'vitest'
 import type { ActionRow } from './bindings/ActionRow'
 import type { ViewModel } from './bindings/ViewModel'
+import edited from './fixtures/edited.json'
 import fresh from './fixtures/fresh.json'
 import { routeKey, type KeyState, type Routed } from './keys'
 
 const vm = { ...fresh, can_undo: true, can_redo: true } as unknown as ViewModel
 const row = vm.actions[0] as ActionRow
-const idle = { capturing: null, pending: null, held: [], selected: null, vm }
+const idle: KeyState = { capturing: null, pending: null, held: [], selection: null, mode: 'edit', pickerOpen: false, vm }
+const ed = { ...idle, vm: edited as unknown as ViewModel }
+const sel = (command: string) => ({ context: 'default', command })
+const cap = (key: string) => ({ dataset: { key }, closest: () => null })
 const ev = (code: string, key: string, ctrlKey = false, target?: unknown, type = 'keydown') =>
   ({ code, key, ctrlKey, target, type }) as never
 const up = (code: string, key: string) => ev(code, key, false, undefined, 'keyup')
@@ -98,6 +102,56 @@ describe('routeKey', () => {
 
   it('escape_cancels_or_deselects', () => {
     expect(routeKey(idle, ev('Escape', 'Escape'))).toEqual({ action: 'cancel', prevent: false })
-    expect(routeKey({ ...idle, selected: 'KeyQ' }, ev('Escape', 'Escape'))).toEqual({ action: 'deselect', prevent: false })
+    expect(routeKey({ ...idle, selection: sel('+jump') }, ev('Escape', 'Escape'))).toEqual({ action: 'deselect', prevent: false })
+  })
+
+  it('escape_closes_picker_first', () => {
+    const s = { ...idle, selection: sel('+jump'), pickerOpen: true }
+    expect(routeKey(s, ev('Escape', 'Escape'))).toEqual({ action: 'closePicker', prevent: true })
+  })
+
+  it('defaults_mode_has_no_edit_shortcuts', () => {
+    const s = { ...ed, mode: 'defaults' as const, selection: sel('+jump') }
+    expect(routeKey(s, ev('Delete', 'Delete'))).toEqual({ prevent: false })
+    expect(routeKey({ ...s, vm }, ev('KeyZ', 'z', true))).toEqual({ prevent: false })
+    expect(routeKey({ ...s, vm }, ev('KeyY', 'y', true))).toEqual({ prevent: false })
+  })
+
+  it('delete_clears_the_selection_first_key', () => {
+    expect(routeKey({ ...ed, selection: sel('+jump') }, ev('Delete', 'Delete'))).toEqual({
+      intent: { kind: 'Clear', context: 'default', key: 'F7' },
+      prevent: true,
+    })
+  })
+
+  it('delete_clears_a_raw_selection', () => {
+    expect(routeKey({ ...ed, selection: sel('say gg') }, ev('Delete', 'Delete')).intent).toEqual({
+      kind: 'Clear',
+      context: 'default',
+      key: 'raw:JOY1',
+    })
+  })
+
+  it('delete_prefers_the_focused_cap_of_the_selection', () => {
+    const s = { ...ed, selection: sel('+attack2') }
+    expect(routeKey(s, ev('Delete', 'Delete', false, cap('raw:L_TRIGGER'))).intent).toMatchObject({ key: 'raw:L_TRIGGER' })
+    // A focused cap that is not one of the selection's keys clears nothing.
+    expect(routeKey(s, ev('Delete', 'Delete', false, cap('F7')))).toEqual({ prevent: false })
+  })
+
+  it('delete_on_empty_default_cap_does_nothing', () => {
+    // Space is Jump's empty default cap: focusing it selects Jump, which now lives on F7.
+    expect(routeKey({ ...ed, selection: sel('+jump') }, ev('Delete', 'Delete', false, cap('Space')))).toEqual({ prevent: false })
+  })
+
+  it('delete_does_nothing_while_picker_is_open', () => {
+    expect(routeKey({ ...ed, selection: sel('+jump'), pickerOpen: true }, ev('Delete', 'Delete'))).toEqual({ prevent: false })
+  })
+
+  it('delete_without_keys_or_selection_does_nothing', () => {
+    expect(routeKey(ed, ev('Delete', 'Delete'))).toEqual({ prevent: false })
+    expect(routeKey({ ...ed, selection: sel('buyammo1') }, ev('Delete', 'Delete'))).toEqual({ prevent: false })
+    const input = { closest: (s: string) => (s.includes('input') ? {} : null) }
+    expect(routeKey({ ...ed, selection: sel('+jump') }, ev('Delete', 'Delete', false, input))).toEqual({ prevent: false })
   })
 })

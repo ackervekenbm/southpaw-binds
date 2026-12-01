@@ -7,13 +7,13 @@
   import ActionList from './lib/ActionList.svelte'
   import type { ActionRow } from './lib/bindings/ActionRow'
   import type { Intent } from './lib/bindings/Intent'
-  import type { KeyView } from './lib/bindings/KeyView'
   import type { Start } from './lib/bindings/Start'
   import type { ViewModel } from './lib/bindings/ViewModel'
   import { mouseCapture, wheelCapture } from './lib/capture'
   import { createDrag, keyAt } from './lib/drag'
   import { assign, routeKey } from './lib/keys'
   import Keyboard from './lib/Keyboard.svelte'
+  import type { Selection } from './lib/selection'
   import Settings from './lib/Settings.svelte'
   import Shell, { type Mode, type Screen } from './lib/Shell.svelte'
   import Tray from './lib/Tray.svelte'
@@ -33,9 +33,12 @@
       error = String(e)
     }
   }
-  let selected = $state<string | null>(null)
+  let selection = $state<Selection | null>(null)
+  let picking = $state(false)
   // Any Undo, and any other intent that succeeds, makes the undo toast stale.
+  // Every intent edits, so none is sent from the read-only defaults view.
   async function act(intent: Intent) {
+    if (mode !== 'edit') return
     if (intent.kind === 'Undo') dismissToast()
     await run(() => send(intent))
     if (!error) dismissToast()
@@ -48,11 +51,12 @@
     clearTimeout(toastTimer)
     toast = null
   }
-  async function clear(kv: KeyView) {
-    await act({ kind: 'Clear', context: kv.context, key: kv.key })
+  async function clear(context: string, key: string) {
+    const label = vm?.keys.find((k) => k.context === context && k.key === key)?.label ?? key
+    await act({ kind: 'Clear', context, key })
     if (error) return
     clearTimeout(toastTimer)
-    toast = `Cleared ${kv.label}`
+    toast = `Cleared ${label}`
     toastTimer = setTimeout(() => (toast = null), 5000)
   }
   const start = (s: Start) => run(() => chooseStart(s))
@@ -79,9 +83,7 @@
         to,
         swap: alt,
       }),
-    onClick: (source) => {
-      if (source.kind === 'key') selected = source.key
-    },
+    onClick: (source) => (selection = { context: source.context, command: source.command }),
   })
 
   // Assign's capture mode: the target row, while the overlay is up.
@@ -103,15 +105,17 @@
 
   // Both keydown and keyup: capture takes a lone modifier on release and swallows until all keys are up.
   function onkey(e: KeyboardEvent) {
-    const r = routeKey({ capturing, pending, held, selected, vm: screen === 'games' ? vm : null }, e)
+    const r = routeKey({ capturing, pending, held, selection, mode, pickerOpen: picking, vm: screen === 'games' ? vm : null }, e)
     if (r.next) ({ capturing, pending, held } = r.next)
     if (r.prevent) {
       e.preventDefault()
       e.stopPropagation()
     }
     if (r.action === 'cancel' || r.action === 'deselect') drag.cancel()
-    if (r.action === 'deselect') selected = null
-    if (r.intent) act(r.intent)
+    if (r.action === 'deselect') selection = null
+    if (r.action === 'closePicker') picking = false
+    if (r.intent?.kind === 'Clear') clear(r.intent.context, r.intent.key)
+    else if (r.intent) act(r.intent)
   }
 
   // Mouse4/5 would navigate the webview back/forward.
@@ -149,13 +153,22 @@
       <button onclick={() => start('keep')}>Keep my current setup</button>
     </div>
   {:else if vm}
-    <Keyboard {vm} {mode} bind:selected onpick={drag.down} onclear={clear} />
+    <Keyboard {vm} {mode} bind:selection onpick={drag.down} onclear={(kv) => clear(kv.context, kv.key)} />
     <Tray
       {vm}
-      onpick={(...a) => mode === 'edit' && drag.down(...a)}
-      onfix={(context, command, to) => mode === 'edit' && act({ kind: 'Move', context, command, from: null, to, swap: false })}
+      {mode}
+      onpick={drag.down}
+      onselect={(s) => (selection = s)}
+      onfix={(context, command, to) => act({ kind: 'Move', context, command, from: null, to, swap: false })}
     />
-    <ActionList {vm} {mode} bind:selected onassign={startCapture} onpick={(row, to) => act(assign(row, to))} />
+    <ActionList
+      {vm}
+      {mode}
+      bind:selection
+      bind:picking
+      onassign={(row) => mode === 'edit' && startCapture(row)}
+      onpick={(row, to) => act(assign(row, to))}
+    />
   {:else if !error}
     <p>Loading…</p>
   {/if}
@@ -207,7 +220,7 @@
 
   {#if toast}
     <div class="toast" role="status">
-      <span>{toast}</span> · <button onclick={() => act({ kind: 'Undo' })}>Undo</button>
+      <span>{toast}</span> · <button disabled={mode !== 'edit'} onclick={() => act({ kind: 'Undo' })}>Undo</button>
     </div>
   {/if}
 </Shell>

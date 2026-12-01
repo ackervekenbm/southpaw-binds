@@ -54,6 +54,9 @@ const LABELS: Record<string, string> = {
   NumpadDecimal: '.',
 }
 
+/** A key's name for lists and buttons: the legend, a raw key's own name, else the KeyId. */
+export const keyName = (k: string): string => (k.startsWith('raw:') ? k.slice(4) : (capLabel(k) ?? k))
+
 /** The short legend for a KeyId, or undefined for keys the keyboard doesn't draw. */
 export function capLabel(key: string): string | undefined {
   if (Object.hasOwn(LABELS, key)) return LABELS[key]

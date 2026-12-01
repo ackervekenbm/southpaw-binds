@@ -219,12 +219,28 @@ impl Session {
         }])
     }
 
+    /// Accepts every ✦ and puts each Displaced tray action back on its free suggested key,
+    /// as one undoable edit.
     pub fn accept_all(&mut self) -> bool {
-        let ops = self
+        let mut ops: Vec<Op> = self
             .suggested()
             .into_iter()
             .map(|(context, key)| Op::Accept { context, key })
             .collect();
+        let mut taken = BTreeSet::new();
+        for t in self.tray() {
+            if let (TrayReason::Displaced, Some(k)) = (t.reason, t.suggestion) {
+                let key = BindKey::Known(k);
+                // Two displaced actions may suggest the same free key: the first one gets it.
+                if taken.insert((t.context.clone(), key.clone())) {
+                    ops.push(Op::Set {
+                        context: t.context,
+                        key,
+                        command: t.command,
+                    });
+                }
+            }
+        }
         self.edit(ops)
     }
 
@@ -552,6 +568,19 @@ mod tests {
         assert!(s.accept_all());
         assert!(s.suggested().is_empty());
         assert!(!s.accept_all());
+    }
+
+    #[test]
+    fn accept_all_applies_tray_fixes() {
+        let mut s = fresh();
+        assert!(s.clear(D, k("Quote")));
+        let before = s.desired().clone();
+        assert!(s.accept_all());
+        assert_eq!(at(&s, "Quote").as_deref(), Some("buyammo1"));
+        assert_eq!(reason(&s, "buyammo1"), None);
+        assert!(s.suggested().is_empty());
+        assert!(s.undo());
+        assert_eq!(s.desired(), &before);
     }
 
     #[test]

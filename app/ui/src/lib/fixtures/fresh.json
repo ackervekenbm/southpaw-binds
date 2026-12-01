@@ -1384,7 +1384,8 @@
       "keys": [
         "KeyL"
       ],
-      "status": "Moved"
+      "status": "Moved",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1398,7 +1399,8 @@
       "keys": [
         "ControlRight"
       ],
-      "status": "Moved"
+      "status": "Moved",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1412,7 +1414,8 @@
       "keys": [
         "KeyO"
       ],
-      "status": "Moved"
+      "status": "Moved",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1426,7 +1429,8 @@
       "keys": [
         "Space"
       ],
-      "status": "Unchanged"
+      "status": "Unchanged",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1440,7 +1444,8 @@
       "keys": [
         "KeyK"
       ],
-      "status": "Moved"
+      "status": "Moved",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1454,7 +1459,8 @@
       "keys": [
         "Semicolon"
       ],
-      "status": "Moved"
+      "status": "Moved",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1468,7 +1474,8 @@
       "keys": [
         "ShiftRight"
       ],
-      "status": "Moved"
+      "status": "Moved",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1482,7 +1489,8 @@
       "keys": [
         "Mouse2"
       ],
-      "status": "Unchanged"
+      "status": "Unchanged",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1496,7 +1504,8 @@
       "keys": [
         "Mouse1"
       ],
-      "status": "Unchanged"
+      "status": "Unchanged",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1510,7 +1519,8 @@
       "keys": [
         "KeyU"
       ],
-      "status": "Moved"
+      "status": "Moved",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1524,7 +1534,8 @@
       "keys": [
         "KeyH"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1538,7 +1549,8 @@
       "keys": [
         "KeyJ"
       ],
-      "status": "Moved"
+      "status": "Moved",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1552,7 +1564,8 @@
       "keys": [
         "Digit9"
       ],
-      "status": "Moved"
+      "status": "Moved",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1566,7 +1579,8 @@
       "keys": [
         "KeyI"
       ],
-      "status": "Moved"
+      "status": "Moved",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1580,7 +1594,8 @@
       "keys": [
         "WheelDown"
       ],
-      "status": "Unchanged"
+      "status": "Unchanged",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1594,7 +1609,8 @@
       "keys": [
         "Digit8"
       ],
-      "status": "Moved"
+      "status": "Moved",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1608,7 +1624,8 @@
       "keys": [
         "WheelUp"
       ],
-      "status": "Unchanged"
+      "status": "Unchanged",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1622,7 +1639,8 @@
       "keys": [
         "Digit7"
       ],
-      "status": "Moved"
+      "status": "Moved",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1636,7 +1654,8 @@
       "keys": [
         "Minus"
       ],
-      "status": "Moved"
+      "status": "Moved",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1650,7 +1669,8 @@
       "keys": [
         "Enter"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1664,7 +1684,8 @@
       "keys": [
         "BracketRight"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1678,7 +1699,8 @@
       "keys": [
         "Digit0"
       ],
-      "status": "Moved"
+      "status": "Moved",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1692,7 +1714,8 @@
       "keys": [
         "Equal"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1706,7 +1729,8 @@
       "keys": [
         "Period"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1720,7 +1744,8 @@
       "keys": [
         "BracketLeft"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1734,7 +1759,8 @@
       "keys": [
         "Backslash"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1744,7 +1770,8 @@
       "category": "equipment",
       "default_keys": [],
       "keys": [],
-      "status": "InTray"
+      "status": "InTray",
+      "tray_reason": "UnboundByDefault"
     },
     {
       "context": "default",
@@ -1758,7 +1785,8 @@
       "keys": [
         "ArrowRight"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1772,7 +1800,8 @@
       "keys": [
         "ArrowLeft"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1786,7 +1815,8 @@
       "keys": [
         "Mouse3"
       ],
-      "status": "Unchanged"
+      "status": "Unchanged",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1800,7 +1830,8 @@
       "keys": [
         "Slash"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1814,7 +1845,8 @@
       "keys": [
         "KeyM"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1828,7 +1860,8 @@
       "keys": [
         "Comma"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1842,7 +1875,8 @@
       "keys": [
         "KeyY"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1856,7 +1890,8 @@
       "keys": [
         "Mouse4"
       ],
-      "status": "Unchanged"
+      "status": "Unchanged",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1870,7 +1905,8 @@
       "keys": [
         "F3"
       ],
-      "status": "Unchanged"
+      "status": "Unchanged",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1884,7 +1920,8 @@
       "keys": [
         "KeyN"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1898,7 +1935,8 @@
       "keys": [
         "Quote"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1912,7 +1950,8 @@
       "keys": [
         "Insert"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1922,7 +1961,8 @@
       "category": "interface",
       "default_keys": [],
       "keys": [],
-      "status": "InTray"
+      "status": "InTray",
+      "tray_reason": "UnboundByDefault"
     },
     {
       "context": "default",
@@ -1936,7 +1976,8 @@
       "keys": [
         "Backquote"
       ],
-      "status": "Unchanged"
+      "status": "Unchanged",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1950,7 +1991,8 @@
       "keys": [
         "Escape"
       ],
-      "status": "Unchanged"
+      "status": "Unchanged",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1964,7 +2006,8 @@
       "keys": [
         "F10"
       ],
-      "status": "Unchanged"
+      "status": "Unchanged",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1978,7 +2021,8 @@
       "keys": [
         "F4"
       ],
-      "status": "Unchanged"
+      "status": "Unchanged",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -1992,7 +2036,8 @@
       "keys": [
         "Tab"
       ],
-      "status": "Unchanged"
+      "status": "Unchanged",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -2006,7 +2051,8 @@
       "keys": [
         "F5"
       ],
-      "status": "Unchanged"
+      "status": "Unchanged",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -2020,7 +2066,8 @@
       "keys": [
         "Delete"
       ],
-      "status": "Unchanged"
+      "status": "Unchanged",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -2034,7 +2081,8 @@
       "keys": [
         "ArrowUp"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -2048,7 +2096,8 @@
       "keys": [
         "ArrowDown"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -2062,7 +2111,8 @@
       "keys": [
         "KeyP"
       ],
-      "status": "Moved"
+      "status": "Moved",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -2076,7 +2126,8 @@
       "keys": [
         "Backspace"
       ],
-      "status": "Suggested"
+      "status": "Suggested",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -2090,7 +2141,8 @@
       "keys": [
         "F7"
       ],
-      "status": "Unchanged"
+      "status": "Unchanged",
+      "tray_reason": null
     },
     {
       "context": "default",
@@ -2104,7 +2156,8 @@
       "keys": [
         "F6"
       ],
-      "status": "Unchanged"
+      "status": "Unchanged",
+      "tray_reason": null
     }
   ],
   "summary": {
