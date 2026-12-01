@@ -23,10 +23,8 @@
     selected,
     onselect,
     onhover,
-    onfocusin,
     onpick,
     onclear,
-    selectedKv,
   }: {
     cap: Cap
     shown: Shown[]
@@ -37,13 +35,12 @@
     wasDefault: boolean
     raised: boolean
     selected: boolean
-    onselect: (key: string | null) => void
+    /** Click, focus, Enter or Space: select this cap's action. */
+    onselect: (key: string) => void
     onhover: (key: string | null) => void
-    onfocusin: (key: string | null) => void
     onpick: (e: PointerEvent, source: DragSource, label: string) => void
+    /** Right-click; Delete goes through the window's routeKey. */
     onclear: (kv: KeyView) => void
-    /** The KeyView of the selected cap, which Delete clears in preference to this one. */
-    selectedKv: KeyView | undefined
   } = $props()
 
   const badge: Record<KeyStatus, string> = { Unchanged: '', Moved: '', Suggested: '✦', Edited: '✎' }
@@ -51,13 +48,8 @@
   let legend = $derived(capLabel(cap.key) ?? cap.key)
 
   function onkeydown(e: KeyboardEvent) {
-    if (e.key === 'Enter' || e.key === ' ') onselect(cap.key)
-    else if (e.key === 'Escape') onselect(null)
-    else if (e.key === 'Delete') {
-      // The selected cap, otherwise the focused one.
-      const target = selectedKv ?? kv
-      if (editable(mode, target)) onclear(target)
-    } else return
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    onselect(cap.key)
     e.preventDefault()
   }
 </script>
@@ -85,8 +77,7 @@
   tabindex="0"
   onpointerenter={() => onhover(cap.key)}
   onpointerleave={() => onhover(null)}
-  onfocus={() => onfocusin(cap.key)}
-  onblur={() => onfocusin(null)}
+  onfocus={() => onselect(cap.key)}
   {onkeydown}
   onpointerdown={(e) => {
     if (e.button !== 0) return

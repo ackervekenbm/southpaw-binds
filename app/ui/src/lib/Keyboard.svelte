@@ -12,18 +12,19 @@
   import CapView from './Cap.svelte'
   import { MOUSE_CAPS } from './mouse'
   import MousePanel from './MousePanel.svelte'
+  import { rowOf, selectedKeys, type Selection } from './selection'
   import type { Mode } from './Shell.svelte'
 
   let {
     vm,
     mode,
-    selected = $bindable(null),
+    selection = $bindable(null),
     onpick,
     onclear,
   }: {
     vm: ViewModel
     mode: Mode
-    selected?: string | null
+    selection?: Selection | null
     onpick: (e: PointerEvent, source: DragSource, label: string) => void
     onclear: (kv: KeyView) => void
   } = $props()
@@ -56,19 +57,22 @@
   // The 9px floor keeps legends readable: a narrow window scrolls instead.
   let u = $derived(Math.max(9, Math.min(16, (box - 16) / width)))
 
-  // Identity: hover wins, then keyboard focus, then the selected cap.
+  // A cap's identity is its binding; an empty cap still identifies the action that moved away from it.
+  const identityOf = (key: string | null): Selection | null => {
+    const s =
+      key === null
+        ? undefined
+        : (byKey.get(key)?.[0] ??
+          vm.actions.find((r) => r.default_keys.includes(key) && r.keys.length && !r.keys.includes(key)))
+    return s ? { context: s.context, command: s.command } : null
+  }
+  // Clicking or focusing a cap selects its identity; hover only previews.
+  const select = (key: string | null) => (selection = identityOf(key))
   let hovered = $state<string | null>(null)
-  let focused = $state<string | null>(null)
-  // An empty cap still identifies the action that moved away from it.
-  const identityOf = (key: string | null) =>
-    key === null
-      ? undefined
-      : (byKey.get(key)?.[0] ??
-        vm.actions.find((r) => r.default_keys.includes(key) && r.keys.length && !r.keys.includes(key)))
-  let identity = $derived(identityOf(hovered ?? focused ?? selected))
-  let row = $derived(identity && vm.actions.find((r) => r.context === identity.context && r.command === identity.command))
+  let row = $derived(rowOf(vm, identityOf(hovered) ?? selection))
   let raised = $derived(new Set(row ? [...row.default_keys, ...(mode === 'edit' ? row.keys : [])] : []))
-  let lines = $derived(identity && mode === 'edit' ? connector({ ...vm, caps: allCaps }, identity.context, identity.command) : [])
+  let lit = $derived(new Set(selectedKeys(vm, mode, selection)))
+  let lines = $derived(row && mode === 'edit' ? connector({ ...vm, caps: allCaps }, row.context, row.command) : [])
 
   // A KeyView for edit intents; undefined in the defaults view.
   const keyView = (key: string) => (mode === 'edit' ? vm.keys.find((k) => k.key === key) : undefined)
@@ -88,14 +92,12 @@
         shown={byKey.get(cap.key) ?? []}
         {mode}
         kv={keyView(cap.key)}
-        selectedKv={selected ? keyView(selected) : undefined}
         inert={mode === 'edit' && !byKey.has(cap.key) && sources.has(cap.key)}
         wasDefault={mode === 'edit' && byKey.has(cap.key) && sources.has(cap.key)}
         raised={raised.has(cap.key)}
-        selected={selected === cap.key}
-        onselect={(key) => (selected = key)}
+        selected={lit.has(cap.key)}
+        onselect={select}
         onhover={(key) => (hovered = key)}
-        onfocusin={(key) => (focused = key)}
         {onpick}
         {onclear}
       />

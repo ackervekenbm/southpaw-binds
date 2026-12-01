@@ -6,6 +6,7 @@
 
   let { onpick, onclose }: { onpick: (key: string) => void; onclose: () => void } = $props()
 
+  // Escape is routed by the window (routeKey), which closes the picker through App.
   // Keys the OS or the webview takes before capture mode sees them.
   const KEYS = ['PrintScreen', 'MetaLeft', 'MetaRight', 'ContextMenu', 'Pause']
   // Focus the first choice so the picker works from the keyboard.
@@ -18,11 +19,6 @@
   aria-label="Pick a key"
   tabindex="-1"
   use:focusFirst
-  onkeydown={(e) => {
-    if (e.key !== 'Escape') return
-    e.stopPropagation()
-    onclose()
-  }}
 >
   {#each KEYS as k (k)}
     <button onclick={() => onpick(k)}><kbd>{capLabel(k)}</kbd> {k}</button>

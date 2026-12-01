@@ -36,6 +36,14 @@
     confirming = !confirming
   }
   $effect(() => () => clearTimeout(timer))
+  let ro = $derived(mode !== 'edit')
+  // Leaving the edit view drops a pending reset confirm.
+  $effect(() => {
+    if (ro) {
+      clearTimeout(timer)
+      confirming = false
+    }
+  })
 </script>
 
 <div class="shell">
@@ -55,10 +63,11 @@
       <span class="summary">
         {vm.summary.changed} changed · {vm.summary.displaced} displaced · {vm.summary.in_tray} in tray
       </span>
-      <button disabled={!vm.can_undo} onclick={() => act({ kind: 'Undo' })} title="Ctrl+Z">Undo</button>
-      <button disabled={!vm.can_redo} onclick={() => act({ kind: 'Redo' })} title="Ctrl+Y">Redo</button>
+      <!-- The defaults view is read-only: every edit button is off there. -->
+      <button disabled={ro || !vm.can_undo} onclick={() => act({ kind: 'Undo' })} title="Ctrl+Z">Undo</button>
+      <button disabled={ro || !vm.can_redo} onclick={() => act({ kind: 'Redo' })} title="Ctrl+Y">Redo</button>
       <button
-        disabled={!vm.keys.some((k) => k.status === 'Suggested') && !vm.tray.some((t) => t.reason === 'Displaced' && t.suggestion)}
+        disabled={ro || (!vm.keys.some((k) => k.status === 'Suggested') && !vm.tray.some((t) => t.reason === 'Displaced' && t.suggestion))}
         onclick={() => act({ kind: 'AcceptAll' })}
       >
         Apply all suggestions
@@ -69,7 +78,7 @@
       >
         Show game defaults
       </button>
-      <button class:confirm={confirming} onclick={reset}>{confirming ? 'Confirm reset' : 'Reset'}</button>
+      <button class:confirm={confirming} disabled={ro} onclick={reset}>{confirming ? 'Confirm reset' : 'Reset'}</button>
     {:else}
       <h1>Games</h1>
     {/if}

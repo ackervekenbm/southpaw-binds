@@ -5,15 +5,22 @@
   import type { ViewModel } from './bindings/ViewModel'
   import type { DragSource } from './drag'
   import { capLabel } from './labels'
+  import type { Selection } from './selection'
+  import type { Mode } from './Shell.svelte'
   import { trayChips } from './tray'
 
   let {
     vm,
+    mode,
     onpick,
+    onselect,
     onfix,
   }: {
     vm: ViewModel
+    mode: Mode
     onpick: (e: PointerEvent, source: DragSource, label: string) => void
+    /** Enter on a chip (a click selects through the drag's onClick). */
+    onselect: (s: Selection) => void
     onfix: (context: string, command: string, to: string) => void
   } = $props()
 </script>
@@ -25,7 +32,12 @@
       <span class="chip" class:warn={c.warn}>
         <button
           class="grab"
-          onpointerdown={(e) => e.button === 0 && onpick(e, { kind: 'tray', command: c.command, context: c.context }, c.label)}
+          onpointerdown={(e) => {
+            if (e.button !== 0) return
+            if (mode === 'edit') onpick(e, { kind: 'tray', command: c.command, context: c.context }, c.label)
+            else onselect({ context: c.context, command: c.command })
+          }}
+          onkeydown={(e) => e.key === 'Enter' && onselect({ context: c.context, command: c.command })}
         >
           {#if c.warn}<span class="badge" title="Displaced from its default key">⚠</span>{/if}
           {c.label}
@@ -33,7 +45,7 @@
         </button>
         {#if c.fix}
           {@const fix = c.fix}
-          <button class="fix" onclick={() => onfix(c.context, c.command, fix)}>
+          <button class="fix" disabled={mode !== 'edit'} onclick={() => onfix(c.context, c.command, fix)}>
             → {capLabel(fix) ?? fix} ✦ fix
           </button>
         {/if}
