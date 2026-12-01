@@ -33,10 +33,14 @@ member, so plain `cargo` commands build and test only it) and the desktop app
 | `docs/games/` | Verified facts per game (file locations, sync behaviour, quirks) |
 | `app/src-tauri/` | `southpaw-app`: the thin Tauri 2 shell (window, WebView2 check, commands) |
 | `app/ui/` | The UI: Svelte 5 + TypeScript + Vite. It only renders and sends intents |
-| `app/ui/src/App.svelte` | The editor screen: open/start choice, summary, undo/redo (Ctrl+Z/Y), error banner |
-| `app/ui/src/lib/api.ts` | Wrappers for the Tauri commands (`openGame`, `chooseStart`, `send`) |
+| `app/ui/src/App.svelte` | The editor screen inside the shell: open/start choice, keyboard, tray, Ctrl+Z/Y, error banner |
+| `app/ui/src/lib/Shell.svelte` | Sidebar (Games, Settings) and header toolbar: summary, Undo/Redo, Apply all suggestions, Show game defaults (`mode`), Reset with a 4 s inline confirm |
+| `app/ui/src/lib/Settings.svelte` | The theme picker |
+| `app/ui/src/lib/themes.ts`, `colour.ts` | Themes (Neon, High Contrast) as CSS-variable sets in `localStorage` `spb.theme`, applied in `main.ts`; `themes.test.ts` checks WCAG contrast and CVD-safe category colours |
+| `app/ui/src/lib/api.ts` | Wrappers for the Tauri commands (`openGame`, `chooseStart`, `send`); outside Tauri they use `mock.ts` |
+| `app/ui/src/lib/mock.ts`, `fixtures/` | Browser preview: `npm run dev` in a plain browser shows `fixtures/fresh.json` read-only. The fixture is written by `cargo test` (`writes_ui_fixture`); never edit by hand |
 | `app/ui/src/lib/drag.ts` | Framework-free pointer drag (threshold, hit-test on `data-key`, ghost); Vitest in `drag.test.ts` |
-| `app/ui/src/lib/Keyboard.svelte`, `Tray.svelte` | The keyboard caps (status, source outline, right-click clear) and the tray chips |
+| `app/ui/src/lib/Keyboard.svelte`, `Tray.svelte` | The keyboard caps (category colour when changed, ✦/✎ badges, source outline, right-click clear) and the tray chips |
 
 ## Build, lint, verify
 

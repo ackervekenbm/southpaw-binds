@@ -386,6 +386,16 @@ mod tests {
         assert_eq!(j["keys"][0]["category"], "other");
     }
 
+    /// The browser preview's data (app/ui/src/lib/mock.ts); CI checks it for drift.
+    #[test]
+    fn writes_ui_fixture() {
+        let json = serde_json::to_string_pretty(&vm(&fresh())).unwrap() + "\n";
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../app/ui/src/lib/fixtures/fresh.json");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, json).unwrap();
+    }
+
     fn row<'a>(v: &'a ViewModel, command: &str) -> &'a ActionRow {
         v.actions.iter().find(|r| r.command == command).unwrap()
     }

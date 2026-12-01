@@ -1,0 +1,138 @@
+<!-- Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm) -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
+<script lang="ts" module>
+  export type Screen = 'games' | 'settings'
+  export type Mode = 'edit' | 'defaults'
+</script>
+
+<script lang="ts">
+  import type { Snippet } from 'svelte'
+  import { preview } from './api'
+  import type { Intent } from './bindings/Intent'
+  import type { ViewModel } from './bindings/ViewModel'
+
+  let {
+    screen = $bindable(),
+    mode = $bindable(),
+    vm,
+    act,
+    children,
+  }: {
+    screen: Screen
+    mode: Mode
+    vm: ViewModel | null
+    act: (intent: Intent) => void
+    children: Snippet
+  } = $props()
+
+  // Reset turns into "Confirm reset" for 4 s; the second click sends it.
+  let confirming = $state(false)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  function reset() {
+    clearTimeout(timer)
+    if (confirming) act({ kind: 'Reset' })
+    else timer = setTimeout(() => (confirming = false), 4000)
+    confirming = !confirming
+  }
+  $effect(() => () => clearTimeout(timer))
+</script>
+
+<div class="shell">
+  <nav aria-label="Main">
+    <span class="brand">Southpaw Binds</span>
+    <button aria-current={screen === 'games' ? 'page' : undefined} onclick={() => (screen = 'games')}>Games</button>
+    <button aria-current={screen === 'settings' ? 'page' : undefined} onclick={() => (screen = 'settings')}>
+      Settings
+    </button>
+  </nav>
+
+  <header>
+    {#if screen === 'settings'}
+      <h1>Settings</h1>
+    {:else if vm}
+      <h1>{vm.game}</h1>
+      <span class="summary">
+        {vm.summary.changed} changed · {vm.summary.displaced} displaced · {vm.summary.in_tray} in tray
+      </span>
+      <button disabled={!vm.can_undo} onclick={() => act({ kind: 'Undo' })} title="Ctrl+Z">Undo</button>
+      <button disabled={!vm.can_redo} onclick={() => act({ kind: 'Redo' })} title="Ctrl+Y">Redo</button>
+      <button disabled={!vm.keys.some((k) => k.status === 'Suggested')} onclick={() => act({ kind: 'AcceptAll' })}>
+        Apply all suggestions
+      </button>
+      <button
+        aria-pressed={mode === 'defaults'}
+        onclick={() => (mode = mode === 'defaults' ? 'edit' : 'defaults')}
+      >
+        Show game defaults
+      </button>
+      <button class:confirm={confirming} onclick={reset}>{confirming ? 'Confirm reset' : 'Reset'}</button>
+    {:else}
+      <h1>Games</h1>
+    {/if}
+    {#if preview}<span class="tag">Preview — read-only</span>{/if}
+  </header>
+
+  <main>{@render children()}</main>
+</div>
+
+<style>
+  .shell {
+    display: grid;
+    grid-template-columns: 11rem 1fr;
+    grid-template-rows: auto 1fr;
+    min-height: 100vh;
+  }
+  nav {
+    grid-row: 1 / 3;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 1rem 0.75rem;
+    background: var(--panel);
+    border-right: 1px solid var(--muted);
+  }
+  nav button {
+    text-align: left;
+    border-color: transparent;
+    background: none;
+  }
+  .brand {
+    font-weight: 700;
+    color: var(--accent);
+    margin: 0 0 1rem 0.3rem;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.75rem 1.5rem;
+    background: var(--panel);
+    border-bottom: 1px solid var(--muted);
+  }
+  h1 {
+    font-size: 1.1rem;
+    margin: 0;
+    text-transform: uppercase;
+  }
+  .summary {
+    color: var(--muted);
+    margin-right: auto;
+  }
+  .confirm {
+    background: var(--danger);
+  }
+  .tag {
+    font-size: 0.75rem;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    padding: 0.1rem 0.6rem;
+  }
+  main {
+    padding: 1.5rem;
+    min-width: 0;
+    overflow-x: auto;
+  }
+</style>

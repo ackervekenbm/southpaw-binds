@@ -9,11 +9,15 @@
   import type { ViewModel } from './lib/bindings/ViewModel'
   import { createDrag, keyAt } from './lib/drag'
   import Keyboard from './lib/Keyboard.svelte'
+  import Settings from './lib/Settings.svelte'
+  import Shell, { type Mode, type Screen } from './lib/Shell.svelte'
   import Tray from './lib/Tray.svelte'
 
   let vm = $state<ViewModel | null>(null)
   let needsStart = $state(false)
   let error = $state<string | null>(null)
+  let screen = $state<Screen>('games')
+  let mode = $state<Mode>('edit')
 
   async function run(call: () => Promise<ViewModel>) {
     try {
@@ -54,7 +58,7 @@
 
   function onkeydown(e: KeyboardEvent) {
     if (e.key === 'Escape') return drag.cancel()
-    if (!e.ctrlKey || !vm) return
+    if (!e.ctrlKey || !vm || screen !== 'games') return
     const t = e.target as HTMLElement | null
     if (t?.closest('input, textarea, [contenteditable]')) return
     const k = e.key.toLowerCase()
@@ -78,9 +82,7 @@
   onblur={drag.cancel}
 />
 
-<main>
-  <h1>Southpaw Binds</h1>
-
+<Shell bind:screen bind:mode {vm} {act}>
   {#if error}
     <div class="banner" role="alert">
       <span>{error}</span>
@@ -88,24 +90,18 @@
     </div>
   {/if}
 
-  {#if needsStart}
+  {#if screen === 'settings'}
+    <Settings />
+  {:else if needsStart}
     <p>How should the editor start?</p>
     <div class="row">
       <button onclick={() => start('fresh')}>Fresh: game defaults + my profile</button>
       <button onclick={() => start('keep')}>Keep my current setup</button>
     </div>
   {:else if vm}
-    <div class="row">
-      <span class="summary">
-        {vm.game} · {vm.layout} · {vm.summary.changed} changed · {vm.summary.displaced} displaced ·
-        {vm.summary.in_tray} in tray
-      </span>
-      <button disabled={!vm.can_undo} onclick={() => act({ kind: 'Undo' })} title="Ctrl+Z">Undo</button>
-      <button disabled={!vm.can_redo} onclick={() => act({ kind: 'Redo' })} title="Ctrl+Y">Redo</button>
-    </div>
-    <Keyboard {vm} onpick={drag.down} onclear={(kv) => act({ kind: 'Clear', context: kv.context, key: kv.key })} />
-    <Tray tray={vm.tray} onpick={drag.down} />
+    <Keyboard {vm} {mode} onpick={drag.down} onclear={(kv) => act({ kind: 'Clear', context: kv.context, key: kv.key })} />
+    <Tray tray={vm.tray} onpick={(...a) => mode === 'edit' && drag.down(...a)} />
   {:else if !error}
     <p>Loading…</p>
   {/if}
-</main>
+</Shell>
