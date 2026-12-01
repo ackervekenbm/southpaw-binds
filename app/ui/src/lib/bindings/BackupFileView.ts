@@ -5,4 +5,8 @@ export type BackupFileView = { original: string, exists_now: boolean,
 /**
  * What a restore would do to this file now.
  */
-action: FileAction, };
+action: FileAction, 
+/**
+ * Why it would be refused, with `action` "refused".
+ */
+reason: string | null, };

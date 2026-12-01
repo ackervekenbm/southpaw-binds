@@ -155,6 +155,8 @@ pub struct BackupFileView {
     pub exists_now: bool,
     /// What a restore would do to this file now.
     pub action: FileAction,
+    /// Why it would be refused, with `action` "refused".
+    pub reason: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Serialize, TS)]
@@ -168,17 +170,36 @@ pub enum FileAction {
     /// It already matches the backup, or is absent in both.
     #[serde(rename = "none")]
     Unchanged,
+    /// The restore would refuse it, and so the whole backup; see `reason`.
+    Refused,
 }
 
-fn file_action(f: &backup::BackedUpFile) -> FileAction {
+/// What `safety::restore` would do to `f`, with its refusal reason; it stays the authority.
+fn file_action(f: &backup::BackedUpFile, allowed: &[PathBuf]) -> (FileAction, Option<String>) {
+    if !allowed
+        .iter()
+        .any(|p| safety::same_file_path(p, &f.original))
+    {
+        return (
+            FileAction::Refused,
+            Some("not a file this game uses".into()),
+        );
+    }
     // An unreadable file counts as absent here; the restore itself reports the real error.
     let now = southpaw_binds::safety::write::sha256_file(&f.original).ok();
-    match (&f.stored, now) {
+    let action = match (&f.stored, now) {
         (None, Some(_)) => FileAction::Delete,
         (None, None) => FileAction::Unchanged,
         (Some(_), now) if now == f.sha256 => FileAction::Unchanged,
+        _ if !f.original.parent().is_some_and(|d| d.is_dir()) => {
+            return (
+                FileAction::Refused,
+                Some("the folder no longer exists".into()),
+            )
+        }
         _ => FileAction::Restore,
-    }
+    };
+    (action, None)
 }
 
 #[derive(Debug, Serialize, TS)]
@@ -755,6 +776,10 @@ impl AppCore {
     /// Every backup of the open game, newest first.
     pub fn list_backups(&self) -> Result<Vec<BackupView>, String> {
         let g = self.game.as_ref().ok_or("no game is open")?;
+        let allowed: Vec<PathBuf> = cs2::candidates(&g.env)
+            .into_iter()
+            .map(|(_, p)| p)
+            .collect();
         Ok(backup::list(&g.env.data_dir, &g.env.game.id)
             .map_err(msg)?
             .into_iter()
@@ -766,10 +791,14 @@ impl AppCore {
                     files: m
                         .files
                         .iter()
-                        .map(|f| BackupFileView {
-                            original: f.original.display().to_string(),
-                            exists_now: f.original.exists(),
-                            action: file_action(f),
+                        .map(|f| {
+                            let (action, reason) = file_action(f, &allowed);
+                            BackupFileView {
+                                original: f.original.display().to_string(),
+                                exists_now: f.original.exists(),
+                                action,
+                                reason,
+                            }
                         })
                         .collect(),
                     damaged: None,
@@ -1583,6 +1612,17 @@ mod tests {
         // The cloud copy's folder is gone: refused with a reason, and nothing is written.
         std::fs::remove_dir_all(e.cloud().parent().unwrap()).unwrap();
         let n = backup::list(e.data.path(), "cs2").unwrap().len();
+        let l = c.list_backups().unwrap();
+        let cloud = l
+            .iter()
+            .find(|b| b.id == id)
+            .unwrap()
+            .files
+            .iter()
+            .find(|f| Path::new(&f.original) == e.cloud())
+            .unwrap();
+        assert_eq!(cloud.action, FileAction::Refused);
+        assert_eq!(cloud.reason.as_deref(), Some("the folder no longer exists"));
         let r = c.restore_backup(id.clone()).unwrap();
         assert_eq!(r.report.restored, Vec::<String>::new());
         assert_eq!(r.report.refused.len(), 1);
@@ -1654,6 +1694,12 @@ mod tests {
         e.w(&other, "o");
         let m = backup::create(e.data.path(), "cs2", &[e.primary(), other.clone()]).unwrap();
         e.w(&other, "mine");
+        // The confirm row says so before the restore is tried.
+        let l = c.list_backups().unwrap();
+        let f = &l[0].files[1];
+        assert_eq!(PathBuf::from(&f.original), other);
+        assert_eq!(f.action, FileAction::Refused);
+        assert_eq!(f.reason.as_deref(), Some("not a file this game uses"));
         let r = c.restore_backup(m.backup_id).unwrap();
         assert_eq!(r.report.refused.len(), 1);
         assert_eq!(PathBuf::from(&r.report.refused[0].path), other);

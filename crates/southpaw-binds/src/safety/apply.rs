@@ -163,6 +163,18 @@ pub fn apply(
     })
 }
 
+/// Whether two paths name the same file as Windows sees it: a `\\?\` prefix, `/` or `\`,
+/// trailing separators and ASCII case don't matter. Always folds case: these are Steam userdata
+/// paths, never two files that differ only in case.
+pub fn same_file_path(a: &Path, b: &Path) -> bool {
+    let norm = |p: &Path| {
+        let s = p.to_string_lossy().replace('/', "\\");
+        let s = s.strip_prefix("\\\\?\\").unwrap_or(&s);
+        s.trim_end_matches('\\').to_ascii_lowercase()
+    };
+    norm(a) == norm(b)
+}
+
 /// The file's sha256, `None` if it does not exist.
 fn sha_now(p: &Path) -> Result<Option<String>, SafetyError> {
     Ok(Some(sha_or_empty(p)?).filter(|s| !s.is_empty()))
@@ -194,7 +206,7 @@ pub fn restore(
     let dir = backup::backup_dir(data_dir, game_id, id)?;
     let mut refused = Vec::new();
     for f in &m.files {
-        if allowed.is_some_and(|a| !a.contains(&f.original)) {
+        if allowed.is_some_and(|a| !a.iter().any(|p| same_file_path(p, &f.original))) {
             refused.push((f.original.clone(), "not a file this game uses".into()));
             continue;
         }
@@ -678,5 +690,37 @@ mod tests {
         assert_eq!(fs::read_to_string(&p1).unwrap(), "mine1");
         assert_eq!(fs::read_to_string(&other).unwrap(), "mine2");
         assert_eq!(backup::list(&data, "g").unwrap().len(), 1);
+    }
+    #[test]
+    fn allowed_paths_ignore_case_and_verbatim_prefix() {
+        let p = Path::new(r"C:\Program Files (x86)\Steam\userdata\1\730\local\cfg\a.vcfg");
+        for q in [
+            r"c:\program files (x86)\steam\USERDATA\1\730\local\cfg\A.vcfg",
+            r"\\?\C:\Program Files (x86)\Steam\userdata\1\730\local\cfg\a.vcfg",
+            "C:/Program Files (x86)/Steam/userdata/1/730/local/cfg/a.vcfg",
+        ] {
+            assert!(same_file_path(p, Path::new(q)), "{q}");
+        }
+        assert!(!same_file_path(
+            p,
+            Path::new(r"C:\Program Files (x86)\Steam\userdata\2\730\local\cfg\a.vcfg")
+        ));
+        // And through restore: a differently cased allowed path still lets the file be restored.
+        let d = tempfile::tempdir().unwrap();
+        let data = d.path().join("data");
+        let (p1, _) = setup(d.path());
+        let m = backup::create(&data, "g", std::slice::from_ref(&p1)).unwrap();
+        fs::write(&p1, "mine").unwrap();
+        let allowed = [PathBuf::from(p1.to_string_lossy().to_uppercase())];
+        restore(
+            &data,
+            "g",
+            NONE,
+            &m.backup_id,
+            &guard::check,
+            Some(&allowed),
+        )
+        .unwrap();
+        assert_eq!(fs::read_to_string(&p1).unwrap(), "old");
     }
 }

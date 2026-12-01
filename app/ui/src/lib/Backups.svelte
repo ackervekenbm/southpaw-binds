@@ -87,7 +87,8 @@
                   {#each b.files as f (f.original)}
                     <li>
                       <code>{f.original}</code>
-                      {#if f.action === 'delete'}<strong class="warn"> · will be deleted</strong>
+                      {#if f.action === 'refused'}<strong class="warn"> · can't be restored: {f.reason}</strong>
+                      {:else if f.action === 'delete'}<strong class="warn"> · will be deleted</strong>
                       {:else if f.action === 'none'}<span class="muted"> · already matches</span>
                       {:else if !f.exists_now}<span class="muted"> · missing now, will be recreated</span>{/if}
                     </li>

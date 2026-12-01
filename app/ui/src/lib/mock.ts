@@ -80,9 +80,9 @@ export const apply = (): Promise<Applied> => Promise.reject('preview mode: apply
 
 const keys = `${dir}\\local\\cfg\\cs2_user_keys_0_slot0.vcfg`
 const files = (cloudExists: boolean): BackupView['files'] => [
-  { original: keys, exists_now: true, action: 'restore' },
-  { original: `${keys}_lastclouded`, exists_now: true, action: 'delete' },
-  { original: `${dir}\\remote\\cs2_user_keys.vcfg`, exists_now: cloudExists, action: cloudExists ? 'none' : 'restore' },
+  { original: keys, exists_now: true, action: 'restore', reason: null },
+  { original: `${keys}_lastclouded`, exists_now: true, action: 'delete', reason: null },
+  { original: `${dir}\\remote\\cs2_user_keys.vcfg`, exists_now: cloudExists, action: cloudExists ? 'none' : 'restore', reason: null },
 ]
 const backups: BackupView[] = [
   { id: '1764590400000', created: 1764590400000, app_version: '0.1.0', files: files(true), damaged: null },
