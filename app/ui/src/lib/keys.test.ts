@@ -62,6 +62,13 @@ describe('routeKey', () => {
     expect(rs[2].intent).toMatchObject({ to: 'ShiftLeft' })
   })
 
+  it('repeat_is_not_captured', () => {
+    // Enter held on the Assign button: its repeats arrive once capture has started.
+    const r = routeKey({ ...idle, capturing: row }, { ...(ev('Enter', 'Enter') as object), repeat: true } as never)
+    expect(r).toMatchObject({ action: 'none', prevent: true })
+    expect(r.intent).toBeUndefined()
+  })
+
   it('swallows_until_released', () => {
     const rs = play({ ...idle, capturing: row }, [ev('KeyQ', 'q'), ev('KeyQ', 'q'), up('KeyQ', 'q'), ev('KeyZ', 'z', true)])
     expect(rs.map((r) => [r.intent?.kind ?? null, r.prevent])).toEqual([

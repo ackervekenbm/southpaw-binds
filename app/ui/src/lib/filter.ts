@@ -14,13 +14,15 @@ const ONLY: Record<Only, (r: ActionRow) => boolean> = {
   issues: (r) => r.status === 'InTray',
 }
 
-/** Rows matching the search text (label, command or any key), the category and the "only" filter. */
-export function filterRows(rows: ActionRow[], q: Query): ActionRow[] {
+/** Rows matching the search text (label, command, any key or its keycap `label`), the category and the "only" filter. */
+export function filterRows(rows: ActionRow[], q: Query, label: (key: string) => string | undefined = () => undefined): ActionRow[] {
   const t = q.text.trim().toLowerCase()
   return rows.filter(
     (r) =>
       (q.category === null || r.category === q.category) &&
       ONLY[q.only](r) &&
-      [r.label, r.command, ...r.default_keys, ...r.keys].some((s) => s.toLowerCase().includes(t)),
+      [r.label, r.command, ...[...r.default_keys, ...r.keys].flatMap((k) => [k, label(k) ?? ''])].some((s) =>
+        s.toLowerCase().includes(t),
+      ),
   )
 }

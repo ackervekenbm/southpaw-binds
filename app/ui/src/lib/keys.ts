@@ -23,7 +23,7 @@ export type KeyState = {
 type Swallow = Pick<KeyState, 'capturing' | 'pending' | 'held'>
 /** `next`, when set, replaces the capture fields of the state. */
 export type Routed = { intent?: Intent; action?: 'cancel' | 'deselect' | 'none'; prevent: boolean; next?: Swallow }
-type KeyLike = { type: string; code: string; key: string; ctrlKey: boolean; target?: EventTarget | null }
+type KeyLike = { type: string; repeat?: boolean; code: string; key: string; ctrlKey: boolean; target?: EventTarget | null }
 
 // CS2 has no chords: a modifier is only ever bound on its own.
 const MODIFIER = /^(Shift|Control|Alt|Meta)(Left|Right)$/
@@ -58,6 +58,8 @@ function swallow(s: KeyState, e: KeyLike): Routed {
     if (row && s.pending === e.code) return done(assign(row, e.code), held)
     return { action: 'none', prevent: true, next: { capturing: row, pending: s.pending, held } }
   }
+  // A repeat belongs to a key pressed before capture (Enter on Assign): never captured.
+  if (e.repeat) return { action: 'none', prevent: true, next: { capturing: row, pending: s.pending, held: s.held } }
   const held = e.code && !s.held.includes(e.code) ? [...s.held, e.code] : s.held
   const c = row ? captureKey(e) : ({ kind: 'ignore' } as const)
   if (row && c.kind === 'key') {

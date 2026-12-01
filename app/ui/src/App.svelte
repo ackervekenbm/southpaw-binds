@@ -184,7 +184,24 @@
       }}
       onauxclick={(e) => e.preventDefault()}
     >
-      <p aria-live="assertive">Assign <strong>{capturing.label}</strong>: press a key, click a mouse button, or Esc</p>
+      <div>
+        <p aria-live="assertive">Assign <strong>{capturing.label}</strong>: press a key, click a mouse button, or Esc</p>
+        <!-- Its own events stop here, so they are never captured as Mouse1 or Mouse2. -->
+        <button
+          onmousedown={(e) => e.stopPropagation()}
+          oncontextmenu={(e) => {
+            e.stopPropagation()
+            e.preventDefault()
+          }}
+          onclick={(e) => {
+            e.stopPropagation()
+            capturing = null
+            pending = null
+          }}
+        >
+          Cancel
+        </button>
+      </div>
     </div>
   {/if}
 
@@ -204,6 +221,7 @@
     place-items: center;
     background: color-mix(in srgb, var(--bg) 80%, transparent);
     font-size: 1.2rem;
+    text-align: center;
   }
   .toast {
     position: fixed;

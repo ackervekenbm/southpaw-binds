@@ -47,7 +47,7 @@
   let text = $state('')
   let category = $state<Category | null>(null)
   let only = $state<Only>('all')
-  let rows = $derived(filterRows(vm.actions, { text, category, only }))
+  let rows = $derived(filterRows(vm.actions, { text, category, only }, capLabel))
 
   // The drawer's own selection, by identity so it survives a new view model.
   let picked = $state<{ context: string; command: string } | null>(null)
@@ -55,9 +55,15 @@
   let picking = $state(false)
   let editable = $derived(mode === 'edit' && !!row)
 
+  // The key this drawer last selected: any other change to `selected` (Escape, a cap click) drops the row.
+  let mine: string | null = null
+  $effect(() => {
+    if (selected !== mine) picked = null
+  })
   function select(r: ActionRow) {
     picked = { context: r.context, command: r.command }
-    selected = r.keys[0] ?? null
+    mine = r.keys[0] ?? null
+    selected = mine
   }
   const keyName = (k: string) => (k.startsWith('raw:') ? k.slice(4) : (capLabel(k) ?? k))
   const STATUS: Record<string, string> = { InTray: 'in tray' }
@@ -101,7 +107,7 @@
       {#each rows as r (r.context + r.command)}
         <tr
           tabindex="0"
-          aria-selected={r === row}
+          aria-current={r === row ? 'true' : undefined}
           class:current={r === row}
           onclick={() => select(r)}
           onkeydown={(e) => e.key === 'Enter' && select(r)}
