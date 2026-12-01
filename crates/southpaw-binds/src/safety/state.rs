@@ -15,8 +15,9 @@ pub struct GameState {
     /// Last apply per Steam account id.
     #[serde(default)]
     pub last_applies: BTreeMap<u32, LastApply>,
-    /// Milestone 0's single last apply: read only, moved into `last_applies` by `load_state`.
-    #[serde(default, skip_serializing)]
+    /// Milestone 0's single last apply. `load_state` moves it into `last_applies` when its path
+    /// names the account; otherwise it is kept here so it is not lost.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     last_apply: Option<LastApply>,
 }
 
@@ -24,10 +25,10 @@ pub struct GameState {
 fn account_of(path: &Path) -> Option<u32> {
     let s = path.to_string_lossy();
     let parts: Vec<&str> = s.split(['/', '\\']).collect();
-    parts
-        .windows(2)
-        .find(|w| w[0].eq_ignore_ascii_case("userdata"))
-        .and_then(|w| w[1].parse().ok())
+    parts.windows(2).find_map(|w| {
+        w[0].eq_ignore_ascii_case("userdata")
+            .then(|| w[1].parse().ok())?
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -54,9 +55,9 @@ pub fn load_state(data_dir: &Path, game_id: &str) -> Result<GameState, SafetyErr
         Ok(s) => {
             let mut st: GameState =
                 serde_json::from_str(&s).map_err(|e| SafetyError::Json(e.to_string()))?;
-            // A newer per-account entry wins; an old one outside any userdata/<id>/ is dropped.
-            if let Some(la) = st.last_apply.take() {
-                if let Some(id) = account_of(&la.path) {
+            // A newer per-account entry wins; an old one outside any userdata/<id>/ stays put.
+            if let Some(id) = st.last_apply.as_ref().and_then(|la| account_of(&la.path)) {
+                if let Some(la) = st.last_apply.take() {
                     st.last_applies.entry(id).or_insert(la);
                 }
             }
@@ -189,6 +190,10 @@ mod tests {
                 "/home/me/.steam/steam/userdata/43/730/local/cfg/k.vcfg",
                 Some(43),
             ),
+            (
+                r"D:\userdata\Steam\userdata\42\730\local\cfg\k.vcfg",
+                Some(42),
+            ),
             ("/somewhere/else/k.vcfg", None),
         ] {
             let old = serde_json::json!({
@@ -207,7 +212,8 @@ mod tests {
             }
             save_state(d.path(), "g", &s).unwrap();
             let raw = std::fs::read_to_string(&file).unwrap();
-            assert!(!raw.contains("\"last_apply\""), "{raw}");
+            // Matched: moved and dropped. Unmatched: kept as it was, not lost.
+            assert_eq!(raw.contains("\"last_apply\""), account.is_none(), "{raw}");
             assert_eq!(load_state(d.path(), "g").unwrap(), s);
         }
     }

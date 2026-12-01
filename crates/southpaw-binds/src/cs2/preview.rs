@@ -4,6 +4,7 @@
 //! Preview and apply: the one path from desired bindings to written game files.
 
 use super::{candidates, target_file, Cs2Env};
+use crate::discover::steam::PickedBy;
 use crate::editor::key_str;
 use crate::formats::source2_vcfg::{read_bindings, write_bindings, Vcfg};
 use crate::game::{FileRole, GameDef};
@@ -21,6 +22,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// What an apply would do, shown to the user before anything is written.
+/// Build it only with `preview`/`preview_file`: `apply_desired` trusts its `new_text`
+/// (what gets written and verified) and `read_sha` (the stale-file check).
 #[derive(Debug, Clone)]
 pub struct Preview {
     pub file: PathBuf,
@@ -146,7 +149,9 @@ fn autoexec_with_binds(e: &Cs2Env) -> Option<PathBuf> {
         .join("game/csgo/cfg/autoexec.cfg");
     let text = std::fs::read_to_string(&p).ok()?;
     text.lines()
-        .filter_map(|l| l.split_whitespace().next())
+        .map(|l| l.split("//").next().unwrap_or_default())
+        .flat_map(|l| l.split(';'))
+        .filter_map(|c| c.split_whitespace().next())
         .any(|t| {
             ["bind", "unbind", "unbindall"]
                 .iter()
@@ -198,6 +203,9 @@ pub fn apply_desired(
     also: &[PathBuf],
     check: &GuardFn,
 ) -> Result<ApplyReport> {
+    if e.picked_by == PickedBy::LatestLogin {
+        bail!("refusing to write: the Steam account was guessed from the latest login; choose an account explicitly");
+    }
     if also.contains(&p.file) {
         bail!("{} is the target file itself", p.file.display());
     }
@@ -360,13 +368,21 @@ mod tests {
     fn autoexec_binds_warn() {
         let t = Env::new();
         let e = cs2(&t, 42);
-        t.w(&t.autoexec(), "// mine\nsensitivity 2\necho bind\n");
+        t.w(
+            &t.autoexec(),
+            "// mine\n// bind x \"+jump\"\nsensitivity 2\necho bind\n",
+        );
         let p = preview(&e, &fresh(&e)).unwrap();
         assert!(!p
             .warnings
             .iter()
             .any(|w| matches!(w, PreviewWarning::AutoexecBinds(_))));
-        for line in ["  BIND \"k\" \"+jump\"", "unbind k", "UnbindAll"] {
+        for line in [
+            "  BIND \"k\" \"+jump\"",
+            "unbind k",
+            "UnbindAll",
+            "sensitivity 2; bind k +jump",
+        ] {
             let text = format!("// mine\nsensitivity 2\n{line}\n");
             t.w(&t.autoexec(), &text);
             let p = preview(&e, &fresh(&e)).unwrap();
@@ -420,6 +436,25 @@ mod tests {
             .unwrap()
             .last_applies
             .is_empty());
+    }
+
+    #[test]
+    fn apply_refuses_guessed_account() {
+        let t = Env::new();
+        t.two_accounts();
+        let e = env(Some(t.root.path().into()), None, Some(t.data.path().into())).unwrap();
+        let before = read(&target_file(&e).unwrap());
+        let p = preview(&e, &fresh(&e)).unwrap();
+        let err = apply_desired(&e, &p, &[], &no_game)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("guessed from the latest login; choose an account explicitly"),
+            "{err}"
+        );
+        assert_eq!(read(&p.file), before);
+        assert!(backup::list(t.data.path(), "cs2").unwrap().is_empty());
+        assert!(!t.data.path().join("games/cs2/state.json").exists());
     }
 
     #[test]
