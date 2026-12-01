@@ -32,6 +32,10 @@ member, so plain `cargo` commands build and test only it) and the desktop app
 | `docs/games/` | Verified facts per game (file locations, sync behaviour, quirks) |
 | `app/src-tauri/` | `southpaw-app`: the thin Tauri 2 shell (window, WebView2 check, commands) |
 | `app/ui/` | The UI: Svelte 5 + TypeScript + Vite. It only renders and sends intents |
+| `app/ui/src/App.svelte` | The editor screen: open/start choice, summary, undo/redo (Ctrl+Z/Y), error banner |
+| `app/ui/src/lib/api.ts` | Wrappers for the Tauri commands (`openGame`, `chooseStart`, `send`) |
+| `app/ui/src/lib/drag.ts` | Framework-free pointer drag (threshold, hit-test on `data-key`, ghost); Vitest in `drag.test.ts` |
+| `app/ui/src/lib/Keyboard.svelte`, `Tray.svelte` | The keyboard caps (status, source outline, right-click clear) and the tray chips |
 
 ## Build, lint, verify
 
