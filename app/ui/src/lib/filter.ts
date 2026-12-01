@@ -1,0 +1,26 @@
+// Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import type { ActionRow } from './bindings/ActionRow'
+import type { Category } from './bindings/Category'
+
+export type Only = 'all' | 'unbound' | 'suggested' | 'issues'
+export type Query = { text: string; category: Category | null; only: Only }
+
+const ONLY: Record<Only, (r: ActionRow) => boolean> = {
+  all: () => true,
+  unbound: (r) => r.status === 'Unbound' || r.status === 'InTray',
+  suggested: (r) => r.status === 'Suggested',
+  issues: (r) => r.status === 'InTray',
+}
+
+/** Rows matching the search text (label, command or any key), the category and the "only" filter. */
+export function filterRows(rows: ActionRow[], q: Query): ActionRow[] {
+  const t = q.text.trim().toLowerCase()
+  return rows.filter(
+    (r) =>
+      (q.category === null || r.category === q.category) &&
+      ONLY[q.only](r) &&
+      [r.label, r.command, ...r.default_keys, ...r.keys].some((s) => s.toLowerCase().includes(t)),
+  )
+}
