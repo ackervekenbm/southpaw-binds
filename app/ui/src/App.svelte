@@ -21,6 +21,7 @@
   import { keyName } from './lib/labels'
   import Keyboard from './lib/Keyboard.svelte'
   import Preview from './lib/Preview.svelte'
+  import Profiles from './lib/Profiles.svelte'
   import type { Selection } from './lib/selection'
   import Settings from './lib/Settings.svelte'
   import Shell, { hasSuggestions, type Mode, type Screen } from './lib/Shell.svelte'
@@ -213,6 +214,15 @@
 
   {#if screen === 'settings'}
     <Settings open={!!vm && !needsStart} onrestart={restartFrom} onswitch={switchAccount} />
+  {:else if screen === 'profiles'}
+    <!-- A new profile for the open game rebuilds it: show the new view. -->
+    <Profiles
+      gameOpen={!!vm || needsStart}
+      onview={(v) => {
+        vm = v
+        selection = null
+      }}
+    />
   {:else if screen === 'backups'}
     <Backups onrestored={(r) => r.view && show(r.view)} />
   {:else if accounts}

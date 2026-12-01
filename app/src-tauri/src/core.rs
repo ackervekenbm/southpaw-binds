@@ -14,8 +14,8 @@ use southpaw_binds::keyboard::{geometry, Cap};
 use southpaw_binds::keys::{KeyId, Layout};
 use southpaw_binds::model::{BindKey, BindingSet};
 use southpaw_binds::platform::guard::{self, GuardError, Warning};
-use southpaw_binds::profile::{Mapping, Profile};
-use southpaw_binds::profile_store;
+use southpaw_binds::profile::Profile;
+use southpaw_binds::profile_store::{self, profile_of, profile_view, ProfileEdit, ProfileView};
 use southpaw_binds::safety::state::{load_state, FileState};
 use southpaw_binds::safety::{apply as safety, backup, SafetyError};
 use std::fmt::Display;
@@ -275,28 +275,6 @@ fn reveal(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// One source key's targets, first preferred; `suggested` is the ✦ flag.
-#[derive(Debug, Serialize, Deserialize, TS)]
-#[ts(export, export_to = "../../ui/src/lib/bindings/")]
-pub struct ProfileMap {
-    pub from: String,
-    pub targets: Vec<String>,
-    pub suggested: bool,
-}
-
-/// A profile as the editor shows and saves it.
-#[derive(Debug, Serialize, Deserialize, TS)]
-#[ts(export, export_to = "../../ui/src/lib/bindings/")]
-pub struct ProfileView {
-    pub name: String,
-    pub layout: Layout,
-    pub maps: Vec<ProfileMap>,
-    pub relocation: Vec<String>,
-}
-
-/// What `save_profile` takes: the edited view.
-pub type ProfileEdit = ProfileView;
-
 #[derive(Debug, Serialize, TS)]
 #[ts(export, export_to = "../../ui/src/lib/bindings/")]
 pub struct ProfileSummary {
@@ -308,45 +286,6 @@ pub struct ProfileSummary {
     pub active: bool,
     /// Why the file can't be loaded; it can still be deleted.
     pub error: Option<String>,
-}
-
-fn profile_view(p: Profile) -> ProfileView {
-    let s = |k: &KeyId| k.as_str().to_string();
-    ProfileView {
-        name: p.name,
-        layout: p.physical_layout,
-        maps: p
-            .mappings
-            .iter()
-            .map(|m| ProfileMap {
-                from: s(&m.from),
-                targets: m.to.iter().map(s).collect(),
-                suggested: m.suggested,
-            })
-            .collect(),
-        relocation: p.relocation_preference.iter().map(s).collect(),
-    }
-}
-
-fn profile_of(v: ProfileEdit) -> Result<Profile, String> {
-    let k = |s: &String| KeyId::parse(s).map_err(|_| format!("unknown key '{s}'"));
-    let keys = |l: &[String]| l.iter().map(k).collect::<Result<Vec<_>, _>>();
-    Ok(Profile {
-        name: v.name,
-        physical_layout: v.layout,
-        mappings: v
-            .maps
-            .iter()
-            .map(|m| {
-                Ok(Mapping {
-                    from: k(&m.from)?,
-                    to: keys(&m.targets)?,
-                    suggested: m.suggested,
-                })
-            })
-            .collect::<Result<_, String>>()?,
-        relocation_preference: keys(&v.relocation)?,
-    })
 }
 
 pub struct AppCore {

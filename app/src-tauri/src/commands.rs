@@ -4,12 +4,13 @@
 //! The Tauri commands: each locks the AppCore and forwards. Errors are strings the UI shows.
 
 use crate::core::{
-    AppCore, Applied, BackupView, Intent, IntentResult, Opened, PreviewView, ProfileEdit,
-    ProfileSummary, ProfileView, Restored, WhichFileDone,
+    AppCore, Applied, BackupView, Intent, IntentResult, Opened, PreviewView, ProfileSummary,
+    Restored, WhichFileDone,
 };
 use southpaw_binds::editor::{Start, ViewModel};
 use southpaw_binds::keyboard::Cap;
 use southpaw_binds::keys::Layout;
+use southpaw_binds::profile_store::{ProfileEdit, ProfileView};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use tauri::State;
 

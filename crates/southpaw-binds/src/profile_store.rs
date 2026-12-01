@@ -4,9 +4,12 @@
 //! User profiles in `<data>/profiles/<slug>.toml`, and the active profile per game and account in
 //! `<data>/games/<game>/<account>/profile.txt` (a slug, or [`BUILTIN`]).
 
-use crate::profile::{Profile, ProfileError};
+use crate::keys::{KeyId, Layout};
+use crate::profile::{Mapping, Profile, ProfileError};
+use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use ts_rs::TS;
 
 /// The built-in OKL; preset's id. It is never a file, so it can't be saved or deleted.
 pub const BUILTIN: &str = "builtin:right-hand-okl";
@@ -210,10 +213,85 @@ pub fn set_active(data_dir: &Path, game_id: &str, account_id: u32, slug: &str) -
     Ok(p)
 }
 
+/// One source key's targets, first preferred; `suggested` is the ✦ flag.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
+pub struct ProfileMap {
+    pub from: String,
+    pub targets: Vec<String>,
+    pub suggested: bool,
+}
+
+/// A profile as the editor shows and saves it.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
+pub struct ProfileView {
+    pub name: String,
+    pub layout: Layout,
+    pub maps: Vec<ProfileMap>,
+    pub relocation: Vec<String>,
+}
+
+/// What `save_profile` takes: the edited view.
+pub type ProfileEdit = ProfileView;
+
+pub fn profile_view(p: Profile) -> ProfileView {
+    let s = |k: &KeyId| k.as_str().to_string();
+    ProfileView {
+        name: p.name,
+        layout: p.physical_layout,
+        maps: p
+            .mappings
+            .iter()
+            .map(|m| ProfileMap {
+                from: s(&m.from),
+                targets: m.to.iter().map(s).collect(),
+                suggested: m.suggested,
+            })
+            .collect(),
+        relocation: p.relocation_preference.iter().map(s).collect(),
+    }
+}
+
+/// The edited view as a profile; unknown key names are errors. `save` validates the rest.
+pub fn profile_of(v: ProfileEdit) -> std::result::Result<Profile, String> {
+    let k = |s: &String| KeyId::parse(s).map_err(|_| format!("unknown key '{s}'"));
+    let keys = |l: &[String]| l.iter().map(k).collect::<std::result::Result<Vec<_>, _>>();
+    Ok(Profile {
+        name: v.name,
+        physical_layout: v.layout,
+        mappings: v
+            .maps
+            .iter()
+            .map(|m| {
+                Ok(Mapping {
+                    from: k(&m.from)?,
+                    to: keys(&m.targets)?,
+                    suggested: m.suggested,
+                })
+            })
+            .collect::<std::result::Result<_, String>>()?,
+        relocation_preference: keys(&v.relocation)?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::keys::{KeyId, Layout};
+
+    /// The browser preview's profile editor data (mock.ts): the built-in as a view, and the ANSI
+    /// keyboard (ISO comes from fresh.json). CI checks it for drift.
+    #[test]
+    fn writes_profile_ui_fixture() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../app/ui/src/lib/fixtures/profile.json");
+        let v = serde_json::json!({
+            "okl": profile_view(builtin()),
+            "ansi_caps": crate::keyboard::geometry(Layout::Ansi),
+        });
+        std::fs::write(path, serde_json::to_string(&v).unwrap() + "\n").unwrap();
+        assert_eq!(profile_of(profile_view(builtin())).unwrap(), builtin());
+    }
 
     #[test]
     fn builtin_is_read_only() {
