@@ -47,6 +47,14 @@
   {#if result?.kind === 'Confirmed'}
     <p role="status">Found it: CS2 saves your bindings to <code>{result.path}</code></p>
     <div class="row"><button class="primary" onclick={oncontinue}>Continue</button></div>
+  {:else if result?.kind === 'OnlyCopies'}
+    <p role="status">
+      Only a copy changed ({result.paths.join(', ')}); change a binding in CS2 itself and quit the game, then try again.
+    </p>
+    <div class="row">
+      <button class="primary" disabled={busy} onclick={start}>Start check</button>
+      <button disabled={busy} onclick={oncontinue}>Skip for now</button>
+    </div>
   {:else if result?.kind === 'Several'}
     <p role="status">More than one file changed, so none is confirmed yet:</p>
     <ul>

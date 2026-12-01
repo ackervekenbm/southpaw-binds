@@ -258,7 +258,9 @@ fn which_file(e: &Cs2Env, step: &Step) -> Result<()> {
             let (changed, recorded) = match cs2::which_file_finish(e)? {
                 WhichFileResult::Confirmed { path, changed } => (changed, Some(path)),
                 WhichFileResult::NothingChanged => (vec![], None),
-                WhichFileResult::Several { paths } => (paths, None),
+                WhichFileResult::Several { paths } | WhichFileResult::OnlyCopies { paths } => {
+                    (paths, None)
+                }
             };
             for c in &changed {
                 println!("changed: {}", c.display());

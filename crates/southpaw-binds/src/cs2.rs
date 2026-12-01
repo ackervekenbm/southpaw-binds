@@ -118,8 +118,12 @@ pub enum WhichFileResult {
         changed: Vec<PathBuf>,
     },
     NothingChanged,
-    /// Not exactly one Primary or Cloud file changed: nothing is recorded.
+    /// Several Primary or Cloud files changed: nothing is recorded.
     Several {
+        paths: Vec<PathBuf>,
+    },
+    /// Only copies (mirrors) changed, not a file CS2 reads: nothing is recorded.
+    OnlyCopies {
         paths: Vec<PathBuf>,
     },
 }
@@ -161,12 +165,18 @@ pub fn which_file_finish(e: &Cs2Env) -> Result<WhichFileResult> {
         .filter(|(r, p)| *r != FileRole::Mirror && changed.contains(p))
         .collect();
     let [(_, path)] = authoritative.as_slice() else {
-        return Ok(WhichFileResult::Several { paths: changed });
+        return Ok(if authoritative.is_empty() {
+            WhichFileResult::OnlyCopies { paths: changed }
+        } else {
+            WhichFileResult::Several { paths: changed }
+        });
     };
     let mut st = load_state(&e.data_dir, &e.game.id)?;
     st.authoritative_files
         .insert(e.ctx.account_id, path.clone());
     state::save_state(&e.data_dir, &e.game.id, &st)?;
+    // Done with it; a stale snapshot would only mislead a later check.
+    let _ = std::fs::remove_file(which_file_snapshot(e));
     Ok(WhichFileResult::Confirmed {
         path: path.clone(),
         changed,
@@ -281,5 +291,20 @@ mod tests {
             }
         );
         assert_eq!(target_file(&e).unwrap(), t.primary());
+        assert!(!which_file_snapshot(&e).exists());
+    }
+
+    #[test]
+    fn which_file_finish_only_a_mirror_changed() {
+        let t = Env::new();
+        let e = cs2(&t);
+        which_file_start(&e).unwrap();
+        t.w(&t.mirror(), "// edited\n");
+        assert_eq!(
+            which_file_finish(&e).unwrap(),
+            WhichFileResult::OnlyCopies {
+                paths: vec![t.mirror()]
+            }
+        );
     }
 }

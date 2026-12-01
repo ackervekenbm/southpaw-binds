@@ -3,4 +3,4 @@
 /**
  * What the "Which file counts?" check found (spec 8.4).
  */
-export type WhichFileResult = { "kind": "Confirmed", path: string, changed: Array<string>, } | { "kind": "NothingChanged" } | { "kind": "Several", paths: Array<string>, };
+export type WhichFileResult = { "kind": "Confirmed", path: string, changed: Array<string>, } | { "kind": "NothingChanged" } | { "kind": "Several", paths: Array<string>, } | { "kind": "OnlyCopies", paths: Array<string>, };

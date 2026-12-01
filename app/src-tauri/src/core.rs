@@ -288,6 +288,7 @@ impl AppCore {
 
     /// Opens CS2 for `account`, else the remembered one, else the only one; with several, offers a pick.
     pub fn open(&mut self, account: Option<u32>) -> Result<Opened, String> {
+        self.flush()?;
         self.game = None;
         let data_dir = cs2::data_dir_or_default(self.data_dir.clone()).map_err(msg)?;
         let users = self
@@ -363,9 +364,25 @@ impl AppCore {
         Ok(IntentResult { view: v, error })
     }
 
+    /// Retries a failed save; refuses while the edits exist only in memory, so they are never dropped.
+    fn flush(&mut self) -> Result<(), String> {
+        let Some(g) = self.game.as_mut() else {
+            return Ok(());
+        };
+        if let Some(s) = &g.session {
+            if save(&g.path, &mut g.dirty, s, false).is_some() {
+                return Err(
+                    "Your edits couldn't be saved; fix that first (see the error above)".into(),
+                );
+            }
+        }
+        Ok(())
+    }
+
     /// Starts over from `start` with no edits. The old overrides are copied to
     /// `overrides.<unix seconds>.json` first, so nothing is lost.
     pub fn restart(&mut self, start: Start) -> Result<IntentResult, String> {
+        self.flush()?;
         let g = self.game.as_mut().ok_or("no game is open")?;
         if g.path.exists() {
             let copy = backup_copy_path(&g.path);
@@ -630,7 +647,7 @@ mod tests {
     }
 
     #[test]
-    fn start_fresh_returns_view_and_saves_overrides_on_first_edit() {
+    fn start_fresh_saves_the_start_then_each_edit() {
         let e = Env::new();
         let mut c = core(&e);
         c.open(None).unwrap();
@@ -799,6 +816,51 @@ mod tests {
         let dir = saved(&e).parent().unwrap().to_path_buf();
         assert!(copies.iter().any(|n| read(&dir.join(n)) == old));
         assert!(matches!(core(&e).open(Some(42)).unwrap(), Opened::Ready(_)));
+    }
+
+    #[test]
+    fn restart_refuses_while_edits_are_unsaved() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        std::fs::remove_file(saved(&e)).unwrap();
+        std::fs::create_dir_all(saved(&e)).unwrap();
+        let mut to_f7 = jump_to_f6();
+        if let Intent::Move { to, .. } = &mut to_f7 {
+            *to = "F7".into();
+        }
+        assert!(c.intent(to_f7).unwrap().error.is_some());
+        let err = c.restart(Start::Fresh).unwrap_err();
+        assert!(err.contains("couldn't be saved"), "{err}");
+        assert!(c.open(Some(42)).unwrap_err().contains("couldn't be saved"));
+        // Once saving works again, the edits are saved before the restart copies them.
+        std::fs::remove_dir(saved(&e)).unwrap();
+        c.restart(Start::Fresh).unwrap();
+        let dir = saved(&e).parent().unwrap().to_path_buf();
+        let copy = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|f| f.unwrap().path())
+            .find(|p| *p != saved(&e))
+            .unwrap();
+        assert!(!store::load(&copy).unwrap().unwrap().ops.is_empty());
+    }
+
+    #[test]
+    fn restart_without_overrides_file() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.open(None).unwrap();
+        c.restart(Start::Keep).unwrap();
+        let dir = saved(&e).parent().unwrap().to_path_buf();
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        assert_eq!(store::load(&saved(&e)).unwrap().unwrap().start, Start::Keep);
+    }
+
+    #[test]
+    fn corrupt_app_json_offers_picker() {
+        let e = Env::new();
+        e.two_accounts();
+        e.w(&e.data.path().join("app.json"), "{nope");
+        assert_eq!(picker(core(&e).open(None).unwrap()).len(), 2);
     }
 
     #[test]
