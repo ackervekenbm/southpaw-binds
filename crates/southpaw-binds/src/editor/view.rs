@@ -10,6 +10,7 @@ use crate::keys::Layout;
 use crate::model::{diff, BindKey};
 use crate::remap::TrayReason;
 use serde::Serialize;
+use std::collections::BTreeSet;
 use ts_rs::TS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -33,6 +34,30 @@ pub struct KeyView {
     pub category: Category,
     pub default_keys: Vec<String>,
     pub status: KeyStatus,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
+pub enum RowStatus {
+    Unchanged,
+    Moved,
+    Suggested,
+    Edited,
+    Unbound,
+    InTray,
+}
+
+/// One row per (context, command): what the action list and "game defaults" views render.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
+pub struct ActionRow {
+    pub context: String,
+    pub command: String,
+    pub label: String,
+    pub category: Category,
+    pub default_keys: Vec<String>,
+    pub keys: Vec<String>,
+    pub status: RowStatus,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -62,6 +87,7 @@ pub struct ViewModel {
     pub caps: Vec<Cap>,
     pub keys: Vec<KeyView>,
     pub tray: Vec<TrayView>,
+    pub actions: Vec<ActionRow>,
     pub summary: Summary,
     pub can_undo: bool,
     pub can_redo: bool,
@@ -93,19 +119,91 @@ fn describe(session: &Session, context: &str, command: &str) -> (String, String,
         )
 }
 
+fn default_keys(session: &Session, context: &str, command: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for ((c, k), v) in session.defaults().iter() {
+        let k = key_str(k);
+        if c == context && v == command && !out.contains(&k) {
+            out.push(k);
+        }
+    }
+    out
+}
+
+fn action_rows(session: &Session, keys: &[KeyView], tray: &[TrayView]) -> Vec<ActionRow> {
+    let mut ids: BTreeSet<(&str, &str)> = session
+        .game()
+        .actions
+        .iter()
+        .map(|a| (a.context.as_str(), a.internal.as_str()))
+        .collect();
+    ids.extend(
+        keys.iter()
+            .map(|k| (k.context.as_str(), k.command.as_str())),
+    );
+    ids.extend(
+        tray.iter()
+            .map(|t| (t.context.as_str(), t.command.as_str())),
+    );
+    let strength = |s: KeyStatus| match s {
+        KeyStatus::Unchanged => 0,
+        KeyStatus::Moved => 1,
+        KeyStatus::Suggested => 2,
+        KeyStatus::Edited => 3,
+    };
+    let mut rows: Vec<ActionRow> = ids
+        .into_iter()
+        .map(|(context, command)| {
+            let own: Vec<&KeyView> = keys
+                .iter()
+                .filter(|k| k.context == context && k.command == command)
+                .collect();
+            let mut ks: Vec<String> = Vec::new();
+            for k in &own {
+                if !ks.contains(&k.key) {
+                    ks.push(k.key.clone());
+                }
+            }
+            let status = if tray
+                .iter()
+                .any(|t| t.context == context && t.command == command)
+            {
+                RowStatus::InTray
+            } else {
+                match own.iter().map(|k| k.status).max_by_key(|s| strength(*s)) {
+                    None => RowStatus::Unbound,
+                    Some(KeyStatus::Unchanged) => RowStatus::Unchanged,
+                    Some(KeyStatus::Moved) => RowStatus::Moved,
+                    Some(KeyStatus::Suggested) => RowStatus::Suggested,
+                    Some(KeyStatus::Edited) => RowStatus::Edited,
+                }
+            };
+            let (label, _, category) = describe(session, context, command);
+            ActionRow {
+                context: context.to_string(),
+                command: command.to_string(),
+                label,
+                category,
+                default_keys: default_keys(session, context, command),
+                keys: ks,
+                status,
+            }
+        })
+        .collect();
+    rows.sort_by(|a, b| {
+        (a.category as u8, &a.label, &a.command).cmp(&(b.category as u8, &b.label, &b.command))
+    });
+    rows
+}
+
 pub fn view(session: &Session, layout: Layout) -> ViewModel {
     let (suggested, edited) = (session.suggested(), session.edited());
-    let keys = session
+    let keys: Vec<KeyView> = session
         .desired()
         .iter()
         .map(|(slot, command)| {
             let (context, bk) = slot;
-            let default_keys: Vec<String> = session
-                .defaults()
-                .iter()
-                .filter(|((c, _), v)| c == context && *v == command)
-                .map(|((_, k), _)| key_str(k))
-                .collect();
+            let default_keys = default_keys(session, context, command);
             let key = key_str(bk);
             let status = if edited.contains(slot) {
                 KeyStatus::Edited
@@ -144,11 +242,13 @@ pub fn view(session: &Session, layout: Layout) -> ViewModel {
             }
         })
         .collect();
+    let actions = action_rows(session, &keys, &tray);
     ViewModel {
         game: session.game().id.clone(),
         layout,
         caps: geometry(layout),
         keys,
+        actions,
         summary: Summary {
             changed: diff(session.current(), session.desired()).len() as u32,
             displaced: session.displaced_count() as u32,
@@ -284,5 +384,62 @@ mod tests {
         );
         let j = serde_json::to_value(vm(&s)).unwrap();
         assert_eq!(j["keys"][0]["category"], "other");
+    }
+
+    fn row<'a>(v: &'a ViewModel, command: &str) -> &'a ActionRow {
+        v.actions.iter().find(|r| r.command == command).unwrap()
+    }
+
+    #[test]
+    fn fresh_rows_cover_every_definition_action() {
+        let s = fresh();
+        let v = vm(&s);
+        assert!(v.actions.len() >= s.game().actions.len());
+        let fwd: Vec<_> = v
+            .actions
+            .iter()
+            .filter(|r| r.command == "+forward")
+            .collect();
+        assert_eq!(fwd.len(), 1);
+        assert_eq!(fwd[0].default_keys, ["KeyW"]);
+        assert_eq!(fwd[0].keys, ["KeyO"]);
+        assert_eq!(fwd[0].status, RowStatus::Moved);
+    }
+
+    #[test]
+    fn unbound_by_default_is_in_tray_row() {
+        assert_eq!(row(&vm(&fresh()), "callvote").status, RowStatus::InTray);
+    }
+
+    #[test]
+    fn raw_key_binding_has_action_row() {
+        let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let mut cur = BindingSet::default();
+        cur.insert(D, BindKey::Raw("raw_thing".into()), "say hi".into());
+        let s = Session::new(
+            g,
+            p,
+            BindingSet::default(),
+            cur,
+            Overrides::new(Start::Keep),
+        );
+        let v = vm(&s);
+        let r = row(&v, "say hi");
+        assert_eq!(r.keys, ["raw:raw_thing"]);
+        assert_eq!(r.category, Category::Other);
+    }
+
+    #[test]
+    fn rows_sorted_by_category_then_label() {
+        let v = vm(&fresh());
+        let order: Vec<_> = v
+            .actions
+            .iter()
+            .map(|r| (r.category as u8, r.label.clone(), r.command.clone()))
+            .collect();
+        let mut sorted = order.clone();
+        sorted.sort();
+        assert_eq!(order, sorted);
     }
 }
