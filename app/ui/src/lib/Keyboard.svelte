@@ -147,6 +147,7 @@
 <style>
   .fit {
     width: 100%;
+    overflow-x: auto;
   }
   .caption {
     margin: 0 0 0.5rem;
