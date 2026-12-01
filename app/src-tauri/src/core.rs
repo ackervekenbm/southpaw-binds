@@ -4,6 +4,7 @@
 //! The app's logic behind the Tauri commands, free of Tauri types so it can be tested.
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use southpaw_binds::cs2::{self, Cs2Env, PreviewWarning};
 use southpaw_binds::discover::steam::{parse_loginusers, PickedBy};
 use southpaw_binds::editor::{store, view, Overrides, Session, Start, ViewModel};
@@ -99,7 +100,7 @@ pub struct WarningView {
     pub blocking: bool,
 }
 
-/// What Apply would write. Pass `read_sha` back to `apply`.
+/// What Apply would write. Pass `token` back to `apply`.
 #[derive(Debug, Serialize, TS)]
 #[ts(export, export_to = "../../ui/src/lib/bindings/")]
 pub struct PreviewView {
@@ -108,7 +109,8 @@ pub struct PreviewView {
     pub files: Vec<FileView>,
     pub backup_root: String,
     pub warnings: Vec<WarningView>,
-    pub read_sha: String,
+    /// Ties Apply to this preview: it changes if the file or the bindings to write change.
+    pub token: String,
 }
 
 #[derive(Debug, Serialize, TS)]
@@ -118,6 +120,8 @@ pub struct Applied {
     pub view: ViewModel,
     /// Saving the edits failed after the files were written.
     pub error: Option<String>,
+    /// Raised while writing, e.g. Steam was running.
+    pub warnings: Vec<String>,
 }
 
 type Guard = fn(&[String]) -> Result<Vec<Warning>, GuardError>;
@@ -169,6 +173,15 @@ fn save(path: &Path, dirty: &mut bool, s: &Session, changed: bool) -> Option<Str
     }
     *dirty = false;
     None
+}
+
+/// sha256 of the file as read and the text Apply would write.
+fn token(p: &cs2::Preview) -> String {
+    let mut h = Sha256::new();
+    h.update(p.read_sha.as_bytes());
+    h.update([0]);
+    h.update(p.new_text.as_bytes());
+    hex::encode(h.finalize())
 }
 
 fn kind(w: &PreviewWarning) -> &'static str {
@@ -308,6 +321,7 @@ impl AppCore {
     pub fn preview(&self) -> Result<PreviewView, String> {
         let (g, p) = self.fresh_preview()?;
         let e = &g.env;
+        let token = token(&p);
         let roles = cs2::candidates(e);
         let role = |f: &Path| {
             roles
@@ -333,12 +347,15 @@ impl AppCore {
                 )
             })
             .collect();
+        let mut guard_error = None;
         match (self.guard)(&e.game.process_names) {
             Ok(w) if w.contains(&Warning::SteamRunning) => {
                 warnings.insert(0, PreviewWarning::SteamRunning)
             }
+            Ok(_) => {}
             Err(GuardError::GameRunning(n)) => warnings.insert(0, PreviewWarning::GameRunning(n)),
-            _ => {}
+            // Apply refuses on any guard error, so the screen must say so too.
+            Err(x) => guard_error = Some(x.to_string()),
         }
         let mut warnings: Vec<WarningView> = warnings
             .iter()
@@ -348,6 +365,16 @@ impl AppCore {
                 blocking: matches!(w, PreviewWarning::GameRunning(_)),
             })
             .collect();
+        if let Some(text) = guard_error {
+            warnings.insert(
+                0,
+                WarningView {
+                    kind: "GuardUnavailable".into(),
+                    text,
+                    blocking: true,
+                },
+            );
+        }
         if e.picked_by == PickedBy::LatestLogin {
             warnings.insert(
                 0,
@@ -373,18 +400,17 @@ impl AppCore {
             files,
             backup_root: p.backup_root.display().to_string(),
             warnings,
-            read_sha: p.read_sha,
+            token,
         })
     }
 
-    /// Writes the session's bindings, if the file still matches the preview the user saw.
-    pub fn apply(&mut self, read_sha: String) -> Result<Applied, String> {
+    /// Writes the session's bindings, if the file and the bindings still match the preview the user saw.
+    pub fn apply(&mut self, token: String) -> Result<Applied, String> {
         let (g, p) = self.fresh_preview()?;
-        if p.read_sha != read_sha {
-            return Err(format!(
-                "{} changed since the preview; review it again",
-                p.file.display()
-            ));
+        if self::token(&p) != token {
+            return Err(
+                "The bindings or the file changed since the preview; review it again".into(),
+            );
         }
         let r = cs2::apply_desired(&g.env, &p, &[], &self.guard).map_err(msg)?;
         let g = self.game.as_mut().ok_or("no game is open")?;
@@ -395,6 +421,7 @@ impl AppCore {
             backup_id: r.backup_id,
             view: view(s, g.profile.physical_layout),
             error,
+            warnings: r.warnings.iter().map(|w| w.to_string()).collect(),
         })
     }
 }
@@ -658,8 +685,9 @@ mod tests {
             .any(|w| w.kind == "CloudNotUpdated" && !w.blocking));
         assert!(!p.warnings.iter().any(|w| w.blocking));
         let cloud = read(&e.cloud());
-        let a = c.apply(p.read_sha.clone()).unwrap();
+        let a = c.apply(p.token.clone()).unwrap();
         assert_eq!(a.error, None);
+        assert!(a.warnings.is_empty());
         assert!(read(&e.primary()).contains("\"+jump\""));
         assert_eq!(read(&e.cloud()), cloud);
         let st = load_state(e.data.path(), "cs2").unwrap();
@@ -676,7 +704,7 @@ mod tests {
         let p = c.preview().unwrap();
         let played = read(&e.primary()).replace("\"+forward\"", "\"+back\"");
         e.w(&e.primary(), &played);
-        let err = c.apply(p.read_sha).err().unwrap();
+        let err = c.apply(p.token).err().unwrap();
         assert!(
             err.contains("changed since the preview; review it again"),
             "{err}"
@@ -702,10 +730,48 @@ mod tests {
             "{}",
             w.text
         );
-        let err = c.apply(p.read_sha).err().unwrap();
+        let err = c.apply(p.token).err().unwrap();
         assert!(err.contains("cs2.exe is running"), "{err}");
         assert_eq!(read(&e.primary()), before);
         assert!(backup::list(e.data.path(), "cs2").unwrap().is_empty());
+        assert!(load_state(e.data.path(), "cs2")
+            .unwrap()
+            .last_applies
+            .is_empty());
+    }
+
+    #[test]
+    fn apply_refuses_when_edits_changed_since_preview() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        let before = read(&e.primary());
+        let p = c.preview().unwrap();
+        assert!(c.intent(Intent::Undo).unwrap().error.is_none());
+        let err = c.apply(p.token).err().unwrap();
+        assert!(
+            err.contains("The bindings or the file changed since the preview; review it again"),
+            "{err}"
+        );
+        assert_eq!(read(&e.primary()), before);
+        assert!(backup::list(e.data.path(), "cs2").unwrap().is_empty());
+        assert!(load_state(e.data.path(), "cs2")
+            .unwrap()
+            .last_applies
+            .is_empty());
+    }
+
+    #[test]
+    fn guard_errors_block_preview() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        c.guard = |_| Err(GuardError::ProcessListUnavailable("denied".into()));
+        let p = c.preview().unwrap();
+        let w = p
+            .warnings
+            .iter()
+            .find(|w| w.kind == "GuardUnavailable")
+            .unwrap();
+        assert!(w.blocking && w.text.contains("denied"), "{}", w.text);
     }
 
     #[test]
@@ -716,12 +782,18 @@ mod tests {
         c.guard = no_game;
         c.open(None).unwrap();
         c.start(Start::Keep).unwrap();
+        c.intent(jump_to_f6()).unwrap();
         let p = c.preview().unwrap();
+        assert!(!p.rows.is_empty());
         assert!(p
             .warnings
             .iter()
             .any(|w| w.kind == "AccountGuessed" && w.blocking));
-        assert!(c.apply(p.read_sha).is_err());
+        let file = PathBuf::from(&p.files[0].path);
+        let before = read(&file);
+        let err = c.apply(p.token).err().unwrap();
+        assert!(err.contains("guessed"), "{err}");
+        assert_eq!(read(&file), before);
         assert!(backup::list(e.data.path(), "cs2").unwrap().is_empty());
     }
 }

@@ -5,4 +5,8 @@ export type Applied = { backup_id: string, view: ViewModel,
 /**
  * Saving the edits failed after the files were written.
  */
-error: string | null, };
+error: string | null, 
+/**
+ * Raised while writing, e.g. Steam was running.
+ */
+warnings: Array<string>, };

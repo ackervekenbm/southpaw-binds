@@ -15,7 +15,7 @@
 
   let pv = $state<PreviewView | null>(null)
   let error = $state<string | null>(null)
-  let done = $state<string | null>(null)
+  let done = $state<Applied | null>(null)
   let busy = $state(false)
 
   async function load() {
@@ -45,8 +45,8 @@
     if (!pv) return
     busy = true
     try {
-      const a = await apply(pv.read_sha)
-      done = a.backup_id
+      const a = await apply(pv.token)
+      done = a
       onapplied(a)
     } catch (e) {
       error = String(e)
@@ -66,7 +66,10 @@
   {/if}
 
   {#if done}
-    <h2>Applied. Backup {done}</h2>
+    <h2>Applied. Backup {done.backup_id}</h2>
+    {#each done.warnings as w (w)}
+      <p class="warning"><strong>Note:</strong> {w}</p>
+    {/each}
     <div class="row"><button onclick={onback}>Back to editor</button></div>
   {:else if pv}
     <h2>Preview &amp; Apply</h2>

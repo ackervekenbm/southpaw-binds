@@ -44,7 +44,7 @@ export function mockPreview(v: ViewModel): PreviewView {
         blocking: false,
       },
     ],
-    read_sha: 'preview',
+    token: 'preview',
   }
 }
 export const previewApply = async () => mockPreview(vm)

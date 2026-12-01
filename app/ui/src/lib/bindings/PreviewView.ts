@@ -4,10 +4,14 @@ import type { FileView } from "./FileView";
 import type { WarningView } from "./WarningView";
 
 /**
- * What Apply would write. Pass `read_sha` back to `apply`.
+ * What Apply would write. Pass `token` back to `apply`.
  */
 export type PreviewView = { rows: Array<DiffRowView>, 
 /**
  * The written file first, then the existing copies that are not written.
  */
-files: Array<FileView>, backup_root: string, warnings: Array<WarningView>, read_sha: string, };
+files: Array<FileView>, backup_root: string, warnings: Array<WarningView>, 
+/**
+ * Ties Apply to this preview: it changes if the file or the bindings to write change.
+ */
+token: string, };

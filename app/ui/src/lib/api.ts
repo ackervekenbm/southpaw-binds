@@ -22,5 +22,4 @@ export const chooseStart = (start: Start) =>
   preview ? mock.chooseStart() : invoke<IntentResult>('choose_start', { start })
 export const send = (intent: Intent) => (preview ? mock.send(intent) : invoke<IntentResult>('send_intent', { intent }))
 export const previewApply = () => (preview ? mock.previewApply() : invoke<PreviewView>('preview_apply'))
-// Tauri maps the Rust argument `read_sha` to `readSha`.
-export const apply = (readSha: string) => (preview ? mock.apply() : invoke<Applied>('apply', { readSha }))
+export const apply = (token: string) => (preview ? mock.apply() : invoke<Applied>('apply', { token }))
