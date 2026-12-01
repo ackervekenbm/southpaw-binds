@@ -9,13 +9,24 @@ compile_error!("release builds need --features custom-protocol");
 
 mod commands;
 mod core;
+mod labels;
 mod webview2;
 
 use std::sync::Mutex;
+use tauri::Manager;
 
 fn main() {
     webview2::ensure_or_exit();
     let app = tauri::Builder::default()
+        // First, so a second launch exits before it touches any state: two instances would
+        // overwrite each other's overrides.json. The second launch focuses this window instead.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
         // The CLI's data dir (SPB_DATA_DIR or <data dir>/Southpaw Binds): both share backups, state and overrides.
         .manage(Mutex::new(crate::core::AppCore::new(None, None)))
         .invoke_handler(tauri::generate_handler![
@@ -37,7 +48,8 @@ fn main() {
             commands::duplicate_profile,
             commands::delete_profile,
             commands::set_active_profile,
-            commands::layout_caps
+            commands::layout_caps,
+            commands::keycap_labels
         ]);
     if let Err(e) = app.run(tauri::generate_context!()) {
         // A windows-subsystem exe has no console, so a panic message would be lost.

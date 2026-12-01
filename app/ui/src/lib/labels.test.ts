@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import fresh from './fixtures/fresh.json'
-import { capLabel, keyName } from './labels'
+import { capLabel, keyName, setOsLabels } from './labels'
 
 describe('labels', () => {
   it('every_drawn_key_has_a_label', () => {
@@ -21,5 +21,13 @@ describe('labels', () => {
     expect(keyName('raw:JOY1')).toBe('JOY1')
     expect(keyName('Quote')).toBe("'")
     expect(keyName('Mouse4')).toBe('Mouse4')
+  })
+
+  it('os_labels_override_us_ones', () => {
+    setOsLabels({ KeyQ: 'A', Semicolon: 'M' })
+    expect(capLabel('KeyQ')).toBe('A')
+    expect(keyName('Semicolon')).toBe('M')
+    expect(capLabel('Backquote')).toBe('`')
+    setOsLabels({})
   })
 })

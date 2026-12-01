@@ -53,3 +53,6 @@ export const setActiveProfile = (slug: string) =>
   preview ? mock.setActiveProfile(slug) : invoke<ViewModel | null>('set_active_profile', { slug })
 export const layoutCaps = (layout: Layout) =>
   preview ? mock.layoutCaps(layout) : invoke<Cap[]>('layout_caps', { layout })
+// Preview mode keeps the US legends.
+export const keycapLabels = () =>
+  preview ? Promise.resolve({}) : invoke<Record<string, string>>('keycap_labels')

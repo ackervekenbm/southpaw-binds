@@ -1,8 +1,8 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Keycap legends for the KeyIds that keyboard geometry() draws.
-// shortcut: US labels; OS-layout labels (MapVirtualKeyEx) come in 1c
+// Keycap legends for the KeyIds that keyboard geometry() draws: US legends, with the
+// OS layout's letters, digits and punctuation (the keycap_labels command) on top.
 
 const LABELS: Record<string, string> = {
   Escape: 'Esc',
@@ -54,11 +54,19 @@ const LABELS: Record<string, string> = {
   NumpadDecimal: '.',
 }
 
+let osLabels: Record<string, string> = {}
+
+/** Set once at startup, before mount: the legends are not reactive. */
+export function setOsLabels(map: Record<string, string>) {
+  osLabels = map
+}
+
 /** A key's name for lists and buttons: the legend, a raw key's own name, else the KeyId. */
 export const keyName = (k: string): string => (k.startsWith('raw:') ? k.slice(4) : (capLabel(k) ?? k))
 
 /** The short legend for a KeyId, or undefined for keys the keyboard doesn't draw. */
 export function capLabel(key: string): string | undefined {
+  if (Object.hasOwn(osLabels, key)) return osLabels[key]
   if (Object.hasOwn(LABELS, key)) return LABELS[key]
   if (/^(Key[A-Z]|Digit\d|Numpad\d|F\d{1,2})$/.test(key)) return key.replace(/^(Key|Digit|Numpad)/, '')
 }

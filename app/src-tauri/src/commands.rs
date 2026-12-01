@@ -11,6 +11,7 @@ use southpaw_binds::editor::{Start, ViewModel};
 use southpaw_binds::keyboard::Cap;
 use southpaw_binds::keys::Layout;
 use southpaw_binds::profile_store::{ProfileEdit, ProfileView};
+use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use tauri::State;
 
@@ -118,4 +119,9 @@ pub fn set_active_profile(core: Core<'_>, slug: String) -> Result<Option<ViewMod
 #[tauri::command]
 pub fn layout_caps(layout: Layout) -> Vec<Cap> {
     AppCore::layout_caps(layout)
+}
+
+#[tauri::command]
+pub fn keycap_labels() -> BTreeMap<String, String> {
+    crate::labels::keycap_labels()
 }

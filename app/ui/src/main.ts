@@ -4,9 +4,14 @@
 import { mount } from 'svelte'
 import './app.css'
 import App from './App.svelte'
+import { keycapLabels } from './lib/api'
+import { setOsLabels } from './lib/labels'
 import { applyTheme, loadTheme } from './lib/themes'
 
 // Before mount, so the first paint is already themed.
 applyTheme(loadTheme(() => localStorage), document.documentElement)
 
-export default mount(App, { target: document.getElementById('app')! })
+// The OS keycap legends before mount, so the first paint uses them; US legends if that fails.
+keycapLabels()
+  .then(setOsLabels, () => {})
+  .then(() => mount(App, { target: document.getElementById('app')! }))
