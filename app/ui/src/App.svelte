@@ -6,9 +6,11 @@
   import { chooseStart, forgetAccount, openGame, restart, send } from './lib/api'
   import AccountPicker from './lib/AccountPicker.svelte'
   import ActionList from './lib/ActionList.svelte'
+  import Backups from './lib/Backups.svelte'
   import type { AccountView } from './lib/bindings/AccountView'
   import type { ActionRow } from './lib/bindings/ActionRow'
   import type { Intent } from './lib/bindings/Intent'
+  import type { Opened } from './lib/bindings/Opened'
   import type { IntentResult } from './lib/bindings/IntentResult'
   import type { Start } from './lib/bindings/Start'
   import type { ViewModel } from './lib/bindings/ViewModel'
@@ -85,18 +87,21 @@
     else checking = true
   }
 
+  // An opened game replaces the whole flow: picker, start screen or editor.
+  function show(opened: Opened) {
+    ;[vm, accounts, needsStart, checking, previewing, firstRun, selection, fileStateDismissed] = [null, null, false, false, false, false, null, false]
+    if (opened.kind === 'PickAccount') accounts = opened.accounts
+    else if (opened.kind === 'NeedsStart') {
+      needsStart = true
+      fileConfirmed = opened.file_confirmed
+    } else {
+      vm = opened
+      if (opened.notice) error = opened.notice
+    }
+  }
   async function open(account?: number) {
     try {
-      const opened = await openGame(account)
-      ;[vm, accounts, needsStart, checking, previewing, firstRun, selection, fileStateDismissed] = [null, null, false, false, false, false, null, false]
-      if (opened.kind === 'PickAccount') accounts = opened.accounts
-      else if (opened.kind === 'NeedsStart') {
-        needsStart = true
-        fileConfirmed = opened.file_confirmed
-      } else {
-        vm = opened
-        if (opened.notice) error = opened.notice
-      }
+      show(await openGame(account))
     } catch (e) {
       error = String(e)
     }
@@ -193,6 +198,8 @@
 
   {#if screen === 'settings'}
     <Settings open={!!vm && !needsStart} onrestart={restartFrom} onswitch={switchAccount} />
+  {:else if screen === 'backups'}
+    <Backups onrestored={(r) => r.view && show(r.view)} />
   {:else if accounts}
     <AccountPicker {accounts} onpick={open} />
   {:else if needsStart}
@@ -210,6 +217,11 @@
       onback={() => {
         previewing = false
         firstRun = false
+      }}
+      onbackups={() => {
+        previewing = false
+        firstRun = false
+        screen = 'backups'
       }}
       onapplied={(a) => {
         vm = a.view

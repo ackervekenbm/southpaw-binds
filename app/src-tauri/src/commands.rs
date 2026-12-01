@@ -3,7 +3,10 @@
 
 //! The Tauri commands: each locks the AppCore and forwards. Errors are strings the UI shows.
 
-use crate::core::{AppCore, Applied, Intent, IntentResult, Opened, PreviewView, WhichFileDone};
+use crate::core::{
+    AppCore, Applied, BackupView, Intent, IntentResult, Opened, PreviewView, Restored,
+    WhichFileDone,
+};
 use southpaw_binds::editor::Start;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use tauri::State;
@@ -58,4 +61,19 @@ pub fn which_file_start(core: Core<'_>) -> Result<(), String> {
 #[tauri::command]
 pub fn which_file_finish(core: Core<'_>) -> Result<WhichFileDone, String> {
     lock(&core).which_file_finish()
+}
+
+#[tauri::command]
+pub fn list_backups(core: Core<'_>) -> Result<Vec<BackupView>, String> {
+    lock(&core).list_backups()
+}
+
+#[tauri::command]
+pub fn restore_backup(core: Core<'_>, id: String) -> Result<Restored, String> {
+    lock(&core).restore_backup(id)
+}
+
+#[tauri::command]
+pub fn reveal_backup(core: Core<'_>, id: String) -> Result<(), String> {
+    lock(&core).reveal_backup(id)
 }

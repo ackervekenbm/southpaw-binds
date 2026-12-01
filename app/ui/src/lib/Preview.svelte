@@ -14,10 +14,12 @@
   let {
     onback,
     onapplied,
+    onbackups,
     firstRun = null,
   }: {
     onback: () => void
     onapplied: (a: Applied) => void
+    onbackups: () => void
     // After the first-run flow: the summary line and its two buttons (spec 7).
     firstRun?: { inTray: number; suggestions: boolean; onacceptall: () => Promise<void> } | null
   } = $props()
@@ -75,7 +77,7 @@
   {/if}
 
   {#if done}
-    <h2>Applied. Backup {done.backup_id}</h2>
+    <h2>Applied. <button class="link" onclick={onbackups}>Backup {done.backup_id}</button></h2>
     {#each done.warnings as w (w)}
       <p class="warning"><strong>Note:</strong> {w}</p>
     {/each}
@@ -250,5 +252,13 @@
   .confirm {
     background: var(--danger);
     color: var(--fg);
+  }
+  .link {
+    font: inherit;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--accent);
+    text-decoration: underline;
   }
 </style>

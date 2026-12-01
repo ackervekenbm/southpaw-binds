@@ -33,7 +33,7 @@ to look at.
 - 🎮 **Edits the game, not your keyboard.** It changes the game's own bindings file, exactly like the in-game settings would. Nothing runs in the background.
 - 🪞 **Your layout, not a fixed one.** WASD to OKL;, QERF to IPUJ, 12345 to 7890-= by default; every key can be changed, and keys your left pinky used go to their right-pinky equivalents.
 - 🧳 **Nothing gets lost.** An action pushed off its key moves to the nearest free key you prefer, and the tool lists every move.
-- 🛟 **Always undoable.** Every change takes a backup first, and `restore` puts your files back byte for byte.
+- 🛟 **Always undoable.** Every change takes a backup first, and `restore` (or the editor's Backups screen) puts your files back byte for byte, or tells you per file why it can't and changes nothing.
 - 🚦 **Safe by default.** It won't touch your files while the game is running, re-checks a file right before writing it, and verifies the result afterwards.
 - ⌨️ **ISO and ANSI keyboards.** Keys that only exist on ISO boards are handled for you.
 

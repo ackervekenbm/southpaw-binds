@@ -4,13 +4,15 @@
 // Browser preview (`npm run dev` outside Tauri): the fresh CS2 + OKL view model, read-only;
 // `?fixture=edited` shows a session with edits; `?flow=first-run` walks the account pick, start
 // and "Which file counts?" screens first; `?state=reverted` or `?state=changed` shows the revert
-// banner. Both fixtures are written by Rust tests in view.rs.
+// banner; Backups lists two made-up backups, or none with `?backups=none`. Both fixtures are written by Rust tests in view.rs.
 
 import type { Applied } from './bindings/Applied'
+import type { BackupView } from './bindings/BackupView'
 import type { Intent } from './bindings/Intent'
 import type { IntentResult } from './bindings/IntentResult'
 import type { Opened } from './bindings/Opened'
 import type { PreviewView } from './bindings/PreviewView'
+import type { Restored } from './bindings/Restored'
 import type { AccountView } from './bindings/AccountView'
 import type { ViewModel } from './bindings/ViewModel'
 import type { WhichFileDone } from './bindings/WhichFileDone'
@@ -75,3 +77,18 @@ export function mockPreview(v: ViewModel): PreviewView {
 }
 export const previewApply = async () => mockPreview(vm)
 export const apply = (): Promise<Applied> => Promise.reject('preview mode: applying needs the app')
+
+const keys = `${dir}\\local\\cfg\\cs2_user_keys_0_slot0.vcfg`
+const files = (cloudExists: boolean): BackupView['files'] => [
+  { original: keys, exists_now: true, action: 'restore', reason: null },
+  { original: `${keys}_lastclouded`, exists_now: true, action: 'delete', reason: null },
+  { original: `${dir}\\remote\\cs2_user_keys.vcfg`, exists_now: cloudExists, action: cloudExists ? 'none' : 'restore', reason: null },
+]
+const backups: BackupView[] = [
+  { id: '1764590400000', created: 1764590400000, app_version: '0.1.0', files: files(true), damaged: null },
+  { id: '1764417600000', created: 1764417600000, app_version: '', files: [], damaged: 'json error: expected value at line 1 column 1' },
+  { id: '1764331200000', created: 1764331200000, app_version: '', files: files(false), damaged: null },
+]
+export const listBackups = async () => (params.get('backups') === 'none' ? [] : backups)
+export const restoreBackup = (): Promise<Restored> => Promise.reject('preview mode: restoring needs the app')
+export const revealBackup = (): Promise<void> => Promise.reject('preview mode: opening folders needs the app')
