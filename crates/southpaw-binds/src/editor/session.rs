@@ -113,6 +113,38 @@ impl Session {
             .map(|((_, k), _)| k.clone())
     }
 
+    /// Why `move_command` would refuse this move, in words for the user. `None` when it
+    /// would go ahead, or when the command already sits on `to` (a genuine no-op).
+    pub fn move_refusal(
+        &self,
+        context: &str,
+        command: &str,
+        from: Option<&BindKey>,
+        to: &BindKey,
+    ) -> Option<String> {
+        let name = |k: &BindKey| match k {
+            BindKey::Known(k) => k.as_str().to_string(),
+            BindKey::Raw(r) => r.clone(),
+        };
+        if matches!(to, BindKey::Known(k) if !self.game.allows(k, self.profile.physical_layout)) {
+            return Some(format!("{} can't be bound in {}", name(to), self.game.name));
+        }
+        if self.desired.get(context, to).map(String::as_str) == Some(command) {
+            return None;
+        }
+        let k = from?;
+        if self.desired.get(context, k).map(String::as_str) == Some(command) {
+            return None;
+        }
+        let label = self
+            .game
+            .actions
+            .iter()
+            .find(|a| a.context == context && a.internal == command)
+            .map_or(command, |a| a.label.as_str());
+        Some(format!("{} no longer holds {label}", name(k)))
+    }
+
     /// Moves `command` onto `to`. An occupant goes to the tray as Bumped, or with `swap`
     /// takes the vacated key. `from = Some(k)` moves exactly the copy on `k` (false if `k`
     /// doesn't hold `command`). `from = None` means "from the tray"; if the command is on
@@ -683,6 +715,27 @@ mod tests {
             Some(TrayReason::UnboundByDefault),
             "{t:?}"
         );
+    }
+
+    #[test]
+    fn forbidden_target_is_refused_with_reason() {
+        let mut g = parts().0;
+        g.forbidden_keys = vec![KeyId::parse("KeyH").unwrap()];
+        let (_, p, d) = parts();
+        let s = Session::new(g, p, d.clone(), d, Overrides::new(Start::Fresh));
+        let msg = s.move_refusal(D, "+jump", None, &k("KeyH")).unwrap();
+        assert_eq!(msg, format!("KeyH can't be bound in {}", s.game().name));
+        assert_eq!(s.move_refusal(D, "+jump", None, &k("Space")), None);
+    }
+
+    #[test]
+    fn wrong_from_key_is_refused_with_reason() {
+        let s = two_jumps();
+        let msg = s
+            .move_refusal(D, "+jump", Some(&k("KeyO")), &k("F6"))
+            .unwrap();
+        assert!(msg.starts_with("KeyO no longer holds "), "{msg}");
+        assert_eq!(s.move_refusal(D, "+jump", Some(&k("KeyH")), &k("F6")), None);
     }
 
     #[test]
