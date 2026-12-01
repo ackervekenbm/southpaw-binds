@@ -14,11 +14,13 @@
   let {
     vm,
     mode,
+    selected = $bindable(null),
     onpick,
     onclear,
   }: {
     vm: ViewModel
     mode: Mode
+    selected?: string | null
     onpick: (e: PointerEvent, source: DragSource, label: string) => void
     onclear: (kv: KeyView) => void
   } = $props()
@@ -44,12 +46,12 @@
 
   // Fit to width: --u (one quarter key) is the container width over the layout width, capped.
   let box = $state(0)
-  let u = $derived(Math.min(16, box / width))
+  // The 9px floor keeps legends readable: a narrow window scrolls instead.
+  let u = $derived(Math.max(9, Math.min(16, box / width)))
 
   // Identity: hover wins, then keyboard focus, then the selected cap.
   let hovered = $state<string | null>(null)
   let focused = $state<string | null>(null)
-  let selected = $state<string | null>(null)
   // An empty cap still identifies the action that moved away from it.
   const identityOf = (key: string | null) =>
     key === null
@@ -67,8 +69,9 @@
   function onkeydown(e: KeyboardEvent, key: string) {
     if (e.key === 'Enter' || e.key === ' ') selected = key
     else if (e.key === 'Escape') selected = null
-    else if (e.key === 'Delete' && selected === key) {
-      const kv = keyView(key)
+    else if (e.key === 'Delete') {
+      // The selected cap, otherwise the focused one.
+      const kv = keyView(selected ?? key)
       if (editable(mode, kv)) onclear(kv)
     } else return
     e.preventDefault()
@@ -112,12 +115,14 @@
         onpointerleave={() => (hovered = null)}
         onfocus={() => (focused = cap.key)}
         onblur={() => (focused = null)}
-        onclick={() => (selected = cap.key)}
         onkeydown={(e) => onkeydown(e, cap.key)}
         onpointerdown={(e) => {
           const kv = keyView(cap.key)
-          if (editable(mode, kv) && e.button === 0)
+          if (e.button !== 0) return
+          // A draggable cap is selected by the drag's onClick (no movement); others select here.
+          if (editable(mode, kv))
             onpick(e, { kind: 'key', key: cap.key, command: kv.command, context: kv.context }, kv.label)
+          else selected = cap.key
         }}
         oncontextmenu={(e) => {
           e.preventDefault()

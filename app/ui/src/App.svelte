@@ -29,22 +29,27 @@
       error = String(e)
     }
   }
-  const act = (intent: Intent) => run(() => send(intent))
+  let selected = $state<string | null>(null)
+  // Any Undo, and any other intent that succeeds, makes the undo toast stale.
+  async function act(intent: Intent) {
+    if (intent.kind === 'Undo') dismissToast()
+    await run(() => send(intent))
+    if (!error) dismissToast()
+  }
 
   // Undo toast after a Clear: 5 s, and a newer toast replaces the older one.
   let toast = $state<string | null>(null)
   let toastTimer: ReturnType<typeof setTimeout> | undefined
+  function dismissToast() {
+    clearTimeout(toastTimer)
+    toast = null
+  }
   async function clear(kv: KeyView) {
     await act({ kind: 'Clear', context: kv.context, key: kv.key })
     if (error) return
     clearTimeout(toastTimer)
     toast = `Cleared ${kv.label}`
     toastTimer = setTimeout(() => (toast = null), 5000)
-  }
-  function undoToast() {
-    clearTimeout(toastTimer)
-    toast = null
-    act({ kind: 'Undo' })
   }
   const start = (s: Start) => run(() => chooseStart(s))
 
@@ -70,7 +75,9 @@
         to,
         swap: alt,
       }),
-    onClick: () => {},
+    onClick: (source) => {
+      if (source.kind === 'key') selected = source.key
+    },
   })
 
   function onkeydown(e: KeyboardEvent) {
@@ -116,7 +123,7 @@
       <button onclick={() => start('keep')}>Keep my current setup</button>
     </div>
   {:else if vm}
-    <Keyboard {vm} {mode} onpick={drag.down} onclear={clear} />
+    <Keyboard {vm} {mode} bind:selected onpick={drag.down} onclear={clear} />
     <Tray tray={vm.tray} onpick={(...a) => mode === 'edit' && drag.down(...a)} />
   {:else if !error}
     <p>Loading…</p>
@@ -124,7 +131,7 @@
 
   {#if toast}
     <div class="toast" role="status">
-      <span>{toast}</span> · <button onclick={undoToast}>Undo</button>
+      <span>{toast}</span> · <button onclick={() => act({ kind: 'Undo' })}>Undo</button>
     </div>
   {/if}
 </Shell>
