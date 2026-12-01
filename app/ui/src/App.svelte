@@ -4,11 +4,15 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { chooseStart, openGame, send } from './lib/api'
+  import ActionList from './lib/ActionList.svelte'
+  import type { ActionRow } from './lib/bindings/ActionRow'
   import type { Intent } from './lib/bindings/Intent'
   import type { KeyView } from './lib/bindings/KeyView'
   import type { Start } from './lib/bindings/Start'
   import type { ViewModel } from './lib/bindings/ViewModel'
+  import { mouseCapture, wheelCapture } from './lib/capture'
   import { createDrag, keyAt } from './lib/drag'
+  import { assign, routeKey } from './lib/keys'
   import Keyboard from './lib/Keyboard.svelte'
   import Settings from './lib/Settings.svelte'
   import Shell, { type Mode, type Screen } from './lib/Shell.svelte'
@@ -80,16 +84,34 @@
     },
   })
 
-  function onkeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape') return drag.cancel()
-    if (!e.ctrlKey || !vm || screen !== 'games') return
-    const t = e.target as HTMLElement | null
-    if (t?.closest('input, textarea, [contenteditable]')) return
-    const k = e.key.toLowerCase()
-    if (k === 'z' && vm.can_undo) act({ kind: 'Undo' })
-    else if (k === 'y' && vm.can_redo) act({ kind: 'Redo' })
-    else return
-    e.preventDefault()
+  // Assign's capture mode: the target row, while the overlay is up.
+  let capturing = $state<ActionRow | null>(null)
+  let pending: string | null = null
+  let held: string[] = []
+  function startCapture(row: ActionRow) {
+    capturing = row
+    pending = null
+    held = []
+  }
+  function captured(to: string | null) {
+    if (!capturing || to === null) return
+    const row = capturing
+    capturing = null
+    pending = null
+    act(assign(row, to))
+  }
+
+  // Both keydown and keyup: capture takes a lone modifier on release and swallows until all keys are up.
+  function onkey(e: KeyboardEvent) {
+    const r = routeKey({ capturing, pending, held, selected, vm: screen === 'games' ? vm : null }, e)
+    if (r.next) ({ capturing, pending, held } = r.next)
+    if (r.prevent) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    if (r.action === 'cancel' || r.action === 'deselect') drag.cancel()
+    if (r.action === 'deselect') selected = null
+    if (r.intent) act(r.intent)
   }
 
   // Mouse4/5 would navigate the webview back/forward.
@@ -97,13 +119,17 @@
 </script>
 
 <svelte:window
-  {onkeydown}
+  onkeydowncapture={onkey}
+  onkeyupcapture={onkey}
   onmouseup={noNav}
   onauxclick={noNav}
   onpointermove={drag.move}
   onpointerup={drag.up}
   onpointercancel={drag.cancel}
-  onblur={drag.cancel}
+  onblur={() => {
+    drag.cancel()
+    held = [] // keyups are lost while the window is unfocused
+  }}
 />
 
 <Shell bind:screen bind:mode {vm} {act}>
@@ -129,8 +155,54 @@
       onpick={(...a) => mode === 'edit' && drag.down(...a)}
       onfix={(context, command, to) => mode === 'edit' && act({ kind: 'Move', context, command, from: null, to, swap: false })}
     />
+    <ActionList {vm} {mode} bind:selected onassign={startCapture} onpick={(row, to) => act(assign(row, to))} />
   {:else if !error}
     <p>Loading…</p>
+  {/if}
+
+  {#if capturing}
+    <!-- Every key goes to the window handler; this overlay takes the mouse buttons and wheel. -->
+    <div
+      class="capture"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Assign {capturing.label}"
+      tabindex="-1"
+      onmousedown={(e) => {
+        e.preventDefault()
+        if (e.button !== 2) captured(mouseCapture(e.button))
+      }}
+      onwheel={(e) => {
+        e.preventDefault()
+        captured(wheelCapture(e.deltaY))
+      }}
+      oncontextmenu={(e) => {
+        // Right button is taken here: on Windows contextmenu fires after mouseup, so capturing on
+        // mousedown would drop the overlay first and let the webview menu open.
+        e.preventDefault()
+        captured(mouseCapture(2))
+      }}
+      onauxclick={(e) => e.preventDefault()}
+    >
+      <div>
+        <p aria-live="assertive">Assign <strong>{capturing.label}</strong>: press a key, click a mouse button, or Esc</p>
+        <!-- Its own events stop here, so they are never captured as Mouse1 or Mouse2. -->
+        <button
+          onmousedown={(e) => e.stopPropagation()}
+          oncontextmenu={(e) => {
+            e.stopPropagation()
+            e.preventDefault()
+          }}
+          onclick={(e) => {
+            e.stopPropagation()
+            capturing = null
+            pending = null
+          }}
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
   {/if}
 
   {#if toast}
@@ -141,6 +213,16 @@
 </Shell>
 
 <style>
+  .capture {
+    position: fixed;
+    inset: 0;
+    z-index: 6;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--bg) 80%, transparent);
+    font-size: 1.2rem;
+    text-align: center;
+  }
   .toast {
     position: fixed;
     bottom: 1.5rem;
