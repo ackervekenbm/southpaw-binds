@@ -12,7 +12,22 @@ pub struct GameState {
     /// Authoritative file per Steam account id (the old single-path `authoritative` key is ignored).
     #[serde(default)]
     pub authoritative_files: BTreeMap<u32, PathBuf>,
-    pub last_apply: Option<LastApply>,
+    /// Last apply per Steam account id.
+    #[serde(default)]
+    pub last_applies: BTreeMap<u32, LastApply>,
+    /// Milestone 0's single last apply: read only, moved into `last_applies` by `load_state`.
+    #[serde(default, skip_serializing)]
+    last_apply: Option<LastApply>,
+}
+
+/// The account id in a `.../userdata/<id>/...` path, with `/` or `\` separators.
+fn account_of(path: &Path) -> Option<u32> {
+    let s = path.to_string_lossy();
+    let parts: Vec<&str> = s.split(['/', '\\']).collect();
+    parts
+        .windows(2)
+        .find(|w| w[0].eq_ignore_ascii_case("userdata"))
+        .and_then(|w| w[1].parse().ok())
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -36,7 +51,17 @@ fn state_path(data_dir: &Path, game_id: &str) -> PathBuf {
 /// Default if no state file exists; malformed JSON is an error, never silently defaulted.
 pub fn load_state(data_dir: &Path, game_id: &str) -> Result<GameState, SafetyError> {
     match std::fs::read_to_string(state_path(data_dir, game_id)) {
-        Ok(s) => serde_json::from_str(&s).map_err(|e| SafetyError::Json(e.to_string())),
+        Ok(s) => {
+            let mut st: GameState =
+                serde_json::from_str(&s).map_err(|e| SafetyError::Json(e.to_string()))?;
+            // A newer per-account entry wins; an old one outside any userdata/<id>/ is dropped.
+            if let Some(la) = st.last_apply.take() {
+                if let Some(id) = account_of(&la.path) {
+                    st.last_applies.entry(id).or_insert(la);
+                }
+            }
+            Ok(st)
+        }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(GameState::default()),
         Err(e) => Err(e.into()),
     }
@@ -126,11 +151,15 @@ mod tests {
         assert_eq!(load_state(d.path(), "g").unwrap(), GameState::default());
         let s = GameState {
             authoritative_files: BTreeMap::from([(42, PathBuf::from("/x/y"))]),
-            last_apply: Some(LastApply {
-                backup_id: "1".into(),
-                path: "/x/y".into(),
-                written: set("W"),
-            }),
+            last_applies: BTreeMap::from([(
+                42,
+                LastApply {
+                    backup_id: "1".into(),
+                    path: "/x/y".into(),
+                    written: set("W"),
+                },
+            )]),
+            ..GameState::default()
         };
         save_state(d.path(), "g", &s).unwrap();
         assert_eq!(load_state(d.path(), "g").unwrap(), s);
@@ -141,5 +170,45 @@ mod tests {
             load_state(d.path(), "g"),
             Err(crate::safety::SafetyError::Json(_))
         ));
+    }
+    #[test]
+    fn old_state_last_apply_migrates_to_its_account() {
+        let d = tempfile::tempdir().unwrap();
+        let file = d.path().join("games/g/state.json");
+        let la = |path: &str| LastApply {
+            backup_id: "1".into(),
+            path: path.into(),
+            written: set("W"),
+        };
+        for (path, account) in [
+            (
+                r"C:\Program Files (x86)\Steam\userdata\42\730\local\cfg\k.vcfg",
+                Some(42),
+            ),
+            (
+                "/home/me/.steam/steam/userdata/43/730/local/cfg/k.vcfg",
+                Some(43),
+            ),
+            ("/somewhere/else/k.vcfg", None),
+        ] {
+            let old = serde_json::json!({
+                "authoritative_files": {},
+                "last_apply": serde_json::to_value(la(path)).unwrap(),
+            });
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(&file, old.to_string()).unwrap();
+            let s = load_state(d.path(), "g").unwrap();
+            match account {
+                Some(id) => {
+                    assert_eq!(s.last_applies.len(), 1, "{path}");
+                    assert_eq!(s.last_applies[&id], la(path));
+                }
+                None => assert!(s.last_applies.is_empty(), "{path}"),
+            }
+            save_state(d.path(), "g", &s).unwrap();
+            let raw = std::fs::read_to_string(&file).unwrap();
+            assert!(!raw.contains("\"last_apply\""), "{raw}");
+            assert_eq!(load_state(d.path(), "g").unwrap(), s);
+        }
     }
 }

@@ -54,6 +54,18 @@ impl Env {
             .path()
             .join("userdata/42/730/local/cfg/cs2_user_keys_0_slot0.vcfg_lastclouded")
     }
+    /// The game's defaults file in the install dir.
+    pub fn defaults_file(&self) -> PathBuf {
+        self.root
+            .path()
+            .join("steamapps/common/CS/game/csgo/cfg/user_keys_default.vcfg")
+    }
+    /// Where the user's autoexec.cfg would be (not written by default).
+    pub fn autoexec(&self) -> PathBuf {
+        self.root
+            .path()
+            .join("steamapps/common/CS/game/csgo/cfg/autoexec.cfg")
+    }
     pub fn w(&self, p: &Path, s: &str) {
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
         std::fs::write(p, s).unwrap();

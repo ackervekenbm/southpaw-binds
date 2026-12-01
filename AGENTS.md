@@ -26,8 +26,8 @@ member, so plain `cargo` commands build and test only it) and the desktop app
 | `src/formats/` | Lossless parsers/writers (`kv1.rs` tokenizer, `source2_vcfg.rs`) |
 | `src/discover/` | Steam root, accounts (`loginusers.vdf`), libraries |
 | `src/platform/` | Path templates, process guard, the `/mnt/` write refusal |
-| `src/safety/` | Backups + manifest, atomic write, apply/restore with verify and rollback, state |
-| `src/cs2.rs` | CS2 glue used by the CLI and the app |
+| `src/safety/` | Backups + manifest, atomic write, apply/restore with verify and rollback (process guard injected), state (authoritative file and last apply per account) |
+| `src/cs2.rs`, `src/cs2/preview.rs` | CS2 glue used by the CLI and the app: environment, plan, and the one apply path (`preview` → `apply_desired`, which records the last apply per account) |
 | `src/bin/southpaw.rs` | The CLI |
 | `definitions/` | Embedded profile presets and game definitions |
 | `docs/games/` | Verified facts per game (file locations, sync behaviour, quirks) |

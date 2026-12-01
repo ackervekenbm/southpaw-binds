@@ -386,6 +386,11 @@ impl Session {
         self.remap.as_ref().map_or(0, |r| r.displaced.len())
     }
 
+    /// The Fresh start's translation; None for Keep.
+    pub fn remap(&self) -> Option<&Remap> {
+        self.remap.as_ref()
+    }
+
     pub fn overrides(&self) -> &Overrides {
         &self.overrides
     }
