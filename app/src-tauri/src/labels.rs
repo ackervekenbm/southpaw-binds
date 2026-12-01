@@ -72,23 +72,29 @@ pub fn keycap_labels() -> BTreeMap<String, String> {
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetKeyboardLayout, MapVirtualKeyExW, ToUnicodeEx, MAPVK_VSC_TO_VK_EX,
     };
+    // Bit 2: leave the keyboard state alone (Windows 10 1607+; older ones ignore it).
+    const NO_STATE_CHANGE: u32 = 4;
     let state = [0u8; 256];
     let mut out = BTreeMap::new();
     // SAFETY: plain user32 calls with valid buffers.
     unsafe {
         let hkl = GetKeyboardLayout(0);
-        for (key, scan) in all_keys().iter().filter_map(|k| Some((k, scan_code(k)?))) {
+        // Digits keep their digit legend: CS2 names them 1–0, and AZERTY keycaps print the
+        // digits too, though unshifted they type & é " …
+        let keys = all_keys().iter().filter(|k| !k.starts_with("Digit"));
+        for (key, scan) in keys.filter_map(|k| Some((k, scan_code(k)?))) {
             let vk = MapVirtualKeyExW(scan.into(), MAPVK_VSC_TO_VK_EX, Some(hkl));
             if vk == 0 {
                 continue;
             }
             let mut buf = [0u16; 8];
-            let n = ToUnicodeEx(vk, scan.into(), &state, &mut buf, 0, Some(hkl));
+            let to_unicode =
+                |b: &mut [u16]| ToUnicodeEx(vk, scan.into(), &state, b, NO_STATE_CHANGE, Some(hkl));
+            let n = to_unicode(&mut buf);
             let len = if n < 0 {
                 // A dead key (^, ´ …): buf holds the accent itself. Press it again to clear
                 // the dead-key state, or it would combine with the next key we look up.
-                let mut scratch = [0u16; 8];
-                ToUnicodeEx(vk, scan.into(), &state, &mut scratch, 0, Some(hkl));
+                to_unicode(&mut [0u16; 8]);
                 1
             } else {
                 n as usize
@@ -151,10 +157,14 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn key_a_gets_a_letter_from_the_os_layout() {
-        // "A" on QWERTY, "Q" on AZERTY: any single uppercase letter.
-        let labels = keycap_labels();
-        let a = &labels["KeyA"];
-        assert_eq!(a.chars().count(), 1, "{a:?}");
-        assert!(a.chars().all(char::is_uppercase), "{a:?}");
+        // "A" on QWERTY, "Q" on AZERTY, something else elsewhere: one character, if any.
+        if let Some(a) = keycap_labels().get("KeyA") {
+            assert_eq!(a.chars().count(), 1, "{a:?}");
+        }
+    }
+
+    #[test]
+    fn os_map_never_has_digit_keys() {
+        assert!(keycap_labels().keys().all(|k| !k.starts_with("Digit")));
     }
 }
