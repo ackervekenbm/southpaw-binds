@@ -1,21 +1,25 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! CS2 glue: resolves the Steam environment and plans binding changes. No CLI parsing here.
+//! CS2 glue: resolves the Steam environment, plans binding changes, previews and applies them.
+//! No CLI parsing here.
 use crate::discover::steam::DiscoverError::{AccountNotFound, AmbiguousAccount};
 use crate::discover::steam::{
     find_app_dir, parse_libraryfolders, parse_loginusers, pick_account, steam_root, PickedBy,
 };
-use crate::formats::source2_vcfg::{read_bindings, write_bindings, Vcfg};
+use crate::editor::{Overrides, Session, Start};
+use crate::formats::source2_vcfg::{read_bindings, Vcfg};
 use crate::game::{Defaults, FileRole, GameDef};
 use crate::model::{diff, BindingSet, Change};
 use crate::platform::paths::{resolve, PathContext};
 use crate::profile::Profile;
-use crate::remap::{translate, Remap};
+use crate::remap::Remap;
 use crate::safety::state::load_state;
 use anyhow::{anyhow, bail, Context, Result};
-use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
+
+mod preview;
+pub use preview::{apply_desired, preview, preview_file, DiffRow, Preview, PreviewWarning};
 
 pub struct Cs2Env {
     pub game: GameDef,
@@ -24,19 +28,11 @@ pub struct Cs2Env {
     pub picked_by: PickedBy,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Start {
-    Fresh,
-    Keep,
-}
-
 pub struct Plan {
     pub current: BindingSet,
     pub desired: BindingSet,
     pub changes: Vec<Change>,
     pub remap: Option<Remap>,
-    pub new_text: String,
-    pub read_sha: String,
 }
 
 pub fn env(
@@ -132,18 +128,20 @@ pub fn plan(
     file: &Path,
     sets: &[(crate::keys::KeyId, String)],
 ) -> Result<Plan> {
-    let text =
-        std::fs::read_to_string(file).with_context(|| format!("cannot read {}", file.display()))?;
-    let read_sha = hex::encode(Sha256::digest(text.as_bytes()));
-    let mut vcfg = Vcfg::parse(text)?;
-    let current = read_bindings(&vcfg, &e.game);
-    let (mut desired, remap) = match start {
-        Start::Keep => (current.clone(), None),
-        Start::Fresh => {
-            let r = translate(&defaults(e)?, profile, &e.game);
-            (r.bindings.clone(), Some(r))
-        }
+    let current = current(e, file)?;
+    // Keep never looks at the defaults, so it works without the defaults file.
+    let defaults = match start {
+        Start::Fresh => defaults(e)?,
+        Start::Keep => BindingSet::default(),
     };
+    let s = Session::new(
+        e.game.clone(),
+        profile.clone(),
+        defaults,
+        current.clone(),
+        Overrides::new(start),
+    );
+    let mut desired = s.desired().clone();
     for (k, cmd) in sets {
         let k = crate::model::BindKey::Known(k.clone());
         if cmd.is_empty() {
@@ -152,13 +150,10 @@ pub fn plan(
             desired.insert("default", k, cmd.clone());
         }
     }
-    write_bindings(&mut vcfg, &e.game, &desired)?;
     Ok(Plan {
         changes: diff(&current, &desired),
         current,
         desired,
-        remap,
-        new_text: vcfg.text().to_string(),
-        read_sha,
+        remap: s.remap().cloned(),
     })
 }

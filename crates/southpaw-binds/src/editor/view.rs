@@ -97,7 +97,7 @@ pub struct ViewModel {
     pub can_redo: bool,
 }
 
-fn key_str(k: &BindKey) -> String {
+pub(crate) fn key_str(k: &BindKey) -> String {
     match k {
         BindKey::Known(k) => k.as_str().to_string(),
         BindKey::Raw(r) => format!("raw:{r}"),

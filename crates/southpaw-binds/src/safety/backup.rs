@@ -23,7 +23,8 @@ pub struct BackedUpFile {
     pub sha256: Option<String>,
 }
 
-fn game_dir(data_dir: &Path, game_id: &str) -> PathBuf {
+/// Where a game's backups live.
+pub fn game_dir(data_dir: &Path, game_id: &str) -> PathBuf {
     data_dir.join("backups").join(game_id)
 }
 
