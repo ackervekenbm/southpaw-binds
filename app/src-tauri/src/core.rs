@@ -184,7 +184,14 @@ impl AppCore {
                 swap,
             } => {
                 let from = from.as_deref().map(key).transpose()?;
-                s.move_command(&context, &command, from, key(&to)?, swap)
+                let to = key(&to)?;
+                let moved = s.move_command(&context, &command, from.clone(), to.clone(), swap);
+                if !moved {
+                    if let Some(why) = s.move_refusal(&context, &command, from.as_ref(), &to) {
+                        return Err(why);
+                    }
+                }
+                moved
             }
             Intent::Clear { context, key: k } => s.clear(&context, key(&k)?),
             Intent::Accept { context, key: k } => s.accept(&context, key(&k)?),
@@ -271,6 +278,31 @@ mod tests {
         let o = store::load(&saved(&e)).unwrap().unwrap();
         assert_eq!(o.start, Start::Fresh);
         assert_eq!(o.ops.len(), 2);
+    }
+
+    #[test]
+    fn refused_move_reports_why() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.open(None).unwrap();
+        c.start(Start::Keep).unwrap();
+        let err = c
+            .intent(Intent::Move {
+                context: "default".into(),
+                command: "+jump".into(),
+                from: Some("F7".into()),
+                to: "F6".into(),
+                swap: false,
+            })
+            .err()
+            .unwrap();
+        assert!(err.starts_with("F7 no longer holds "), "{err}");
+        // Already on the target: a genuine no-op, not an error.
+        let mut same = jump_to_f6();
+        if let Intent::Move { to, .. } = &mut same {
+            *to = "Space".into();
+        }
+        assert!(c.intent(same).is_ok());
     }
 
     #[test]
