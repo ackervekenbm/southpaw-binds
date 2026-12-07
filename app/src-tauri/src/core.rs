@@ -524,8 +524,12 @@ impl AppCore {
             ),
         };
         // A profile that can't be loaded falls back to the built-in, with a notice.
-        let (profile_slug, profile, why) =
-            profile_store::active(&e.data_dir, &e.game.id, e.ctx.account_id);
+        let profile_store::Active {
+            slug: profile_slug,
+            profile,
+            notice: why,
+            ..
+        } = profile_store::active(&e.data_dir, &e.game.id, e.ctx.account_id);
         let notice = match (notice, why) {
             (Some(a), Some(b)) => Some(format!("{a}\n{b}")),
             (a, b) => a.or(b),
