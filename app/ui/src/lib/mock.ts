@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Browser preview (`npm run dev` outside Tauri): the fresh CS2 view model with the built-in profile, read-only;
-// `?fixture=edited` shows a session with edits; `?fixture=keep` a Keep start with ✦ moves; `?flow=first-run` walks the account pick, start
-// and "Which file counts?" screens first; `?state=reverted` or `?state=changed` shows the revert
-// banner; Backups lists two made-up backups, or none with `?backups=none`; Profiles holds the built-in and one made-up
-// profile, and saves stay in memory. The fixtures are written by Rust tests in view.rs and profile_store.rs.
+// `?fixture=edited` shows a session with edits; `?fixture=keep` a Keep start with ✦ moves; Home lists two made-up accounts: "Lefty" (applied) opens
+// the editor, "Southpaw Alt" (not set up) walks Set up (start, "Which file counts?", the editor with its banner), as every
+// account does with `?flow=first-run`; `?state=reverted` or `?state=changed` shows the revert banner; the facts strip's
+// profile and start changes stay in memory; Backups lists three made-up backups, or none with `?backups=none`; Profiles
+// holds the built-in and one made-up profile, and saves stay in memory. The fixtures are written by Rust tests in
+// view.rs and profile_store.rs.
 
 import type { Applied } from './bindings/Applied'
 import type { BackupView } from './bindings/BackupView'
@@ -18,7 +20,9 @@ import type { IntentResult } from './bindings/IntentResult'
 import type { Opened } from './bindings/Opened'
 import type { PreviewView } from './bindings/PreviewView'
 import type { Restored } from './bindings/Restored'
+import type { GameFacts } from './bindings/GameFacts'
 import type { HomeView } from './bindings/HomeView'
+import type { Start } from './bindings/Start'
 import type { ViewModel } from './bindings/ViewModel'
 import type { WhichFileDone } from './bindings/WhichFileDone'
 import edited from './fixtures/edited.json'
@@ -31,15 +35,18 @@ const fileStates: Record<string, ViewModel['file_state']> = {
   reverted: { kind: 'Reverted', differences: 2 },
   changed: { kind: 'ChangedExternally', differences: 3 },
 }
+const fixture = params.get('fixture') ?? ''
 const vm: ViewModel = {
-  ...(({ edited, keep }[params.get('fixture') ?? ''] ?? fresh) as unknown as ViewModel),
+  ...(({ edited, keep }[fixture] ?? fresh) as unknown as ViewModel),
   file_state: fileStates[params.get('state') ?? ''] ?? null,
 }
+// The open account's facts (made-up); every view the mock returns carries them.
+let facts: GameFacts | null = null
+const view = (): ViewModel => ({ ...vm, facts: facts && { ...facts, ...profileFacts() } })
 const firstRun = params.get('flow') === 'first-run'
 const dir = 'C:\\Program Files (x86)\\Steam\\userdata\\<account>\\730'
 
-// Made-up accounts: never real persona names or ids. Only the first run offers both, so the
-// other previews open the editor straight away.
+// Made-up accounts: never real persona names or ids.
 export const home = async (): Promise<HomeView> => ({
   first_launch: false,
   keyboard: 'ISO',
@@ -51,24 +58,40 @@ export const home = async (): Promise<HomeView> => ({
       installed: true,
       error: null,
       lines: [
-        { account: 1001, persona: 'Lefty', status: { kind: 'SetUp' }, file_state: null },
+        { account: 1001, persona: 'Lefty', status: { kind: 'Applied', at_ms: BigInt(Date.now()) }, file_state: vm.file_state },
         { account: 1002, persona: 'Southpaw Alt', status: { kind: 'NotSetUp' }, file_state: null },
-      ].slice(0, firstRun ? 2 : 1) as HomeView['games'][number]['lines'],
+      ],
     },
   ],
 })
-export async function openGame(): Promise<Opened> {
-  if (!firstRun) return { kind: 'Ready', ...vm }
+export async function openGame(account: number): Promise<Opened> {
+  const lefty = !firstRun && account === 1001
+  facts = {
+    account,
+    persona: account === 1001 ? 'Lefty' : 'Southpaw Alt',
+    file_role: 'primary',
+    file_confirmed: lefty,
+    start: fixture === 'keep' ? 'keep' : 'fresh',
+    profile_slug: '',
+    profile_name: '',
+    follows_default: true,
+    applied: lefty,
+  }
+  pinned = null
+  if (lefty) return { kind: 'Ready', ...view() }
   return { kind: 'NeedsStart', file_confirmed: false }
 }
-export const whichFileFinish = async (): Promise<WhichFileDone> => ({
-  result: { kind: 'Confirmed', path: `${dir}\\local\\cfg\\cs2_user_keys_0_slot0.vcfg`, changed: [] },
-  view: vm,
-})
-export const chooseStart = async (): Promise<IntentResult> => ({ view: vm, error: null })
+export async function whichFileFinish(): Promise<WhichFileDone> {
+  if (facts) facts.file_confirmed = true
+  return { result: { kind: 'Confirmed', path: `${dir}\\local\\cfg\\cs2_user_keys_0_slot0.vcfg`, changed: [] }, view: view() }
+}
+export async function chooseStart(start: Start): Promise<IntentResult> {
+  if (facts) facts.start = start
+  return { view: view(), error: null }
+}
 export async function send(intent: Intent): Promise<IntentResult> {
-  if (intent.kind === 'ImportExternal') return { view: { ...vm, file_state: null }, error: null }
-  if (intent.kind === 'Undo' || intent.kind === 'Redo' || intent.kind === 'AcceptAll') return { view: vm, error: null }
+  if (intent.kind === 'ImportExternal') return { view: { ...view(), file_state: null }, error: null }
+  if (intent.kind === 'Undo' || intent.kind === 'Redo' || intent.kind === 'AcceptAll') return { view: view(), error: null }
   // Rejects with a plain string, like Tauri's invoke, so the banner shows it as-is.
   return Promise.reject('preview mode: edits need the app')
 }
@@ -95,7 +118,7 @@ export function mockPreview(v: ViewModel): PreviewView {
     token: 'preview',
   }
 }
-export const previewApply = async () => mockPreview(vm)
+export const previewApply = async () => mockPreview(view())
 export const apply = (): Promise<Applied> => Promise.reject('preview mode: applying needs the app')
 
 const keys = `${dir}\\local\\cfg\\cs2_user_keys_0_slot0.vcfg`
@@ -128,11 +151,16 @@ const profiles = new Map<string, ProfileView>([
     },
   ],
 ])
-let active = BUILTIN
 let defaultSlug = BUILTIN
+// The open game's own pick; null follows the default.
+let pinned: string | null = null
+const profileFacts = () => {
+  const slug = pinned ?? defaultSlug
+  return { profile_slug: slug, profile_name: profiles.get(slug)?.name ?? slug, follows_default: pinned === null }
+}
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v))
 export const listProfiles = async (): Promise<ProfileSummary[]> =>
-  [...profiles].map(([slug, p]) => ({ slug, name: p.name, builtin: slug === BUILTIN, active: slug === active, default: slug === defaultSlug, error: null }))
+  [...profiles].map(([slug, p]) => ({ slug, name: p.name, builtin: slug === BUILTIN, active: !!facts && slug === (pinned ?? defaultSlug), default: slug === defaultSlug, error: null }))
 export async function getProfile(slug: string): Promise<ProfileView> {
   const p = profiles.get(slug)
   return p ? { ...copy(p), layout: keyboard } : Promise.reject(`no profile ${slug}`)
@@ -152,20 +180,20 @@ export async function duplicateProfile(slug: string, name: string): Promise<stri
 export async function deleteProfile(slug: string): Promise<void> {
   if (slug === BUILTIN) return Promise.reject('the built-in profile is read-only; duplicate it to edit')
   if (slug === defaultSlug) return Promise.reject('This is your default profile; make another profile the default first.')
-  if (slug === active) return Promise.reject('this profile is in use by a game; pick another one there first')
+  if (slug === pinned) return Promise.reject('this profile is in use by a game; pick another one there first')
   profiles.delete(slug)
 }
 export async function setActiveProfile(slug: string): Promise<ViewModel | null> {
-  active = slug
-  return null
+  pinned = slug
+  return facts && view()
 }
 export async function setDefaultProfile(slug: string): Promise<ViewModel | null> {
   defaultSlug = slug
-  return null
+  return facts && pinned === null ? view() : null
 }
 export async function useDefaultProfile(): Promise<ViewModel | null> {
-  active = defaultSlug
-  return null
+  pinned = null
+  return facts && view()
 }
 let keyboard: Layout = 'ISO'
 export async function setKeyboard(layout: Layout): Promise<ViewModel | null> {

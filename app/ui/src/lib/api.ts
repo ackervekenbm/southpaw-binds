@@ -28,14 +28,14 @@ export const preview = !('__TAURI_INTERNALS__' in window)
 export const home = () => (preview ? mock.home() : invoke<HomeView>('home'))
 export const finishFirstLaunch = () => (preview ? Promise.resolve() : invoke<void>('finish_first_launch'))
 export const openGame = (game: string, account: number) =>
-  preview ? mock.openGame() : invoke<Opened>('open_game', { game, account })
+  preview ? mock.openGame(account) : invoke<Opened>('open_game', { game, account })
 export const chooseStart = (start: Start) =>
-  preview ? mock.chooseStart() : invoke<IntentResult>('choose_start', { start })
+  preview ? mock.chooseStart(start) : invoke<IntentResult>('choose_start', { start })
 export const send = (intent: Intent) => (preview ? mock.send(intent) : invoke<IntentResult>('send_intent', { intent }))
 export const previewApply = () => (preview ? mock.previewApply() : invoke<PreviewView>('preview_apply'))
 export const apply = (token: string) => (preview ? mock.apply() : invoke<Applied>('apply', { token }))
 export const restart = (start: Start) =>
-  preview ? mock.chooseStart() : invoke<IntentResult>('restart', { start })
+  preview ? mock.chooseStart(start) : invoke<IntentResult>('restart', { start })
 export const whichFileStart = () => (preview ? Promise.resolve() : invoke<void>('which_file_start'))
 export const whichFileFinish = () => (preview ? mock.whichFileFinish() : invoke<WhichFileDone>('which_file_finish'))
 export const listBackups = () => (preview ? mock.listBackups() : invoke<BackupView[]>('list_backups'))

@@ -85,6 +85,17 @@ button[aria-current='page'] {
   font-size: 1rem;
 }
 
+/* A button that reads as a link, inside a line of text. */
+button.link {
+  font: inherit;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
 /* Follows the pointer during a drag; pointer-events none so hit-testing sees the key below. */
 .drag-ghost {
   position: fixed;
@@ -99,7 +110,7 @@ button[aria-current='page'] {
   font-size: 0.8rem;
 }
 
-/* First-run screens: account picker, start choice, "Which file counts?". */
+/* Set up screens: start choice, "Which file counts?". */
 .first-run {
   max-width: 44rem;
   display: flex;

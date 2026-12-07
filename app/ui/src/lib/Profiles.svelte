@@ -3,7 +3,7 @@
 
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { deleteProfile, duplicateProfile, getProfile, layoutCaps, listProfiles, saveProfile, setActiveProfile, setKeyboard } from './api'
+  import { deleteProfile, duplicateProfile, getProfile, layoutCaps, listProfiles, saveProfile, setDefaultProfile, setKeyboard } from './api'
   import type { Layout } from './bindings/Layout'
   import type { Cap } from './bindings/Cap'
   import type { KeyStatus } from './bindings/KeyStatus'
@@ -15,13 +15,12 @@
   import { keyName } from './labels'
   import { onLayout, problems, shift } from './profile'
 
-  // `gameOpen`: a game and account are open, so a profile can be used for it.
+  // `onview`: the open game's new view, when a change rebuilt it.
   // `dirty`: unsaved edits, for the sidebar's "Discard unsaved profile changes?".
   let {
-    gameOpen,
     onview,
     dirty = $bindable(false),
-  }: { gameOpen: boolean; onview: (v: ViewModel) => void; dirty?: boolean } = $props()
+  }: { onview: (v: ViewModel) => void; dirty?: boolean } = $props()
 
   let list = $state<ProfileSummary[]>([])
   let slug = $state<string | null>(null)
@@ -62,7 +61,7 @@
   }
   async function reload(s?: string) {
     list = await listProfiles()
-    await select(s ?? (list.find((p) => p.active) ?? list[0]).slug)
+    await select(s ?? (list.find((p) => p.default) ?? list[0]).slug)
   }
   onMount(() => guard(() => reload()))
 
@@ -142,10 +141,10 @@
       })
     }
   }
-  const use = () =>
+  const makeDefault = () =>
     guard(async () => {
       if (!slug) return
-      const v = await setActiveProfile(slug)
+      const v = await setDefaultProfile(slug)
       list = await listProfiles()
       if (v) onview(v)
     })
@@ -196,7 +195,7 @@
           <button aria-current={p.slug === slug ? 'true' : undefined} disabled={dirty && p.slug !== slug} onclick={() => guard(() => select(p.slug))}>
             {p.name}
             {#if p.builtin}<span class="tag">built-in</span>{/if}
-            {#if p.active}<span class="tag">active</span>{/if}
+            {#if p.default}<span class="tag">default</span>{/if}
           </button>
           {#if p.error}<small class="bad">{p.error}</small>{/if}
         </li>
@@ -205,12 +204,12 @@
     {#if current}
       <div class="actions">
         <button disabled={dirty || !!current.error} onclick={duplicate}>Duplicate</button>
-        <button class:confirm={deleting} disabled={dirty || current.builtin || current.active} onclick={remove}>
+        <button class:confirm={deleting} disabled={dirty || current.builtin || current.default || current.active} onclick={remove}>
           {deleting ? 'Confirm delete' : 'Delete'}
         </button>
-        <button disabled={dirty || !gameOpen || current.active || !!current.error} onclick={use}>Use for this game</button>
+        <button disabled={dirty || current.default || !!current.error} onclick={makeDefault}>Make default</button>
       </div>
-      {#if dirty}<p class="hint">Save or revert first.</p>{:else if !gameOpen}<p class="hint">Open a game to use a profile for it.</p>{/if}
+      {#if dirty}<p class="hint">Save or revert first.</p>{/if}
     {/if}
   </aside>
 

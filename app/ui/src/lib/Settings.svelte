@@ -2,17 +2,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { Start } from './bindings/Start'
   import { applyTheme, CATEGORIES, loadTheme, saveTheme, THEMES, type ThemeId } from './themes'
 
-  // The game's actions are off until a game is open.
-  let {
-    onrestart,
-    onwhichfile,
-    open,
-  }: { onrestart: (s: Start) => void; onwhichfile: () => void; open: boolean } = $props()
+  // App-wide settings only; the game's own facts live on its page.
   let theme = $state(loadTheme(() => localStorage))
-  let confirming = $state(false)
 
   function pick(id: ThemeId) {
     theme = id
@@ -20,23 +13,6 @@
     applyTheme(id, document.documentElement)
   }
 </script>
-
-<fieldset>
-  <legend>This game</legend>
-  {#if confirming}
-    <p>Start over from a new starting point? Your current edits are kept as a backup copy.</p>
-    <div class="row">
-      <button onclick={() => onrestart('fresh')}>Start fresh from the game's defaults</button>
-      <button onclick={() => onrestart('keep')}>Keep my current bindings</button>
-      <button onclick={() => (confirming = false)}>Cancel</button>
-    </div>
-  {:else}
-    <div class="row">
-      <button disabled={!open} onclick={() => (confirming = true)}>Change starting point…</button>
-      <button disabled={!open} onclick={onwhichfile}>Check which file counts…</button>
-    </div>
-  {/if}
-</fieldset>
 
 <fieldset>
   <legend>Theme</legend>
@@ -58,13 +34,6 @@
     padding: 1rem 1.25rem;
     max-width: 28rem;
     margin-bottom: 1rem;
-  }
-  fieldset p {
-    margin: 0 0 0.8rem;
-  }
-  fieldset .row {
-    flex-wrap: wrap;
-    margin: 0;
   }
   legend {
     padding: 0 0.4rem;

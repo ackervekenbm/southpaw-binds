@@ -28,6 +28,7 @@ to look at.
 
 ## Highlights
 
+- 🏠 **Home.** Your keyboard, your default profile and every installed game, with a line per Steam account. **Set up** a new one: pick Fresh or Keep, and you land in the editor with a note of how many binds will change. **Open** one you set up before.
 - 🎮 **A visual keyboard editor.** Your keyboard and mouse on screen, every action on its key. Drag an action onto another key to move it.
 - 🔀 **Fresh or Keep.** Start from the game's defaults moved to your layout, or keep your current binds and move only what you choose.
 - 💡 **✦ suggestions.** Keys the app would move are marked ✦. Take them one by one, or all at once with **Apply all suggestions**.
@@ -35,17 +36,19 @@ to look at.
 - ⌨️ **Keyboard only, if you like.** In the action list, select a row, press Enter, then press the key you want.
 - 🛟 **Preview & Apply, with backups.** See every change before it's written, and drop any one of them with **Keep as is**. Every apply takes a backup first, and the Backups screen puts your files back.
 - ☁️ **Notices when Steam puts the old binds back.** When you open the app it checks the game's file and offers to re-apply, or to import binds you changed in game.
-- 🪞 **Your layout, not a fixed one.** The built-in profile moves WASD, QERF and the number keys to the right side of the keyboard. Copy that profile to change any key, its fallbacks and where pushed-off actions go, then pick it per game.
+- 🪞 **Your layout, not a fixed one.** The built-in profile moves WASD, QERF and the number keys to the right side of the keyboard. Copy that profile to change any key, its fallbacks and where pushed-off actions go, then make it your default or pick it for one game.
 - 🎨 **Themes.** Neon, and a High Contrast theme with colour-blind-safe colours.
 - 🚦 **Safe by default.** It won't touch your files while the game is running, re-checks a file right before writing it, and verifies the result afterwards.
 
 ## Screenshots
 
-![The editor, Neon theme: CS2's binds moved to the right of the keyboard](docs/screenshots/editor-neon.png)
+![Home: your keyboard and default profile, and CS2 with a line per Steam account](docs/screenshots/home.png)
+
+![The game page, Neon theme: the account, file, start and profile above the editor, CS2's binds moved to the right of the keyboard](docs/screenshots/game-page.png)
 
 ![Preview & Apply: every changed action, from its old key to its new one](docs/screenshots/preview-apply.png)
 
-More: [High Contrast theme](docs/screenshots/editor-high-contrast.png),
+More: [High Contrast theme](docs/screenshots/game-page-high-contrast.png),
 [action list](docs/screenshots/action-list.png),
 [profile editor](docs/screenshots/profiles.png),
 [backups](docs/screenshots/backups.png).
@@ -85,8 +88,8 @@ record of the last sync. Southpaw Binds edits the local file, which is the one
 CS2 reads, and CS2 copies it to the other two when you quit. If a later sync
 puts the old binds back anyway, the app notices the next time you open it and
 offers to re-apply (not after you restore a backup yourself). If you changed binds in game instead, it offers to import
-them. If the app isn't sure which copy CS2 reads, Settings → **Check which file
-counts…** finds out: change one bind in CS2, quit, and it sees which file
+them. If the app isn't sure which copy CS2 reads, the game page says "not confirmed":
+**check** next to it finds out: change one bind in CS2, quit, and it sees which file
 changed. Details: [docs/games/cs2.md](docs/games/cs2.md).
 </details>
 
@@ -105,7 +108,8 @@ would overwrite the file when you quit. It also warns while Steam is running.
 - **Keep** starts from your **current** binds and changes nothing by itself.
   Keys your layout would move are marked ✦, for you to take or leave.
 
-You pick one the first time, and can change it later in Settings.
+You pick one when you set up a game and account, and can change it later on the
+game page (**change** next to "Started fresh" or "Kept my bindings").
 </details>
 
 <details>

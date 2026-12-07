@@ -4,7 +4,6 @@
 <script lang="ts" module>
   import type { ViewModel } from './bindings/ViewModel'
 
-  export type Screen = 'games' | 'profiles' | 'backups' | 'settings'
   export type Mode = 'edit' | 'defaults'
   // Something for "Apply all suggestions" to accept.
   export const hasSuggestions = (vm: ViewModel) =>
@@ -15,22 +14,27 @@
   import type { Snippet } from 'svelte'
   import { preview } from './api'
   import type { Intent } from './bindings/Intent'
+  import { next, type Place } from './places'
 
   let {
-    screen = $bindable(),
+    place = $bindable(),
     mode = $bindable(),
     vm,
     act,
-    previewing,
+    back = null,
+    gameName = null,
     onpreview,
     profileDirty = $bindable(false),
     children,
   }: {
-    screen: Screen
+    place: Place
     mode: Mode
     vm: ViewModel | null
     act: (intent: Intent) => void
-    previewing: boolean
+    /** The game open in memory: a sidebar entry goes back to it. */
+    back?: { label: string; onclick: () => void } | null
+    /** The open game's name, for the header before its view exists (setup). */
+    gameName?: string | null
     onpreview: () => void
     /** The Profiles screen has unsaved edits: leaving it asks first. */
     profileDirty?: boolean
@@ -48,16 +52,28 @@
   }
   $effect(() => () => clearTimeout(timer))
   // Where the user wanted to go while the profile editor had unsaved edits.
-  let leaving = $state<Screen | null>(null)
-  function go(to: Screen) {
-    if (screen === 'profiles' && to !== 'profiles' && profileDirty) leaving = to
-    else screen = to
+  type To = 'home' | 'profiles' | 'backups' | 'settings' | 'back'
+  let leaving = $state<To | null>(null)
+  const goNow = (to: To) => (to === 'back' ? back?.onclick() : (place = next(place, { kind: 'nav', to })))
+  function go(to: To) {
+    if (place.kind === 'profiles' && to !== 'profiles' && profileDirty) leaving = to
+    else goNow(to)
   }
   function discard() {
-    if (leaving) screen = leaving
+    if (leaving) goNow(leaving)
     ;[leaving, profileDirty] = [null, false]
   }
-  let ro = $derived(mode !== 'edit' || previewing)
+  const TITLES: Record<Place['kind'], string> = {
+    'first-launch': 'Welcome',
+    home: 'Home',
+    game: 'Game',
+    profiles: 'Profiles',
+    backups: 'Backups',
+    settings: 'Settings',
+  }
+  // Only the editor panel edits; Preview and the setup steps keep the toolbar off.
+  let away = $derived(place.kind !== 'game' || place.panel !== 'editor')
+  let ro = $derived(mode !== 'edit' || away)
   // Leaving the edit view drops a pending reset confirm.
   $effect(() => {
     if (ro) {
@@ -70,14 +86,12 @@
 <div class="shell">
   <nav aria-label="Main">
     <span class="brand">Southpaw Binds</span>
-    <button aria-current={screen === 'games' ? 'page' : undefined} onclick={() => go('games')}>Games</button>
-    <button aria-current={screen === 'profiles' ? 'page' : undefined} onclick={() => go('profiles')}>
-      Profiles
-    </button>
-    <button aria-current={screen === 'backups' ? 'page' : undefined} onclick={() => go('backups')}>Backups</button>
-    <button aria-current={screen === 'settings' ? 'page' : undefined} onclick={() => go('settings')}>
-      Settings
-    </button>
+    {#if back && place.kind !== 'game'}
+      <button class="back" onclick={() => go('back')}>← {back.label}</button>
+    {/if}
+    {#each [['home', 'Home'], ['profiles', 'Profiles'], ['backups', 'Backups'], ['settings', 'Settings']] as const as [to, name] (to)}
+      <button aria-current={place.kind === to ? 'page' : undefined} onclick={() => go(to)}>{name}</button>
+    {/each}
     {#if leaving}
       <div class="leave" role="alertdialog" aria-label="Unsaved profile changes">
         <p>Discard unsaved profile changes?</p>
@@ -88,13 +102,7 @@
   </nav>
 
   <header>
-    {#if screen === 'settings'}
-      <h1>Settings</h1>
-    {:else if screen === 'backups'}
-      <h1>Backups</h1>
-    {:else if screen === 'profiles'}
-      <h1>Profiles</h1>
-    {:else if vm}
+    {#if place.kind === 'game' && vm}
       <h1>{vm.game_name}</h1>
       <span class="summary">
         {vm.summary.changed} changed · {vm.summary.displaced} displaced · {vm.summary.in_tray} in tray
@@ -110,7 +118,7 @@
       </button>
       <button
         aria-pressed={mode === 'defaults'}
-        disabled={previewing}
+        disabled={away}
         onclick={() => (mode = mode === 'defaults' ? 'edit' : 'defaults')}
       >
         Show game defaults
@@ -119,15 +127,12 @@
       <button
         class="primary"
         disabled={ro}
-        onclick={() => {
-          screen = 'games'
-          onpreview()
-        }}
+        onclick={onpreview}
       >
         Preview &amp; Apply
       </button>
     {:else}
-      <h1>Games</h1>
+      <h1>{place.kind === 'game' ? (gameName ?? TITLES.game) : TITLES[place.kind]}</h1>
     {/if}
     {#if preview}<span class="tag">Preview — read-only</span>{/if}
   </header>
@@ -155,6 +160,10 @@
     text-align: left;
     border-color: transparent;
     background: none;
+  }
+  .back {
+    color: var(--accent);
+    margin-bottom: 0.4rem;
   }
   .brand {
     font-weight: 700;
