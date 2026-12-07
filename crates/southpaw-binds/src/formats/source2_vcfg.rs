@@ -14,6 +14,9 @@ pub struct Vcfg {
     entries: Vec<(String, Range<usize>, String, Range<usize>)>,
     /// Bytes strictly between the bindings braces.
     inner: Range<usize>,
+    /// The file was an empty root (`"config" { }`, a never-customised account): `text` has an
+    /// empty bindings block added, and the game's defaults apply.
+    empty: bool,
 }
 
 fn syn(t: &Token, msg: &str) -> FormatError {
@@ -40,6 +43,18 @@ impl Vcfg {
         let mut found = None;
         while let Some(t) = toks.get(i) {
             match &t.kind {
+                TokenKind::Close if i == 2 => {
+                    // Empty root: add an empty bindings block right after its opening brace.
+                    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+                    let mut t = text.clone();
+                    t.insert_str(
+                        toks[1].span.end,
+                        &format!("{nl}\t\"bindings\"{nl}\t{{{nl}\t}}"),
+                    );
+                    let mut v = Vcfg::parse(t)?;
+                    v.empty = true;
+                    return Ok(v);
+                }
                 TokenKind::Close => break,
                 TokenKind::Str(k) => {
                     i += 1;
@@ -92,7 +107,13 @@ impl Vcfg {
             inner: toks[o].span.end..toks[c].span.start,
             entries,
             text,
+            empty: false,
         })
+    }
+
+    /// True if the file was an empty root, so it holds the game's defaults.
+    pub fn was_empty(&self) -> bool {
+        self.empty
     }
 
     pub fn text(&self) -> &str {
@@ -257,9 +278,36 @@ mod tests {
         ));
     }
     #[test]
+    fn empty_root_gets_an_empty_bindings_block() {
+        let v = Vcfg::parse(fx("empty_slot.vcfg")).unwrap();
+        assert!(v.was_empty());
+        assert!(v.entries().is_empty());
+        assert_eq!(
+            v.text(),
+            "\"config\"\r\n{\r\n\t\"bindings\"\r\n\t{\r\n\t}\r\n}\r\n"
+        );
+        let v = Vcfg::parse("\"config\"\n{\n}\n".into()).unwrap();
+        assert_eq!(v.text(), "\"config\"\n{\n\t\"bindings\"\n\t{\n\t}\n}\n");
+        assert!(!Vcfg::parse(fx("cs2_user_keys_author.vcfg"))
+            .unwrap()
+            .was_empty());
+    }
+    #[test]
+    fn empty_root_written_like_the_game() {
+        let g = cs2();
+        let mut v = Vcfg::parse(fx("empty_slot.vcfg")).unwrap();
+        let outside = v.outside_bindings();
+        let mut d = BindingSet::default();
+        d.insert(CONTEXT, g.key_from_engine("o"), "+forward".into());
+        write_bindings(&mut v, &g, &d).unwrap();
+        assert!(v.text().contains("\t{\r\n\t\t\"o\"\t\t\"+forward\"\r\n\t}"));
+        assert_eq!(read_bindings(&v, &g), d);
+        assert_eq!(v.outside_bindings(), outside);
+    }
+    #[test]
     fn missing_bindings_block_is_error() {
         assert!(matches!(
-            Vcfg::parse(fx("empty_slot.vcfg")),
+            Vcfg::parse("\"config\"\n{\n\t\"other\"\t\"1\"\n}\n".into()),
             Err(FormatError::NoBindingsBlock)
         ));
     }

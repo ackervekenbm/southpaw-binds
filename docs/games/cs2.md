@@ -12,7 +12,11 @@ against a real Windows install. Account ids are written as `<account>`.
 | Cloud | `<Steam>/userdata/<account>/730/remote/cs2_user_keys.vcfg` | The Steam Cloud copy. LF line endings, same bindings. |
 | Defaults | `<CS2 install>/game/csgo/cfg/user_keys_default.vcfg` | CS2's shipped defaults. Ignore `game/core/cfg/…`, which holds engine debug binds. |
 
-`cs2_user_keys_0_slot1`–`slot3` exist but are empty (`"config" { }`).
+`cs2_user_keys_0_slot1`–`slot3` exist but are empty (`"config" { }`). So is the
+Primary of an account that has never changed a key: it holds the game's defaults.
+Southpaw Binds reads such a file as the defaults and writes a full `bindings` block
+into it, every default key listed as CS2 writes its own file. (Whether CS2 keeps that
+block after a launch still has to be checked on a real PC.)
 
 ## How CS2 treats them
 
