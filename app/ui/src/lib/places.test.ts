@@ -47,6 +47,27 @@ describe('next', () => {
     expect(p).toEqual({ kind: 'first-launch', step: 'profile' });
     expect(next(p, { kind: 'first-launch-done' })).toEqual({ kind: 'home' });
   });
+  it('first launch: Adjust opens Profiles, and Save or Back returns to the profile step', () => {
+    const step: Place = { kind: 'first-launch', step: 'profile' };
+    const p = next(step, { kind: 'nav', to: 'profiles' });
+    expect(p).toEqual({ kind: 'profiles', from: 'first-launch' });
+    expect(next(p, { kind: 'profile-saved' })).toEqual(step);
+    // The first launch can't be left half-way: no other nav, no resume.
+    for (const to of ['home', 'backups', 'settings'] as const) {
+      expect(next(step, { kind: 'nav', to })).toEqual(step);
+      expect(next(p, { kind: 'nav', to })).toEqual(p);
+    }
+    expect(next({ kind: 'first-launch', step: 'keyboard' }, { kind: 'nav', to: 'profiles' })).toEqual({ kind: 'first-launch', step: 'keyboard' });
+    expect(next(p, { kind: 'resume', game: 'cs2', account: 1 })).toEqual(p);
+  });
+  it('first-launch: Home hands a new install over to the keyboard step, nowhere else', () => {
+    expect(next({ kind: 'home' }, { kind: 'first-launch' })).toEqual({ kind: 'first-launch', step: 'keyboard' });
+    expect(next(game('editor'), { kind: 'first-launch' })).toEqual(game('editor'));
+  });
+  it('profile-saved outside the first launch changes nothing', () => {
+    expect(next({ kind: 'profiles' }, { kind: 'profile-saved' })).toEqual({ kind: 'profiles' });
+    expect(next({ kind: 'home' }, { kind: 'profile-saved' })).toEqual({ kind: 'home' });
+  });
   it('back on home stays home', () => {
     expect(next({ kind: 'home' }, { kind: 'back' })).toEqual({ kind: 'home' });
   });

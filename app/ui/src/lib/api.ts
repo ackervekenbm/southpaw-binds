@@ -26,7 +26,7 @@ export const preview = !('__TAURI_INTERNALS__' in window)
 
 // shortcut: the fixture ships in the app bundle too (~36 KB); lazy-import it if size matters.
 export const home = () => (preview ? mock.home() : invoke<HomeView>('home'))
-export const finishFirstLaunch = () => (preview ? Promise.resolve() : invoke<void>('finish_first_launch'))
+export const finishFirstLaunch = () => (preview ? mock.finishFirstLaunch() : invoke<void>('finish_first_launch'))
 export const openGame = (game: string, account: number) =>
   preview ? mock.openGame(account) : invoke<Opened>('open_game', { game, account })
 export const chooseStart = (start: Start) =>

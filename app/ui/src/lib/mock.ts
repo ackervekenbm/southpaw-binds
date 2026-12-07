@@ -7,7 +7,7 @@
 // account does with `?flow=first-run`; `?state=reverted` or `?state=changed` shows the revert banner; the facts strip's
 // profile and start changes stay in memory; Backups lists three made-up backups, or none with `?backups=none`; Profiles
 // holds the built-in and one made-up profile, and saves stay in memory. The fixtures are written by Rust tests in
-// view.rs and profile_store.rs.
+// view.rs and profile_store.rs. `?flow=first-launch` starts on the first launch (keyboard, then profile) until it is finished.
 
 import type { Applied } from './bindings/Applied'
 import type { BackupView } from './bindings/BackupView'
@@ -47,9 +47,13 @@ const firstRun = params.get('flow') === 'first-run'
 const dir = 'C:\\Program Files (x86)\\Steam\\userdata\\<account>\\730'
 
 // Made-up accounts: never real persona names or ids.
+let firstLaunch = params.get('flow') === 'first-launch'
+export async function finishFirstLaunch() {
+  firstLaunch = false
+}
 export const home = async (): Promise<HomeView> => ({
-  first_launch: false,
-  keyboard: 'ISO',
+  first_launch: firstLaunch,
+  keyboard,
   default_profile: (await listProfiles()).find((p) => p.default)!,
   games: [
     {

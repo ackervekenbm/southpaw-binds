@@ -6,7 +6,8 @@ export type Place =
   | { kind: 'first-launch'; step: 'keyboard' | 'profile' }
   | { kind: 'home' }
   | { kind: 'game'; game: string; account: number; panel: Panel; from?: Panel }
-  | { kind: 'profiles' }
+  // `from`: Adjust in the first launch, which Save or Back returns to.
+  | { kind: 'profiles'; from?: 'first-launch' }
   | { kind: 'backups' }
   | { kind: 'settings' }
 export type Event =
@@ -20,15 +21,21 @@ export type Event =
   | { kind: 'home' }
   | { kind: 'nav'; to: 'profiles' | 'backups' | 'settings' | 'home' }
   | { kind: 'check-file' }
+  // Home's first read says the first launch isn't finished.
+  | { kind: 'first-launch' }
   | { kind: 'first-launch-next' }
   | { kind: 'first-launch-done' }
+  | { kind: 'profile-saved' }
+
+// The first launch, including its Adjust detour to Profiles: no leaving it half-way.
+const inFirstLaunch = (p: Place) => p.kind === 'first-launch' || (p.kind === 'profiles' && p.from === 'first-launch')
 
 export function next(p: Place, e: Event): Place {
   switch (e.kind) {
     case 'opened':
       return { kind: 'game', game: e.game, account: e.account, panel: e.ready ? 'editor' : 'setup' }
     case 'resume':
-      return p.kind === 'first-launch' ? p : { kind: 'game', game: e.game, account: e.account, panel: 'editor' }
+      return inFirstLaunch(p) ? p : { kind: 'game', game: e.game, account: e.account, panel: 'editor' }
     case 'started':
       if (p.kind !== 'game') return p
       return e.confirmed ? { ...p, panel: 'editor', from: undefined } : { ...p, panel: 'which-file', from: 'editor' }
@@ -43,10 +50,15 @@ export function next(p: Place, e: Event): Place {
     case 'home':
       return p.kind === 'game' ? { kind: 'home' } : p
     case 'nav':
-      return p.kind === 'first-launch' ? p : { kind: e.to }
+      if (p.kind === 'first-launch' && p.step === 'profile' && e.to === 'profiles') return { kind: 'profiles', from: 'first-launch' }
+      return inFirstLaunch(p) ? p : { kind: e.to }
+    case 'first-launch':
+      return p.kind === 'home' ? { kind: 'first-launch', step: 'keyboard' } : p
     case 'first-launch-next':
       return p.kind === 'first-launch' && p.step === 'keyboard' ? { kind: 'first-launch', step: 'profile' } : p
     case 'first-launch-done':
       return p.kind === 'first-launch' ? { kind: 'home' } : p
+    case 'profile-saved':
+      return p.kind === 'profiles' && p.from === 'first-launch' ? { kind: 'first-launch', step: 'profile' } : p
   }
 }

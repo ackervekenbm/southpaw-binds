@@ -28,6 +28,7 @@ to look at.
 
 ## Highlights
 
+- 👋 **A two-step welcome.** The first time you start it, pick your keyboard (ISO or ANSI), then see where your left-hand keys go on it. **Continue**, or **Adjust** a copy right away.
 - 🏠 **Home.** Your keyboard, your default profile and every installed game, with a line per Steam account. **Set up** a new one: pick Fresh or Keep, and you land in the editor with a note of how many binds will change. **Open** one you set up before.
 - 🎮 **A visual keyboard editor.** Your keyboard and mouse on screen, every action on its key. Drag an action onto another key to move it.
 - 🔀 **Fresh or Keep.** Start from the game's defaults moved to your layout, or keep your current binds and move only what you choose.
@@ -49,6 +50,7 @@ to look at.
 ![Preview & Apply: every changed action, from its old key to its new one](docs/screenshots/preview-apply.png)
 
 More: [High Contrast theme](docs/screenshots/game-page-high-contrast.png),
+[first launch](docs/screenshots/first-launch.png),
 [action list](docs/screenshots/action-list.png),
 [profile editor](docs/screenshots/profiles.png),
 [backups](docs/screenshots/backups.png).
@@ -74,7 +76,8 @@ Everything stays in `%APPDATA%\Southpaw Binds\` on your PC:
 - `games\`: per game, the last apply and, per Steam account, your editor
   changes and the profile you picked for it (none: it follows your default);
 - `profiles\`: your own layout profiles;
-- `app.json`: your keyboard type (ISO or ANSI) and your default profile.
+- `app.json`: your keyboard type (ISO or ANSI), your default profile, and
+  whether you've been through the welcome.
 
 Nothing is sent anywhere.
 
