@@ -152,14 +152,17 @@
   // Home is read fresh on every visit: statuses change with each apply. Until the first launch is
   // finished (a new install), Home hands over to it.
   let homeFailed = $state(false)
+  // No sidebar until the first home() says whether this is the first launch.
+  let booted = $state(false)
   async function loadHome() {
     homeFailed = false
     try {
       homeView = await home()
-      if (homeView.first_launch) place = { kind: 'first-launch', step: 'keyboard' }
+      if (homeView.first_launch) place = next(place, { kind: 'first-launch' })
     } catch (e) {
       ;[error, homeFailed] = [String(e), true]
     }
+    booted = true
   }
   $effect(() => {
     if (place.kind === 'home') loadHome()
@@ -252,6 +255,7 @@
   bind:place
   bind:mode
   bind:profileDirty
+  sidebar={booted}
   {vm}
   {act}
   back={resumable && { label: `${resumable.name} · ${resumable.who}`, onclick: resume }}
@@ -312,6 +316,7 @@
   {:else if place.kind === 'first-launch'}
     <FirstLaunch
       step={place.step}
+      keyboard={homeView?.keyboard ?? null}
       onnext={() => (place = next(place, { kind: 'first-launch-next' }))}
       ondone={() => (place = next(place, { kind: 'first-launch-done' }))}
       onadjust={() => (place = next(place, { kind: 'nav', to: 'profiles' }))}

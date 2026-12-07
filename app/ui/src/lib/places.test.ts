@@ -60,6 +60,10 @@ describe('next', () => {
     expect(next({ kind: 'first-launch', step: 'keyboard' }, { kind: 'nav', to: 'profiles' })).toEqual({ kind: 'first-launch', step: 'keyboard' });
     expect(next(p, { kind: 'resume', game: 'cs2', account: 1 })).toEqual(p);
   });
+  it('first-launch: Home hands a new install over to the keyboard step, nowhere else', () => {
+    expect(next({ kind: 'home' }, { kind: 'first-launch' })).toEqual({ kind: 'first-launch', step: 'keyboard' });
+    expect(next(game('editor'), { kind: 'first-launch' })).toEqual(game('editor'));
+  });
   it('profile-saved outside the first launch changes nothing', () => {
     expect(next({ kind: 'profiles' }, { kind: 'profile-saved' })).toEqual({ kind: 'profiles' });
     expect(next({ kind: 'home' }, { kind: 'profile-saved' })).toEqual({ kind: 'home' });

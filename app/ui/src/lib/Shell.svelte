@@ -25,6 +25,7 @@
     gameName = null,
     onpreview,
     profileDirty = $bindable(false),
+    sidebar = true,
     children,
   }: {
     place: Place
@@ -38,6 +39,8 @@
     onpreview: () => void
     /** The Profiles screen has unsaved edits: leaving it asks first. */
     profileDirty?: boolean
+    /** Off while the app doesn't know yet whether this is the first launch. */
+    sidebar?: boolean
     children: Snippet
   } = $props()
 
@@ -72,7 +75,7 @@
     settings: 'Settings',
   }
   // The first launch (with its Adjust detour to Profiles) has no sidebar: it can't be left half-way.
-  let setup = $derived(place.kind === 'first-launch' || (place.kind === 'profiles' && place.from === 'first-launch'))
+  let setup = $derived(!sidebar || place.kind === 'first-launch' || (place.kind === 'profiles' && place.from === 'first-launch'))
   // Only the editor panel edits; Preview and the setup steps keep the toolbar off.
   let away = $derived(place.kind !== 'game' || place.panel !== 'editor')
   let ro = $derived(mode !== 'edit' || away)

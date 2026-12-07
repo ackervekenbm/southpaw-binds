@@ -10,13 +10,15 @@
   import ProfileKeyboard from './ProfileKeyboard.svelte'
 
   // Before Home, once: the player's keyboard, then the default profile drawn on it.
+  // `keyboard`: the stored one, marked, so a reopen after closing mid-way shows it.
   // `onadjust`: Profiles, which opens on the default profile (the copy Adjust made).
   let {
     step,
+    keyboard = null,
     onnext,
     ondone,
     onadjust,
-  }: { step: 'keyboard' | 'profile'; onnext: () => void; ondone: () => void; onadjust: () => void } = $props()
+  }: { step: 'keyboard' | 'profile'; keyboard?: Layout | null; onnext: () => void; ondone: () => void; onadjust: () => void } = $props()
 
   let error = $state<string | null>(null)
   let busy = $state(false)
@@ -34,7 +36,8 @@
   const LAYOUTS = ['ISO', 'ANSI'] as const
   let caps = $state<Partial<Record<Layout, Cap[]>>>({})
   $effect(() => {
-    for (const l of LAYOUTS) layoutCaps(l).then((c) => (caps[l] = c), (e) => (error = String(e)))
+    if (step === 'keyboard')
+      for (const l of LAYOUTS) layoutCaps(l).then((c) => (caps[l] = c), (e) => (error = String(e)))
   })
   const pick = (l: Layout) => guard(async () => {
     await setKeyboard(l)
@@ -72,8 +75,9 @@
     <p class="hint">ISO has the tall Enter and an extra key next to left Shift.</p>
     <div class="choices">
       {#each LAYOUTS as l (l)}
-        <button class="choice" disabled={busy} onclick={() => pick(l)}>
-          <ProfileKeyboard caps={caps[l] ?? []} maps={[]} scale={5} />
+        <button class="choice" aria-pressed={keyboard === l} disabled={busy} onclick={() => pick(l)}>
+          <!-- Only a picture: its caps' own roles stay out of the button. -->
+          <div aria-hidden="true"><ProfileKeyboard caps={caps[l] ?? []} maps={[]} scale={5} /></div>
           <strong>{l}</strong>
         </button>
       {/each}
@@ -117,6 +121,7 @@
     gap: 0.5rem;
     padding: 0.75rem;
   }
+  .choice[aria-pressed='true'],
   .choice:hover:not(:disabled),
   .choice:focus-visible {
     border-color: var(--accent);

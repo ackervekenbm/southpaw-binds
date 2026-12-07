@@ -21,6 +21,8 @@ export type Event =
   | { kind: 'home' }
   | { kind: 'nav'; to: 'profiles' | 'backups' | 'settings' | 'home' }
   | { kind: 'check-file' }
+  // Home's first read says the first launch isn't finished.
+  | { kind: 'first-launch' }
   | { kind: 'first-launch-next' }
   | { kind: 'first-launch-done' }
   | { kind: 'profile-saved' }
@@ -50,6 +52,8 @@ export function next(p: Place, e: Event): Place {
     case 'nav':
       if (p.kind === 'first-launch' && p.step === 'profile' && e.to === 'profiles') return { kind: 'profiles', from: 'first-launch' }
       return inFirstLaunch(p) ? p : { kind: e.to }
+    case 'first-launch':
+      return p.kind === 'home' ? { kind: 'first-launch', step: 'keyboard' } : p
     case 'first-launch-next':
       return p.kind === 'first-launch' && p.step === 'keyboard' ? { kind: 'first-launch', step: 'profile' } : p
     case 'first-launch-done':
