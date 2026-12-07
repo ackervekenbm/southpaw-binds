@@ -421,31 +421,6 @@ fn kind(w: &PreviewWarning) -> &'static str {
     }
 }
 
-/// The app's own settings, in `<data_dir>/app.json`.
-#[derive(Default, Serialize, Deserialize)]
-struct AppSettings {
-    /// The Steam account last opened.
-    #[serde(default)]
-    account: Option<u32>,
-}
-
-fn settings_path(data_dir: &Path) -> PathBuf {
-    data_dir.join("app.json")
-}
-
-/// A missing or unreadable file means no remembered account: the picker asks again.
-fn load_settings(data_dir: &Path) -> AppSettings {
-    std::fs::read_to_string(settings_path(data_dir))
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default()
-}
-
-fn save_settings(data_dir: &Path, s: &AppSettings) -> std::io::Result<()> {
-    std::fs::create_dir_all(data_dir)?;
-    std::fs::write(settings_path(data_dir), serde_json::to_string(s)?)
-}
-
 fn account_views(users: &[SteamUser], picked: Option<u32>) -> Vec<AccountView> {
     let latest = pick_account(users, None).ok().map(|(u, _)| u.account_id);
     users
@@ -494,7 +469,7 @@ impl AppCore {
         }
     }
 
-    /// Opens CS2 for `account`, else the remembered one, else the only one; with several, offers a pick.
+    /// Opens CS2 for `account`, else the only one; with several, offers a pick.
     pub fn open(&mut self, account: Option<u32>) -> Result<Opened, String> {
         self.flush()?;
         self.game = None;
@@ -506,26 +481,12 @@ impl AppCore {
             .and_then(|r| std::fs::read_to_string(r.join("config/loginusers.vdf")).ok())
             .and_then(|t| parse_loginusers(&t).ok())
             .unwrap_or_default();
-        let account = account.or_else(|| {
-            load_settings(&data_dir)
-                .account
-                .filter(|id| users.iter().any(|u| u.account_id == *id))
-        });
         if account.is_none() && users.len() > 1 {
             return Ok(Opened::PickAccount {
                 accounts: account_views(&users, None),
             });
         }
         let e = cs2::env(self.steam_root.clone(), account, Some(data_dir)).map_err(msg)?;
-        if account.is_some() {
-            // Only saves the user a pick next time, so a failure is not worth an error.
-            let _ = save_settings(
-                &e.data_dir,
-                &AppSettings {
-                    account: Some(e.ctx.account_id),
-                },
-            );
-        }
         // A broken state.json must not lock the user out: open on the Primary file; preview and
         // apply keep refusing with its path.
         let (target, file_confirmed, state_notice) = match load_state(&e.data_dir, &e.game.id) {
@@ -656,11 +617,9 @@ impl AppCore {
         })
     }
 
-    /// Forgets the remembered account, so the next open with several accounts asks again.
+    /// Nothing is remembered any more (removed in a later task), so there is nothing to forget.
     pub fn forget_account(&mut self) -> Result<(), String> {
-        let data_dir = cs2::data_dir_or_default(self.data_dir.clone()).map_err(msg)?;
-        save_settings(&data_dir, &AppSettings::default())
-            .map_err(|x| format!("cannot forget the account: {x}"))
+        Ok(())
     }
 
     /// Step 1 of "Which file counts?": snapshot every candidate file.
@@ -1339,25 +1298,6 @@ mod tests {
             core(&e).open(Some(43)).unwrap(),
             Opened::NeedsStart { .. }
         ));
-    }
-
-    #[test]
-    fn remembered_account_is_used() {
-        let e = Env::new();
-        e.two_accounts();
-        core(&e).open(Some(42)).unwrap();
-        match core(&e).open(None).unwrap() {
-            Opened::NeedsStart { accounts, .. } => {
-                assert_eq!(accounts.iter().find(|a| a.picked).unwrap().id, 42)
-            }
-            _ => panic!("expected NeedsStart"),
-        }
-        let mut c = core(&e);
-        c.forget_account().unwrap();
-        assert_eq!(picker(c.open(None).unwrap()).len(), 2);
-        // A remembered account that is gone asks again.
-        e.w(&e.data.path().join("app.json"), r#"{ "account": 99 }"#);
-        assert_eq!(picker(core(&e).open(None).unwrap()).len(), 2);
     }
 
     fn file_confirmed(o: Opened) -> bool {
