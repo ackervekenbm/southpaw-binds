@@ -2,6 +2,7 @@
 import type { ActionRow } from "./ActionRow";
 import type { Cap } from "./Cap";
 import type { FileStateView } from "./FileStateView";
+import type { GameFacts } from "./GameFacts";
 import type { KeyView } from "./KeyView";
 import type { Layout } from "./Layout";
 import type { Summary } from "./Summary";
@@ -19,4 +20,8 @@ file_state: FileStateView | null,
 /**
  * Set by the app on open: something worth saying that blocks nothing.
  */
-notice: string | null, };
+notice: string | null, 
+/**
+ * Set by the app: the account, file, start and profile the game page shows.
+ */
+facts: GameFacts | null, };

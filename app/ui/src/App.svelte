@@ -3,12 +3,12 @@
 
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { chooseStart, forgetAccount, openGame, restart, send } from './lib/api'
+  import { chooseStart, home, openGame, restart, send } from './lib/api'
   import AccountPicker from './lib/AccountPicker.svelte'
   import ActionList from './lib/ActionList.svelte'
   import Backups from './lib/Backups.svelte'
-  import type { AccountView } from './lib/bindings/AccountView'
   import type { ActionRow } from './lib/bindings/ActionRow'
+  import type { HomeLine } from './lib/bindings/HomeLine'
   import type { Intent } from './lib/bindings/Intent'
   import type { KeyView } from './lib/bindings/KeyView'
   import type { Opened } from './lib/bindings/Opened'
@@ -32,7 +32,7 @@
   let vm = $state<ViewModel | null>(null)
   let needsStart = $state(false)
   // First run: pick an account, then a start, then maybe "Which file counts?", then land on Preview.
-  let accounts = $state<AccountView[] | null>(null)
+  let lines = $state<HomeLine[] | null>(null)
   let fileConfirmed = $state(false)
   let checking = $state(false)
   let firstRun = $state(false)
@@ -102,9 +102,8 @@
 
   // An opened game replaces the whole flow: picker, start screen or editor.
   function show(opened: Opened) {
-    ;[vm, accounts, needsStart, checking, previewing, firstRun, selection, fileStateDismissed] = [null, null, false, false, false, false, null, false]
-    if (opened.kind === 'PickAccount') accounts = opened.accounts
-    else if (opened.kind === 'NeedsStart') {
+    ;[vm, lines, needsStart, checking, previewing, firstRun, selection, fileStateDismissed] = [null, null, false, false, false, false, null, false]
+    if (opened.kind === 'NeedsStart') {
       needsStart = true
       fileConfirmed = opened.file_confirmed
     } else {
@@ -114,10 +113,20 @@
   }
   // Nothing opened: the editor area offers Retry instead of a Loading… that never ends.
   let openFailed = $state(false)
+  // No account given: Home's lines for CS2; one opens straight away, several are offered.
   async function open(account?: number) {
     openFailed = false
     try {
-      show(await openGame(account))
+      if (account === undefined) {
+        const found = (await home()).games[0]?.lines ?? []
+        if (found.length !== 1) {
+          if (found.length) lines = found
+          else [error, openFailed] = ['No Steam account with Counter-Strike 2 was found.', true]
+          return
+        }
+        account = found[0].account
+      }
+      show(await openGame('cs2', account))
     } catch (e) {
       error = String(e)
       openFailed = true
@@ -129,15 +138,6 @@
     await run(() => restart(s))
     if (error) return
     ;[screen, previewing, firstRun, selection] = ['games', false, false, null]
-  }
-  async function switchAccount() {
-    try {
-      await forgetAccount()
-      screen = 'games'
-      await open()
-    } catch (e) {
-      error = String(e)
-    }
   }
 
   const drag = createDrag({
@@ -221,7 +221,6 @@
     <Settings
       open={!!vm && !needsStart}
       onrestart={restartFrom}
-      onswitch={switchAccount}
       onwhichfile={() => ([screen, previewing, checking] = ['games', false, true])}
     />
   {:else if screen === 'profiles'}
@@ -236,8 +235,8 @@
     />
   {:else if screen === 'backups'}
     <Backups onrestored={(r) => r.view && show(r.view)} />
-  {:else if accounts}
-    <AccountPicker {accounts} onpick={open} />
+  {:else if lines}
+    <AccountPicker {lines} onpick={open} />
   {:else if needsStart}
     <StartScreen onstart={start} />
   {:else if vm && checking}

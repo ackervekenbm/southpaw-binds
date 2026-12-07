@@ -2250,5 +2250,6 @@
   "can_undo": true,
   "can_redo": false,
   "file_state": null,
-  "notice": null
+  "notice": null,
+  "facts": null
 }

@@ -4,8 +4,8 @@
 //! The Tauri commands: each locks the AppCore and forwards. Errors are strings the UI shows.
 
 use crate::core::{
-    AppCore, Applied, BackupView, Intent, IntentResult, Opened, PreviewView, ProfileSummary,
-    Restored, WhichFileDone,
+    AppCore, Applied, BackupView, HomeView, Intent, IntentResult, Opened, PreviewView,
+    ProfileSummary, Restored, WhichFileDone,
 };
 use southpaw_binds::editor::{Start, ViewModel};
 use southpaw_binds::keyboard::Cap;
@@ -23,8 +23,18 @@ fn lock<'a>(core: &'a Core<'_>) -> MutexGuard<'a, AppCore> {
 }
 
 #[tauri::command]
-pub fn open_game(core: Core<'_>, account: Option<u32>) -> Result<Opened, String> {
-    lock(&core).open(account)
+pub fn home(core: Core<'_>) -> Result<HomeView, String> {
+    lock(&core).home()
+}
+
+#[tauri::command]
+pub fn finish_first_launch(core: Core<'_>) -> Result<(), String> {
+    lock(&core).finish_first_launch()
+}
+
+#[tauri::command]
+pub fn open_game(core: Core<'_>, game: String, account: u32) -> Result<Opened, String> {
+    lock(&core).open(game, account)
 }
 
 #[tauri::command]
@@ -50,11 +60,6 @@ pub fn apply(core: Core<'_>, token: String) -> Result<Applied, String> {
 #[tauri::command]
 pub fn restart(core: Core<'_>, start: Start) -> Result<IntentResult, String> {
     lock(&core).restart(start)
-}
-
-#[tauri::command]
-pub fn forget_account(core: Core<'_>) -> Result<(), String> {
-    lock(&core).forget_account()
 }
 
 #[tauri::command]
@@ -114,6 +119,21 @@ pub fn delete_profile(core: Core<'_>, slug: String) -> Result<(), String> {
 #[tauri::command]
 pub fn set_active_profile(core: Core<'_>, slug: String) -> Result<Option<ViewModel>, String> {
     lock(&core).set_active_profile(slug)
+}
+
+#[tauri::command]
+pub fn set_default_profile(core: Core<'_>, slug: String) -> Result<Option<ViewModel>, String> {
+    lock(&core).set_default_profile(slug)
+}
+
+#[tauri::command]
+pub fn use_default_profile(core: Core<'_>) -> Result<Option<ViewModel>, String> {
+    lock(&core).use_default_profile()
+}
+
+#[tauri::command]
+pub fn set_keyboard(core: Core<'_>, layout: Layout) -> Result<Option<ViewModel>, String> {
+    lock(&core).set_keyboard(layout)
 }
 
 #[tauri::command]

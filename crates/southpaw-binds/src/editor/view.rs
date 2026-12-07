@@ -101,6 +101,27 @@ pub struct ViewModel {
     pub file_state: Option<FileStateView>,
     /// Set by the app on open: something worth saying that blocks nothing.
     pub notice: Option<String>,
+    /// Set by the app: the account, file, start and profile the game page shows.
+    pub facts: Option<GameFacts>,
+}
+
+/// What the game page says about the open game and account.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
+pub struct GameFacts {
+    pub account: u32,
+    pub persona: Option<String>,
+    /// The file Apply writes: "primary" or "cloud".
+    pub file_role: String,
+    /// The "Which file counts?" check recorded it.
+    pub file_confirmed: bool,
+    pub start: super::Start,
+    pub profile_slug: String,
+    pub profile_name: String,
+    /// No profile was picked for this game: it uses the default.
+    pub follows_default: bool,
+    /// This account has a last apply.
+    pub applied: bool,
 }
 
 /// How the game file compares with the last apply, and how many slots differ from what was written.
@@ -283,6 +304,7 @@ pub fn view(session: &Session, layout: Layout) -> ViewModel {
         can_redo: session.can_redo(),
         file_state: None,
         notice: None,
+        facts: None,
     }
 }
 

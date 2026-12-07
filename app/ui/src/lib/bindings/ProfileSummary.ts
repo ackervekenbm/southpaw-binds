@@ -10,6 +10,10 @@ slug: string, name: string, builtin: boolean,
  */
 active: boolean, 
 /**
+ * Games without a profile of their own use this one.
+ */
+default: boolean, 
+/**
  * Why the file can't be loaded; it can still be deleted.
  */
 error: string | null, };

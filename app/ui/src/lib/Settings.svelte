@@ -8,10 +8,9 @@
   // The game's actions are off until a game is open.
   let {
     onrestart,
-    onswitch,
     onwhichfile,
     open,
-  }: { onrestart: (s: Start) => void; onswitch: () => void; onwhichfile: () => void; open: boolean } = $props()
+  }: { onrestart: (s: Start) => void; onwhichfile: () => void; open: boolean } = $props()
   let theme = $state(loadTheme(() => localStorage))
   let confirming = $state(false)
 
@@ -35,7 +34,6 @@
     <div class="row">
       <button disabled={!open} onclick={() => (confirming = true)}>Change starting point…</button>
       <button disabled={!open} onclick={onwhichfile}>Check which file counts…</button>
-      <button onclick={onswitch}>Switch Steam account…</button>
     </div>
   {/if}
 </fieldset>

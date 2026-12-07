@@ -8,6 +8,7 @@ import { invoke } from '@tauri-apps/api/core'
 import type { Applied } from './bindings/Applied'
 import type { BackupView } from './bindings/BackupView'
 import type { Cap } from './bindings/Cap'
+import type { HomeView } from './bindings/HomeView'
 import type { Intent } from './bindings/Intent'
 import type { IntentResult } from './bindings/IntentResult'
 import type { Opened } from './bindings/Opened'
@@ -24,8 +25,10 @@ import * as mock from './mock'
 export const preview = !('__TAURI_INTERNALS__' in window)
 
 // shortcut: the fixture ships in the app bundle too (~36 KB); lazy-import it if size matters.
-export const openGame = (account?: number) =>
-  preview ? mock.openGame(account) : invoke<Opened>('open_game', { account: account ?? null })
+export const home = () => (preview ? mock.home() : invoke<HomeView>('home'))
+export const finishFirstLaunch = () => (preview ? Promise.resolve() : invoke<void>('finish_first_launch'))
+export const openGame = (game: string, account: number) =>
+  preview ? mock.openGame() : invoke<Opened>('open_game', { game, account })
 export const chooseStart = (start: Start) =>
   preview ? mock.chooseStart() : invoke<IntentResult>('choose_start', { start })
 export const send = (intent: Intent) => (preview ? mock.send(intent) : invoke<IntentResult>('send_intent', { intent }))
@@ -33,7 +36,6 @@ export const previewApply = () => (preview ? mock.previewApply() : invoke<Previe
 export const apply = (token: string) => (preview ? mock.apply() : invoke<Applied>('apply', { token }))
 export const restart = (start: Start) =>
   preview ? mock.chooseStart() : invoke<IntentResult>('restart', { start })
-export const forgetAccount = () => (preview ? Promise.resolve() : invoke<void>('forget_account'))
 export const whichFileStart = () => (preview ? Promise.resolve() : invoke<void>('which_file_start'))
 export const whichFileFinish = () => (preview ? mock.whichFileFinish() : invoke<WhichFileDone>('which_file_finish'))
 export const listBackups = () => (preview ? mock.listBackups() : invoke<BackupView[]>('list_backups'))
@@ -51,6 +53,13 @@ export const deleteProfile = (slug: string) =>
   preview ? mock.deleteProfile(slug) : invoke<void>('delete_profile', { slug })
 export const setActiveProfile = (slug: string) =>
   preview ? mock.setActiveProfile(slug) : invoke<ViewModel | null>('set_active_profile', { slug })
+/** The open game's new view when it follows the default, else null. */
+export const setDefaultProfile = (slug: string) =>
+  preview ? mock.setDefaultProfile(slug) : invoke<ViewModel | null>('set_default_profile', { slug })
+export const useDefaultProfile = () =>
+  preview ? mock.useDefaultProfile() : invoke<ViewModel | null>('use_default_profile')
+export const setKeyboard = (layout: Layout) =>
+  preview ? mock.setKeyboard() : invoke<ViewModel | null>('set_keyboard', { layout })
 export const layoutCaps = (layout: Layout) =>
   preview ? mock.layoutCaps(layout) : invoke<Cap[]>('layout_caps', { layout })
 // Preview mode keeps the US legends.
