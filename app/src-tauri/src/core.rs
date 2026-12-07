@@ -535,6 +535,32 @@ fn key(s: &str) -> Result<BindKey, String> {
     }
 }
 
+/// `app.json` names a keyboard (older ones don't; serde's default hides that).
+fn has_keyboard(data: &Path) -> bool {
+    std::fs::read_to_string(settings::settings_path(data))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .is_some_and(|v| v.get("keyboard").is_some())
+}
+
+/// The keyboard an install from before the app-wide setting used: its default profile's, else
+/// the first profile a game pinned, else ISO.
+fn old_keyboard(data: &Path) -> Layout {
+    let pinned = std::fs::read_dir(data.join("games"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .flat_map(|g| std::fs::read_dir(g.path()).into_iter().flatten().flatten())
+        .filter_map(|a| std::fs::read_to_string(a.path().join("profile.txt")).ok())
+        .map(|t| t.trim().to_string());
+    settings::load(data)
+        .default_profile
+        .into_iter()
+        .chain(pinned)
+        .find_map(|s| profile_store::load(data, &s).ok())
+        .map_or(Layout::Iso, |p| p.physical_layout)
+}
+
 impl AppCore {
     pub fn new(steam_root: Option<PathBuf>, data_dir: Option<PathBuf>) -> AppCore {
         AppCore {
@@ -556,6 +582,9 @@ impl AppCore {
             && std::fs::read_dir(data.join("games")).is_ok_and(|mut d| d.next().is_some())
         {
             st.first_launch_done = true;
+            if !has_keyboard(&data) {
+                st.keyboard = old_keyboard(&data);
+            }
             settings::save(&data, &st).map_err(|x| {
                 format!(
                     "cannot save {}: {x}",
@@ -563,11 +592,19 @@ impl AppCore {
                 )
             })?;
         }
-        let default_profile = self
-            .list_profiles()?
-            .into_iter()
-            .find(|p| p.default)
-            .ok_or("no default profile")?;
+        // An unreadable profiles folder must not keep Home shut: show the built-in, with why.
+        let default_profile = match self.list_profiles() {
+            Ok(l) => l.into_iter().find(|p| p.default),
+            Err(x) => Some(ProfileSummary {
+                slug: profile_store::BUILTIN.into(),
+                name: profile_store::builtin().name,
+                builtin: true,
+                active: false,
+                default: true,
+                error: Some(x),
+            }),
+        }
+        .ok_or("no default profile")?;
         let game = GameDef::from_toml(southpaw_binds::GAME_CS2).map_err(msg)?;
         let installed = cs2::installed(self.steam_root.clone());
         // Home always opens: no Steam or no CS2 is an empty game, anything else is said on it.
@@ -623,9 +660,14 @@ impl AppCore {
         // An unreadable file is reported, never replaced: it holds the user's work.
         let saved = store::load(&path)
             .map_err(|x| format!("cannot read your saved edits in {}: {x}", path.display()))?;
+        // A missing file still opens on the defaults, so its backups stay reachable; preview and
+        // apply refuse, since they read it.
+        let missing = (!target.exists()).then(|| format!("The CS2 keys file for this account is missing ({}). Restore a backup, or start CS2 once to recreate it.", target.display()));
         // Revert detection is a courtesy: no error in it may keep the editor from opening.
         let (fs, notice) = match (state_notice, file_state(&e)) {
             (Some(n), _) => (None, Some(n)),
+            // Nothing to compare: the missing file is the news.
+            _ if missing.is_some() => (None, None),
             (None, Ok(fs)) => (fs, None),
             (None, Err(x)) => (
                 None,
@@ -646,10 +688,14 @@ impl AppCore {
             file_role: role(&e, &target),
             file_confirmed,
             applied,
+            current: if target.exists() {
+                cs2::current(&e, &target).map_err(msg)?
+            } else {
+                cs2::defaults(&e).map_err(msg)?
+            },
             defaults: cs2::defaults(&e).map_err(msg)?,
-            current: cs2::current(&e, &target).map_err(msg)?,
             file_state: fs,
-            notice: join(notice, a.notice),
+            notice: join(missing, join(notice, a.notice)),
             env: e,
             path,
             session: None,
@@ -1078,10 +1124,12 @@ impl AppCore {
             .collect())
     }
 
+    /// The profile, with the player's keyboard as its layout.
     pub fn get_profile(&self, slug: String) -> Result<ProfileView, String> {
-        Ok(profile_view(
-            profile_store::load(&self.data()?, &slug).map_err(msg)?,
-        ))
+        let data = self.data()?;
+        let mut v = profile_view(profile_store::load(&data, &slug).map_err(msg)?);
+        v.layout = settings::load(&data).keyboard;
+        Ok(v)
     }
 
     /// Validates and saves a user profile; when it's the open game's, rebuilds the session and
@@ -1155,6 +1203,9 @@ impl AppCore {
     pub fn use_default_profile(&mut self) -> Result<Option<ViewModel>, String> {
         self.flush()?;
         let g = self.game.as_mut().ok_or("no game is open")?;
+        if g.follows_default {
+            return Ok(g.session.as_ref().map(|s| g.view(s)));
+        }
         let (d, id, acc) = (&g.env.data_dir, &g.env.game.id, g.env.ctx.account_id);
         profile_store::clear_active(d, id, acc).map_err(msg)?;
         let a = profile_store::active(d, id, acc);
@@ -1166,6 +1217,13 @@ impl AppCore {
         self.flush()?;
         let data = self.data()?;
         let mut st = settings::load(&data);
+        if st.keyboard == layout && has_keyboard(&data) {
+            // Nothing changes: keep the session and its undo history.
+            return Ok(self
+                .game
+                .as_ref()
+                .and_then(|g| g.session.as_ref().map(|s| g.view(s))));
+        }
         st.keyboard = layout;
         settings::save(&data, &st).map_err(msg)?;
         Ok(self.game.as_mut().and_then(|g| {
@@ -2555,5 +2613,76 @@ mod tests {
             .as_deref()
             .unwrap()
             .contains("loginusers.vdf"));
+    }
+
+    #[test]
+    fn open_file_missing_account_reaches_backups() {
+        let e = Env::new();
+        applied(&e);
+        std::fs::remove_file(e.primary()).unwrap();
+        let (c, v) = reopen(&e);
+        let n = v.notice.clone().unwrap();
+        assert!(
+            n.contains("keys file for this account is missing")
+                && n.contains("cs2_user_keys_0_slot0.vcfg")
+                && !n.contains("Couldn't check"),
+            "{n}"
+        );
+        assert_eq!(c.list_backups().unwrap().len(), 1);
+        assert!(c.preview().is_err());
+    }
+
+    #[test]
+    fn existing_install_seeds_keyboard_from_profiles() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::Keep).unwrap();
+        let slug = c
+            .duplicate_profile(profile_store::BUILTIN.into(), "Mine".into())
+            .unwrap();
+        let file = e.data.path().join("profiles").join(format!("{slug}.toml"));
+        let t = read(&file);
+        assert!(t.contains("\"ISO\""), "{t}");
+        e.w(&file, &t.replace("\"ISO\"", "\"ANSI\""));
+        c.set_active_profile(slug).unwrap();
+        assert!(!settings::settings_path(e.data.path()).exists());
+        let h = core(&e).home().unwrap();
+        assert_eq!(h.keyboard, Layout::Ansi);
+        assert_eq!(settings::load(e.data.path()).keyboard, Layout::Ansi);
+    }
+
+    #[test]
+    fn unreadable_profiles_still_open_home() {
+        let e = Env::new();
+        e.w(&e.data.path().join("profiles"), "not a folder");
+        let d = core(&e).home().unwrap().default_profile;
+        assert!(d.builtin && d.default && d.error.is_some());
+    }
+
+    #[test]
+    fn unchanged_keyboard_or_default_keeps_undo() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        c.set_keyboard(Layout::Ansi).unwrap();
+        let mut to_f7 = jump_to_f6();
+        if let Intent::Move { to, .. } = &mut to_f7 {
+            *to = "F7".into();
+        }
+        c.intent(to_f7).unwrap();
+        c.intent(Intent::Undo).unwrap();
+        let v = c.set_keyboard(Layout::Ansi).unwrap().unwrap();
+        assert!(v.can_redo && v.notice.is_none());
+        let v = c.use_default_profile().unwrap().unwrap();
+        assert!(v.can_redo && v.notice.is_none());
+    }
+
+    #[test]
+    fn profile_editor_shows_the_keyboard() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.set_keyboard(Layout::Ansi).unwrap();
+        let p = c.get_profile(profile_store::BUILTIN.into()).unwrap();
+        assert_eq!(p.layout, Layout::Ansi);
     }
 }

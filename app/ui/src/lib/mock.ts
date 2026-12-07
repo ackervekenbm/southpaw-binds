@@ -135,7 +135,7 @@ export const listProfiles = async (): Promise<ProfileSummary[]> =>
   [...profiles].map(([slug, p]) => ({ slug, name: p.name, builtin: slug === BUILTIN, active: slug === active, default: slug === defaultSlug, error: null }))
 export async function getProfile(slug: string): Promise<ProfileView> {
   const p = profiles.get(slug)
-  return p ? copy(p) : Promise.reject(`no profile ${slug}`)
+  return p ? { ...copy(p), layout: keyboard } : Promise.reject(`no profile ${slug}`)
 }
 export async function saveProfile(slug: string, edit: ProfileView): Promise<ViewModel | null> {
   if (slug === BUILTIN) return Promise.reject('the built-in profile is read-only; duplicate it to edit')
@@ -151,7 +151,8 @@ export async function duplicateProfile(slug: string, name: string): Promise<stri
 }
 export async function deleteProfile(slug: string): Promise<void> {
   if (slug === BUILTIN) return Promise.reject('the built-in profile is read-only; duplicate it to edit')
-  if (slug === active || slug === defaultSlug) return Promise.reject('this profile is in use by a game; pick another one there first')
+  if (slug === defaultSlug) return Promise.reject('This is your default profile; make another profile the default first.')
+  if (slug === active) return Promise.reject('this profile is in use by a game; pick another one there first')
   profiles.delete(slug)
 }
 export async function setActiveProfile(slug: string): Promise<ViewModel | null> {
@@ -166,5 +167,9 @@ export async function useDefaultProfile(): Promise<ViewModel | null> {
   active = defaultSlug
   return null
 }
-export const setKeyboard = async (): Promise<ViewModel | null> => null
+let keyboard: Layout = 'ISO'
+export async function setKeyboard(layout: Layout): Promise<ViewModel | null> {
+  keyboard = layout
+  return null
+}
 export const layoutCaps = async (layout: Layout): Promise<Cap[]> => (layout === 'ANSI' ? (profile.ansi_caps as Cap[]) : vm.caps)

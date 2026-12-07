@@ -3,7 +3,8 @@
 
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { deleteProfile, duplicateProfile, getProfile, layoutCaps, listProfiles, saveProfile, setActiveProfile } from './api'
+  import { deleteProfile, duplicateProfile, getProfile, layoutCaps, listProfiles, saveProfile, setActiveProfile, setKeyboard } from './api'
+  import type { Layout } from './bindings/Layout'
   import type { Cap } from './bindings/Cap'
   import type { KeyStatus } from './bindings/KeyStatus'
   import type { ProfileSummary } from './bindings/ProfileSummary'
@@ -108,6 +109,14 @@
       if (v) onview(v)
     })
   }
+  // shortcut: the switch sets the player's keyboard (app-wide), not the profile's, until the profile editor drops it.
+  const keyboard = (l: Layout) =>
+    guard(async () => {
+      const v = await setKeyboard(l)
+      if (doc) doc.layout = l
+      if (saved) saved.layout = l
+      if (v) onview(v)
+    })
   function revert() {
     if (saved) doc = clone(saved)
     ;[source, adding] = [null, null]
@@ -209,9 +218,9 @@
     <section class="editor" aria-label="Profile editor">
       <div class="bar">
         <input class="name" aria-label="Profile name" bind:value={doc.name} disabled={ro} />
-        <div class="layout" role="radiogroup" aria-label="Physical layout">
+        <div class="layout" role="radiogroup" aria-label="Your keyboard">
           {#each ['ISO', 'ANSI'] as const as l (l)}
-            <label><input type="radio" name="layout" value={l} bind:group={doc.layout} disabled={ro} /> {l}</label>
+            <label><input type="radio" name="layout" value={l} checked={doc.layout === l} onchange={() => keyboard(l)} /> {l}</label>
           {/each}
         </div>
         {#if ro}

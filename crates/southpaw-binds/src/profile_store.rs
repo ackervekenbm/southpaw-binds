@@ -23,6 +23,8 @@ pub enum ProfileStoreError {
     BadSlug(String),
     #[error("this profile is in use by a game; pick another one there first")]
     InUse,
+    #[error("This is your default profile; make another profile the default first.")]
+    IsDefault,
     #[error("Give the profile a name")]
     NoName,
     #[error(transparent)]
@@ -183,8 +185,13 @@ fn in_use(data_dir: &Path, slug: &str) -> Result<bool> {
 pub fn delete(data_dir: &Path, slug: &str) -> Result<()> {
     let path = path(data_dir, slug)?;
     let is_default = settings::load(data_dir).default_profile.as_deref() == Some(slug);
-    if load(data_dir, slug).is_ok() && (is_default || in_use(data_dir, slug)?) {
-        return Err(ProfileStoreError::InUse);
+    if load(data_dir, slug).is_ok() {
+        if is_default {
+            return Err(ProfileStoreError::IsDefault);
+        }
+        if in_use(data_dir, slug)? {
+            return Err(ProfileStoreError::InUse);
+        }
     }
     Ok(std::fs::remove_file(path)?)
 }
@@ -555,7 +562,7 @@ mod tests {
         set_default(d.path(), &a).unwrap();
         assert!(matches!(
             delete(d.path(), &a),
-            Err(ProfileStoreError::InUse)
+            Err(ProfileStoreError::IsDefault)
         ));
     }
 }

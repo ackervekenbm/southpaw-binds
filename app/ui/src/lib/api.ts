@@ -59,7 +59,7 @@ export const setDefaultProfile = (slug: string) =>
 export const useDefaultProfile = () =>
   preview ? mock.useDefaultProfile() : invoke<ViewModel | null>('use_default_profile')
 export const setKeyboard = (layout: Layout) =>
-  preview ? mock.setKeyboard() : invoke<ViewModel | null>('set_keyboard', { layout })
+  preview ? mock.setKeyboard(layout) : invoke<ViewModel | null>('set_keyboard', { layout })
 export const layoutCaps = (layout: Layout) =>
   preview ? mock.layoutCaps(layout) : invoke<Cap[]>('layout_caps', { layout })
 // Preview mode keeps the US legends.
