@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
-/// The built-in OKL; preset's id. It is never a file, so it can't be saved or deleted.
+/// The built-in preset's id. It is never a file, so it can't be saved or deleted.
 pub const BUILTIN: &str = "builtin:right-hand-okl";
 
 #[derive(Debug, thiserror::Error)]

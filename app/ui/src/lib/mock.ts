@@ -1,7 +1,7 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Browser preview (`npm run dev` outside Tauri): the fresh CS2 + OKL view model, read-only;
+// Browser preview (`npm run dev` outside Tauri): the fresh CS2 view model with the built-in profile, read-only;
 // `?fixture=edited` shows a session with edits; `?fixture=keep` a Keep start with ✦ moves; `?flow=first-run` walks the account pick, start
 // and "Which file counts?" screens first; `?state=reverted` or `?state=changed` shows the revert
 // banner; Backups lists two made-up backups, or none with `?backups=none`; Profiles holds the built-in and one made-up
