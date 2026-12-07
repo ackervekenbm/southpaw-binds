@@ -287,6 +287,38 @@ impl Session {
         self.edit(ops)
     }
 
+    /// Puts `command` back on exactly the keys it has in `current` (the file as it is now):
+    /// its other keys are cleared, and its file keys are set (taking them from whatever holds
+    /// them now). One undoable edit; false if it already matches.
+    pub fn keep_as_is(&mut self, context: &str, command: &str, current: &BindingSet) -> bool {
+        let on = |b: &BindingSet, k: &BindKey| b.get(context, k).is_some_and(|c| c == command);
+        let keys = |b: &BindingSet| -> Vec<BindKey> {
+            b.iter()
+                .filter(|((c, _), v)| c == context && *v == command)
+                .map(|((_, k), _)| k.clone())
+                .collect()
+        };
+        let mut ops: Vec<Op> = keys(&self.desired)
+            .into_iter()
+            .filter(|k| !on(current, k))
+            .map(|key| Op::Clear {
+                context: context.into(),
+                key,
+            })
+            .collect();
+        ops.extend(
+            keys(current)
+                .into_iter()
+                .filter(|k| !on(&self.desired, k))
+                .map(|key| Op::Set {
+                    context: context.into(),
+                    key,
+                    command: command.into(),
+                }),
+        );
+        self.edit(ops)
+    }
+
     pub fn undo(&mut self) -> bool {
         let Some(prev) = self.undo.pop() else {
             return false;
@@ -910,6 +942,21 @@ mod tests {
         assert_eq!(s.desired(), &written);
         assert!(!s.can_undo());
         assert!(!s.import_external(&written, &written));
+    }
+
+    #[test]
+    fn keep_as_is_restores_the_file_keys_in_one_step() {
+        let defaults = parts().2;
+        let mut s = fresh();
+        assert_eq!(at(&s, "KeyO").as_deref(), Some("+forward"));
+        let before = s.desired().clone();
+        assert!(s.keep_as_is(D, "+forward", &defaults));
+        assert_eq!(at(&s, "KeyW").as_deref(), Some("+forward"));
+        assert_ne!(at(&s, "KeyO").as_deref(), Some("+forward"));
+        assert!(!s.keep_as_is(D, "+forward", &defaults));
+        assert!(s.undo());
+        assert_eq!(s.desired(), &before);
+        assert!(!s.can_undo());
     }
 
     fn keep_sug(s: &Session, from: &str) -> Option<String> {

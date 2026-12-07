@@ -39,7 +39,7 @@
   let error = $state<string | null>(null)
   let screen = $state<Screen>('games')
   let mode = $state<Mode>('edit')
-  // The Preview & Apply panel replaces the editor body; no intent is sent while it is open.
+  // The Preview & Apply panel replaces the editor body; only its own buttons send intents.
   let previewing = $state(false)
   let profileDirty = $state(false)
   // The revert banner's ×: until the game is opened again.
@@ -265,6 +265,7 @@
         error = a.error
         firstRun = false
       }}
+      onkeep={mode === 'edit' ? (context, command) => run(() => send({ kind: 'KeepAsIs', context, command })) : null}
       firstRun={firstRun
         ? { inTray: vm.summary.in_tray, suggestions: hasSuggestions(vm), onacceptall: () => run(() => send({ kind: 'AcceptAll' })) }
         : null}

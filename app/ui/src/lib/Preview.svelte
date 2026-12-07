@@ -15,11 +15,14 @@
     onback,
     onapplied,
     onbackups,
+    onkeep = null,
     firstRun = null,
   }: {
     onback: () => void
     onapplied: (a: Applied) => void
     onbackups: () => void
+    // Drops one row: the action keeps the keys it has in the file. Null where edits are off.
+    onkeep?: ((context: string, command: string) => Promise<void>) | null
     // After the first-run flow: the summary line and its two buttons (spec 7).
     firstRun?: { inTray: number; suggestions: boolean; onacceptall: () => Promise<void> } | null
   } = $props()
@@ -117,7 +120,7 @@
       <p class="empty">Nothing to apply — the file already matches</p>
     {:else}
       <table>
-        <thead><tr><th>Action</th><th>From</th><th></th><th>To</th></tr></thead>
+        <thead><tr><th>Action</th><th>From</th><th></th><th>To</th>{#if onkeep}<th></th>{/if}</tr></thead>
         <tbody>
           {#each pv.rows as r (r.context + ' ' + r.command)}
             <tr>
@@ -125,6 +128,22 @@
               <td>{#each r.from as k (k)}<kbd>{name(k)}</kbd>{:else}<span class="none">unbound</span>{/each}</td>
               <td aria-hidden="true">→</td>
               <td>{#each r.to as k (k)}<kbd>{name(k)}</kbd>{:else}<span class="none">unbound</span>{/each}</td>
+              {#if onkeep}
+                {@const keep = onkeep}
+                <td>
+                  <button
+                    disabled={busy}
+                    aria-label="Keep {r.label} as is"
+                    title="Drop this change: {r.label} keeps the keys it has now"
+                    onclick={async () => {
+                      busy = true
+                      await keep(r.context, r.command)
+                      await load()
+                      busy = false
+                    }}>Keep as is</button
+                  >
+                </td>
+              {/if}
             </tr>
           {/each}
         </tbody>

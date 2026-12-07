@@ -78,6 +78,11 @@ pub enum Intent {
     /// Takes over the bindings changed in game since the last apply; refused unless the file
     /// is ChangedExternally.
     ImportExternal,
+    /// Drops one Preview row: the action gets back the keys it has in the file now.
+    KeepAsIs {
+        context: String,
+        command: String,
+    },
 }
 
 /// The view after a change, with the error if saving the edits failed: the change itself stands.
@@ -726,6 +731,14 @@ impl AppCore {
                 // Undoing the import doesn't bring the banner back: the file still holds the in-game bindings.
                 g.file_state = None;
                 s.import_external(&current, &la.written)
+            }
+            Intent::KeepAsIs { context, command } => {
+                let file = cs2::target_file(&g.env).map_err(msg)?;
+                s.keep_as_is(
+                    &context,
+                    &command,
+                    &cs2::current(&g.env, &file).map_err(msg)?,
+                )
             }
         };
         let error = save(&g.path, &mut g.dirty, s, changed);
@@ -1654,6 +1667,34 @@ mod tests {
 
     fn read(p: &std::path::Path) -> String {
         std::fs::read_to_string(p).unwrap()
+    }
+
+    #[test]
+    fn keep_as_is_drops_a_preview_row() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        assert!(c
+            .preview()
+            .unwrap()
+            .rows
+            .iter()
+            .any(|r| r.command == "+jump"));
+        let r = c
+            .intent(Intent::KeepAsIs {
+                context: "default".into(),
+                command: "+jump".into(),
+            })
+            .unwrap();
+        assert_eq!(r.error, None);
+        assert_eq!(command_on(&r.view, "Space").as_deref(), Some("+jump"));
+        assert!(c.preview().unwrap().rows.is_empty());
+        assert!(c.intent(Intent::Undo).is_ok());
+        assert!(c
+            .preview()
+            .unwrap()
+            .rows
+            .iter()
+            .any(|r| r.command == "+jump"));
     }
 
     #[test]
