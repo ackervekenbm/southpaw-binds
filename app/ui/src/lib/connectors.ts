@@ -25,11 +25,11 @@ export function connector(vm: ViewModel, context: string, command: string): { fr
 }
 
 /** A profile's lines: each source key to its first target; self-mappings and keys not drawn are skipped. */
-export function profileLines(caps: Cap[], maps: ProfileMap[]): { from: Point; to: Point; source: string }[] {
+export function profileLines(caps: Cap[], maps: ProfileMap[]): { from: Point; to: Point; source: string; target: string }[] {
   const cap = (key: string | undefined) => caps.find((c) => c.key === key)
   return maps.flatMap((m) => {
     const [f, t] = [cap(m.from), cap(m.targets[0])]
-    return f && t && f !== t ? [{ from: capCentre(f), to: capCentre(t), source: m.from }] : []
+    return f && t && f !== t ? [{ from: capCentre(f), to: capCentre(t), source: m.from, target: t.key }] : []
   })
 }
 

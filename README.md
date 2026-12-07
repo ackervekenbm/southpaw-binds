@@ -37,7 +37,7 @@ to look at.
 - ⌨️ **Keyboard only, if you like.** In the action list, select a row, press Enter, then press the key you want.
 - 🛟 **Preview & Apply, with backups.** See every change before it's written, and drop any one of them with **Keep as is**. Every apply takes a backup first, and the Backups screen puts your files back.
 - ☁️ **Notices when Steam puts the old binds back.** When you open the app it checks the game's file and offers to re-apply, or to import binds you changed in game.
-- 🪞 **Your layout, not a fixed one.** The built-in profile moves WASD, QERF and the number keys to the right side of the keyboard. Copy that profile to change any key, its fallbacks and where pushed-off actions go, then make it your default or pick it for one game.
+- 🪞 **Your layout, not a fixed one.** The built-in profile moves WASD, QERF and the number keys to the right side of the keyboard. Copy that profile and change any key by dragging the end of its line onto another key, set its fallbacks and where pushed-off actions go, then make it your default or pick it for one game.
 - 🎨 **Themes.** Neon, and a High Contrast theme with colour-blind-safe colours.
 - 🚦 **Safe by default.** It won't touch your files while the game is running, re-checks a file right before writing it, and verifies the result afterwards.
 

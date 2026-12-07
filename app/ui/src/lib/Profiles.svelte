@@ -3,17 +3,14 @@
 
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { deleteProfile, duplicateProfile, getProfile, layoutCaps, listProfiles, saveProfile, setDefaultProfile, setKeyboard } from './api'
-  import type { Layout } from './bindings/Layout'
+  import { deleteProfile, duplicateProfile, getProfile, layoutCaps, listProfiles, saveProfile, setDefaultProfile } from './api'
   import type { Cap } from './bindings/Cap'
-  import type { KeyStatus } from './bindings/KeyStatus'
   import type { ProfileSummary } from './bindings/ProfileSummary'
   import type { ProfileView } from './bindings/ProfileView'
   import type { ViewModel } from './bindings/ViewModel'
-  import CapView from './Cap.svelte'
-  import { createDrag, keyAt } from './drag'
   import { keyName } from './labels'
-  import { onLayout, problems, shift } from './profile'
+  import { missingOnKeyboard, onLayout, problems, retarget, shift } from './profile'
+  import ProfileKeyboard from './ProfileKeyboard.svelte'
 
   // `onview`: the open game's new view, when a change rebuilt it.
   // `dirty`: unsaved edits, for the sidebar's "Discard unsaved profile changes?".
@@ -48,6 +45,9 @@
   })
   let issues = $derived(doc ? problems(doc) : [])
   let map = $derived(doc?.maps.find((m) => m.from === source))
+  // Mappings with a key the player's keyboard lacks: valid, but not drawn, so listed with a warning.
+  let missing = $derived(doc ? missingOnKeyboard(doc, doc.layout) : [])
+  let offKeyboard = $derived(doc?.maps.filter((m) => [m.from, ...m.targets].some((k) => missing.includes(k))) ?? [])
 
   async function guard(f: () => Promise<void>) {
     try {
@@ -74,12 +74,10 @@
     if (layout) layoutCaps(layout).then((c) => (caps = c), (e) => (error = String(e)))
   })
 
-  // Dragging from a source onto a key replaces its first target, or maps it.
+  // Dragging a source, or its line's end, onto a key replaces its first target, or maps it.
   function setFirst(from: string, to: string) {
     if (!doc || ro) return
-    const m = doc.maps.find((m) => m.from === from)
-    if (m) m.targets = [to, ...m.targets.slice(1).filter((t) => t !== to)]
-    else doc.maps.push({ from, targets: [to], suggested: false })
+    doc = retarget(doc, from, to)
     source = from
   }
   function add(key: string) {
@@ -94,12 +92,6 @@
     }
   }
   const click = (key: string) => (adding ? add(key) : (source = key))
-  const drag = createDrag({
-    threshold: 4,
-    hitTest: keyAt,
-    onDrop: (s, to) => s.kind === 'key' && setFirst(s.key, to),
-    onClick: (s) => s.kind === 'key' && click(s.key),
-  })
 
   async function save() {
     if (!slug || !doc) return
@@ -113,14 +105,6 @@
       onsetup?.()
     })
   }
-  // shortcut: the switch sets the player's keyboard (app-wide), not the profile's, until the profile editor drops it.
-  const keyboard = (l: Layout) =>
-    guard(async () => {
-      const v = await setKeyboard(l)
-      if (doc) doc.layout = l
-      if (saved) saved.layout = l
-      if (v) onview(v)
-    })
   function revert() {
     if (saved) doc = clone(saved)
     ;[source, adding] = [null, null]
@@ -154,27 +138,9 @@
       if (v) onview(v)
     })
 
-  // The keyboard: each mapped source shows its first target ("W → O"); the selection's targets are raised.
-  let box = $state(0)
-  let width = $derived(Math.max(1, ...caps.map((c) => c.x + c.w)))
-  let height = $derived(Math.max(1, ...caps.map((c) => c.y + c.h)))
-  let u = $derived(Math.max(9, Math.min(16, (box - 16) / width)))
-  function shown(key: string) {
-    const m = doc?.maps.find((m) => m.from === key)
-    if (!m?.targets.length) return []
-    const [first, ...rest] = m.targets.map(keyName)
-    const status: KeyStatus = m.suggested ? 'Suggested' : 'Moved'
-    const then = rest.length ? `then ${rest.join(', ')}` : 'no fallback'
-    return [{ label: `${keyName(key)} → ${first}`, context: then, short: `→${first}`, category: 'movement', status }]
-  }
 </script>
 
-<svelte:window
-  onpointermove={drag.move}
-  onpointerup={drag.up}
-  onpointercancel={drag.cancel}
-  onkeydown={(e) => e.key === 'Escape' && (adding = null)}
-/>
+<svelte:window onkeydown={(e) => e.key === 'Escape' && (adding = null)} />
 
 {#snippet keyRows(keys: string[], set: (keys: string[]) => void, what: string)}
   <ol class="keys">
@@ -182,7 +148,7 @@
       <li><div class="row">
         <kbd>{keyName(k)}</kbd>
         <span class="id">{k}</span>
-        {#if doc && !onLayout(k, doc.layout)}<span class="bad">not on {doc.layout}</span>{/if}
+        {#if doc && !onLayout(k, doc.layout)}<span class="bad">⚠ Not on your keyboard</span>{/if}
         <button disabled={ro || i === 0} aria-label="Move {k} up" onclick={() => set(shift(keys, i, -1))}>↑</button>
         <button disabled={ro || i === keys.length - 1} aria-label="Move {k} down" onclick={() => set(shift(keys, i, 1))}>↓</button>
         <button disabled={ro} aria-label="Remove {k} from {what}" onclick={() => set(keys.filter((x) => x !== k))}>×</button>
@@ -195,7 +161,7 @@
   <div class="setup">
     {#if leaving}
       <span role="alertdialog" aria-label="Unsaved profile changes">Discard unsaved profile changes?</span>
-      <button class="confirm" onclick={onsetup}>Discard</button>
+      <button class="confirm" onclick={() => ((dirty = false), onsetup?.())}>Discard</button>
       <button onclick={() => (leaving = false)}>Stay</button>
     {:else}
       <button class="link" onclick={() => (dirty ? (leaving = true) : onsetup?.())}>← Back to setup</button>
@@ -233,11 +199,6 @@
     <section class="editor" aria-label="Profile editor">
       <div class="bar">
         <input class="name" aria-label="Profile name" bind:value={doc.name} disabled={ro} />
-        <div class="layout" role="radiogroup" aria-label="Your keyboard">
-          {#each ['ISO', 'ANSI'] as const as l (l)}
-            <label><input type="radio" name="layout" value={l} checked={doc.layout === l} onchange={() => keyboard(l)} /> {l}</label>
-          {/each}
-        </div>
         {#if ro}
           <span class="hint">The built-in profile is read-only.</span>
           <button class="primary" onclick={duplicate}>Duplicate to edit</button>
@@ -258,31 +219,23 @@
         </p>
       {/if}
 
-      <div class="fit" bind:clientWidth={box}>
-        <div class="keyboard" style:--u="{u}px" style:width="calc({width} * var(--u))" style:height="calc({height} * var(--u))">
-          {#each caps as cap (cap.key)}
-            <CapView
-              {cap}
-              shown={shown(cap.key)}
-              mode="profile"
-              kv={undefined}
-              inert={false}
-              wasDefault={false}
-              raised={!!map?.targets.includes(cap.key)}
-              selected={cap.key === source}
-              onselect={(k) => !adding && (source = k)}
-              onhover={() => {}}
-              onpick={drag.down}
-              oncontext={() => {}}
-            />
+      <ProfileKeyboard {caps} maps={doc.maps} selected={source} onselect={click} ondragtarget={ro ? undefined : setFirst} />
+      <p class="hint">Drawn on your keyboard ({doc.layout}). Change it on Home.</p>
+      {#if offKeyboard.length}
+        <ul class="off" aria-label="Mappings not on your keyboard">
+          {#each offKeyboard as m (m.from)}
+            <li>
+              <button class="link" onclick={() => (source = m.from)}>{keyName(m.from)} → {m.targets.map(keyName).join(', ')}</button>
+              <span class="bad">⚠ Not on your keyboard: {[m.from, ...m.targets].filter((k) => missing.includes(k)).map(keyName).join(', ')}</span>
+            </li>
           {/each}
-        </div>
-      </div>
+        </ul>
+      {/if}
 
       <div class="panels">
         <section class="panel" aria-label="Selected key">
           {#if !source}
-            <p class="hint">Click a key to see its targets.{ro ? '' : ' Drag from it onto another key to set its first target.'}</p>
+            <p class="hint">Click a key to see its targets.{ro ? '' : ' Drag it, or the end of its line, onto another key to set its first target.'}</p>
           {:else}
             <h2>{keyName(source)} <span class="id">{source}</span></h2>
             {#if map}
@@ -345,8 +298,7 @@
     padding: 0 0.45rem;
   }
   .actions,
-  .bar,
-  .layout {
+  .bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -361,9 +313,6 @@
     min-width: 12rem;
   }
   .bar .hint {
-    margin-right: auto;
-  }
-  .layout {
     margin-right: auto;
   }
   .hint {
@@ -397,14 +346,10 @@
     border-color: var(--accent);
     color: var(--accent);
   }
-  .fit {
-    width: 100%;
-    overflow-x: auto;
-    padding: 8px 8px 4px;
-    box-sizing: border-box;
-  }
-  .keyboard {
-    position: relative;
+  .off {
+    list-style: none;
+    margin: 0;
+    padding: 0;
   }
   .panels {
     display: grid;

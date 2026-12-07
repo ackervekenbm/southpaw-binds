@@ -118,6 +118,7 @@
     if (!resumable) return
     place = next(place, { kind: 'resume', game: resumable.game, account: resumable.account })
     error = null
+    loadProfiles() // Profiles may have added, renamed or changed the default since
   }
   // Home always reopens, so the page reads the file fresh (as Home's status does). A refused open
   // stays on Home with the error (the core keeps the game it had open), unless that game is the one
@@ -294,8 +295,9 @@
       bind:dirty={profileDirty}
       onsetup={place.from === 'first-launch' ? () => (place = next(place, { kind: 'profile-saved' })) : null}
       onview={(v) => {
-        vm = v
+        ;[vm, error] = [v, v.notice]
         selection = null
+        loadProfiles()
       }}
     />
   {:else if place.kind === 'backups'}
