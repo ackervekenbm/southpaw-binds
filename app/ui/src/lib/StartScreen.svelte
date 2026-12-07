@@ -12,7 +12,7 @@
   <div class="cards">
     <button class="card" onclick={() => onstart('fresh')}>
       <strong>Start fresh from the game's defaults (recommended)</strong>
-      <span class="muted">Your current CS2 bindings are replaced by the left-handed layout.</span>
+      <span class="muted">Your current CS2 bindings are replaced by the game's defaults, moved to the right side of the keyboard by your profile.</span>
     </button>
     <button class="card" onclick={() => onstart('keep')}>
       <strong>Keep my current bindings</strong>

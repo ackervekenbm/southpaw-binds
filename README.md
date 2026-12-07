@@ -14,7 +14,7 @@
 
 You play with the mouse in your left hand and your right hand on the keyboard.
 Every game ships with WASD, so every new game starts with half an hour in the
-key settings: moving movement to OKL;, finding where Use and Reload went, fixing
+key settings: moving WASD to the right hand, finding where Use and Reload went, fixing
 the binds you just overwrote, and finding out later which ones you lost.
 
 Southpaw Binds does that for you. Tell it your layout once, point it at a game,
@@ -35,7 +35,7 @@ to look at.
 - ⌨️ **Keyboard only, if you like.** In the action list, select a row, press Enter, then press the key you want.
 - 🛟 **Preview & Apply, with backups.** See every change before it's written, and drop any one of them with **Keep as is**. Every apply takes a backup first, and the Backups screen puts your files back.
 - ☁️ **Notices when Steam puts the old binds back.** When you open the app it checks the game's file and offers to re-apply, or to import binds you changed in game.
-- 🪞 **Your layout, not a fixed one.** WASD to OKL;, QERF to IPUJ, 123456 to 7890-= by default. Copy that profile to change any key, its fallbacks and where pushed-off actions go, then pick it per game.
+- 🪞 **Your layout, not a fixed one.** The built-in profile moves WASD, QERF and the number keys to the right side of the keyboard. Copy that profile to change any key, its fallbacks and where pushed-off actions go, then pick it per game.
 - 🎨 **Themes.** Neon, and a High Contrast theme with colour-blind-safe colours.
 - 🚦 **Safe by default.** It won't touch your files while the game is running, re-checks a file right before writing it, and verifies the result afterwards.
 
