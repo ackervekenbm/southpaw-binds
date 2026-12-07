@@ -3,7 +3,7 @@
 
 //! Preview and apply: the one path from desired bindings to written game files.
 
-use super::{candidates, target_file, Cs2Env};
+use super::{candidates, parse_user_file, target_file, Cs2Env};
 use crate::discover::steam::PickedBy;
 use crate::editor::key_str;
 use crate::formats::source2_vcfg::{read_bindings, write_bindings, Vcfg};
@@ -94,7 +94,7 @@ pub fn preview_file(e: &Cs2Env, file: &Path, desired: &BindingSet) -> Result<Pre
     let text =
         std::fs::read_to_string(file).with_context(|| format!("cannot read {}", file.display()))?;
     let read_sha = hex::encode(Sha256::digest(text.as_bytes()));
-    let mut vcfg = Vcfg::parse(text)?;
+    let mut vcfg = parse_user_file(e, text)?;
     let current = read_bindings(&vcfg, &e.game);
     write_bindings(&mut vcfg, &e.game, desired)?;
     let new_text = vcfg.text().to_string();
@@ -230,7 +230,7 @@ pub fn apply_desired(
         let text =
             std::fs::read_to_string(f).with_context(|| format!("cannot read {}", f.display()))?;
         let read_sha = hex::encode(Sha256::digest(text.as_bytes()));
-        let mut v = Vcfg::parse(text)?;
+        let mut v = parse_user_file(e, text)?;
         outside.push((f.clone(), v.outside_bindings()));
         write_bindings(&mut v, &e.game, &desired)?;
         targets.push(WriteTarget {
@@ -362,6 +362,24 @@ mod tests {
             read_bindings(&Vcfg::parse(p.new_text.clone()).unwrap(), &e.game),
             fresh(&e)
         );
+    }
+
+    #[test]
+    fn empty_file_reads_as_defaults_and_applies_in_full() {
+        let t = Env::new();
+        t.w(&t.primary(), "\"config\"\r\n{\r\n}\r\n");
+        let e = cs2(&t, 42);
+        let defaults = crate::cs2::defaults(&e).unwrap();
+        assert_eq!(crate::cs2::current(&e, &t.primary()).unwrap(), defaults);
+        let p = preview(&e, &fresh(&e)).unwrap();
+        let fwd = p.rows.iter().find(|r| r.command == "+forward").unwrap();
+        assert_eq!(fwd.from, vec!["KeyW".to_string()]);
+        assert_eq!(fwd.to, vec!["KeyO".to_string()]);
+        apply_desired(&e, &p, &[], &no_game).unwrap();
+        let written = read(&t.primary());
+        // Every default key is written, moved ones as <unbound>, as CS2 writes its own file.
+        assert!(written.contains("\t\t\"w\"\t\t\"<unbound>\"\r\n"));
+        assert_eq!(crate::cs2::current(&e, &t.primary()).unwrap(), fresh(&e));
     }
 
     #[test]
