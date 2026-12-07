@@ -11,6 +11,13 @@ updates:
       cargo:
         patterns:
           - '*'
+    ignore:
+      # Tauri depends on `windows` too; we stay on the version it uses, so the exe holds one
+      # copy. In 0.x a breaking release is a "minor" bump. Move it up together with Tauri.
+      - dependency-name: 'windows'
+        update-types:
+          - 'version-update:semver-minor'
+          - 'version-update:semver-major'
   - package-ecosystem: npm
     directory: /app/ui
     assignees:
