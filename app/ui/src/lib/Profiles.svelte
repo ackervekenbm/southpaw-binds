@@ -161,7 +161,7 @@
   <div class="setup">
     {#if leaving}
       <span role="alertdialog" aria-label="Unsaved profile changes">Discard unsaved profile changes?</span>
-      <button class="confirm" onclick={onsetup}>Discard</button>
+      <button class="confirm" onclick={() => ((dirty = false), onsetup?.())}>Discard</button>
       <button onclick={() => (leaving = false)}>Stay</button>
     {:else}
       <button class="link" onclick={() => (dirty ? (leaving = true) : onsetup?.())}>← Back to setup</button>

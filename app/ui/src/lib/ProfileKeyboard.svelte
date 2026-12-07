@@ -53,9 +53,20 @@
     onDrop: (s, to) => s.kind === 'key' && ondragtarget?.(s.key, to),
     onClick: (s) => s.kind === 'key' && onselect?.(s.key),
   })
+  // A line's end drags its source but a click on it is a click on its target key (carried in `context`).
+  const lineDrag = createDrag({
+    threshold: 4,
+    hitTest: keyAt,
+    onDrop: (s, to) => s.kind === 'key' && ondragtarget?.(s.key, to),
+    onClick: (s) => onselect?.(s.context),
+  })
 </script>
 
-<svelte:window onpointermove={drag.move} onpointerup={drag.up} onpointercancel={drag.cancel} />
+<svelte:window
+  onpointermove={(e) => (drag.move(e), lineDrag.move(e))}
+  onpointerup={(e) => (drag.up(e), lineDrag.up(e))}
+  onpointercancel={() => (drag.cancel(), lineDrag.cancel())}
+/>
 
 <div class="fit" bind:clientWidth={box} inert={readOnly}>
   <div class="keyboard" style:--u="{u}px" style:width="calc({width} * var(--u))" style:height="calc({height} * var(--u))">
@@ -87,10 +98,11 @@
             data-key={l.target}
             cx={l.to.x}
             cy={l.to.y}
-            r="1.3"
+            r="0.85"
             onpointerdown={(e) => {
+              if (e.button !== 0) return
               e.stopPropagation()
-              drag.down(e, { kind: 'key', key: l.source, command: '', context: 'profile' }, `${keyName(l.source)} → …`)
+              lineDrag.down(e, { kind: 'key', key: l.source, command: '', context: l.target }, `${keyName(l.source)} → …`)
             }}
           />
         {/if}

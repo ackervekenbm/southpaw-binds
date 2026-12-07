@@ -36,7 +36,7 @@
     wasDefault: boolean
     raised: boolean
     selected: boolean
-    /** Click, focus, Enter or Space: select this cap's action. */
+    /** Click, focus, Enter or Space: select this cap's action (not focus in `profile` mode, where a click may add a key). */
     onselect: (key: string) => void
     onhover: (key: string | null) => void
     onpick: (e: PointerEvent, source: DragSource, label: string) => void
@@ -78,7 +78,7 @@
   tabindex="0"
   onpointerenter={() => onhover(cap.key)}
   onpointerleave={() => onhover(null)}
-  onfocus={() => onselect(cap.key)}
+  onfocus={() => mode !== 'profile' && onselect(cap.key)}
   {onkeydown}
   onpointerdown={(e) => {
     if (e.button !== 0) return
