@@ -26,4 +26,4 @@ tauri-plugin-single-instance = "2.5"
 # Same versions as Tauri 2.13 pulls in, so nothing is built twice.
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
-windows = { version = "0.62", features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.101", features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
