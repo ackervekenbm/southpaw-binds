@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { ProfileView } from './bindings/ProfileView'
-import { problems, shift } from './profile'
+import { missingOnKeyboard, problems, retarget, shift } from './profile'
 
 const p = (layout: ProfileView['layout'], targets: string[][]): ProfileView => ({
   name: 'x',
@@ -20,13 +20,30 @@ describe('problems', () => {
   it('passes a valid profile; relocation keys off the layout are only filtered', () => {
     expect(problems(p('ANSI', [['KeyO'], ['Comma']]))).toEqual([])
   })
-  it('flags empty targets and targets missing on ANSI', () => {
-    expect(problems(p('ANSI', [[], ['IntlBackslash', 'Comma']]))).toEqual([
-      'W has no targets',
-      'Z → IntlBackslash is not on ANSI',
-    ])
-    expect(problems(p('ISO', [['KeyO'], ['IntlBackslash']]))).toEqual([])
+  it('flags empty targets; keys off the keyboard are only warned about', () => {
+    expect(problems(p('ANSI', [[], ['IntlBackslash', 'Comma']]))).toEqual(['W has no targets'])
     expect(problems({ ...p('ISO', [['KeyO']]), name: '  ' })).toEqual(['Give the profile a name'])
+  })
+})
+
+describe('retarget', () => {
+  it('replaces the first target and drops it from the fallbacks', () => {
+    expect(retarget(p('ISO', [['KeyO', 'KeyL']]), 'KeyW', 'KeyP').maps[0].targets).toEqual(['KeyP', 'KeyL'])
+    expect(retarget(p('ISO', [['KeyO', 'KeyL']]), 'KeyW', 'KeyL').maps[0].targets).toEqual(['KeyL'])
+  })
+  it('maps an unmapped source and leaves the input alone', () => {
+    const before = p('ISO', [['KeyO']])
+    expect(retarget(before, 'KeyQ', 'KeyU').maps[1]).toEqual({ from: 'KeyQ', targets: ['KeyU'], suggested: false })
+    expect(before.maps).toHaveLength(1)
+  })
+})
+
+describe('missingOnKeyboard', () => {
+  it('reports sources and targets the keyboard lacks', () => {
+    const q = p('ISO', [['IntlBackslash'], ['KeyO']])
+    expect(missingOnKeyboard(q, 'ANSI')).toEqual(['IntlBackslash'])
+    expect(missingOnKeyboard({ ...q, maps: [{ from: 'IntlBackslash', targets: ['KeyO'], suggested: false }] }, 'ANSI')).toEqual(['IntlBackslash'])
+    expect(missingOnKeyboard(q, 'ISO')).toEqual([])
   })
 })
 

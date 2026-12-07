@@ -12,7 +12,8 @@
 
   // A profile drawn on a keyboard: each source shows its first target, with a line to it.
   // `scale` fixes the quarter-key size in px; without it the drawing fits its width.
-  // Read-only (not focusable, no drag) when neither handler is given.
+  // Read-only (not focusable, no drag) when neither handler is given. With `ondragtarget`, dragging a
+  // source onto a key, or a line's end onto another key, sets that source's first target.
   let {
     caps,
     maps,
@@ -78,6 +79,21 @@
       {#each lines as l (l.source)}
         <line x1={l.from.x} y1={l.from.y} x2={l.to.x} y2={l.to.y} />
         <circle cx={l.to.x} cy={l.to.y} r="0.6" />
+        {#if ondragtarget}
+          <!-- The line's end: drag it onto another key to change the first target. `data-key` makes a drop on it land on its key. -->
+          <circle
+            class="handle"
+            role="presentation"
+            data-key={l.target}
+            cx={l.to.x}
+            cy={l.to.y}
+            r="1.3"
+            onpointerdown={(e) => {
+              e.stopPropagation()
+              drag.down(e, { kind: 'key', key: l.source, command: '', context: 'profile' }, `${keyName(l.source)} → …`)
+            }}
+          />
+        {/if}
       {/each}
     </svg>
   </div>
@@ -111,5 +127,14 @@
   }
   .overlay circle {
     fill: var(--accent);
+  }
+  .overlay .handle {
+    fill: transparent;
+    pointer-events: all;
+    cursor: grab;
+  }
+  .overlay .handle:hover {
+    stroke: var(--accent);
+    stroke-width: 0.25;
   }
 </style>

@@ -51,8 +51,8 @@ describe('connectors', () => {
       { from: 'KeyA', targets: ['IntlBackslash'], suggested: false },
     ]
     expect(profileLines(caps, maps)).toEqual([
-      { from: { x: 12, y: 12 }, to: { x: 40, y: 12 }, source: 'KeyW' },
-      { from: { x: 13, y: 16 }, to: { x: 41, y: 16 }, source: 'KeyA' },
+      { from: { x: 12, y: 12 }, to: { x: 40, y: 12 }, source: 'KeyW', target: 'KeyO' },
+      { from: { x: 13, y: 16 }, to: { x: 41, y: 16 }, source: 'KeyA', target: 'KeyK' },
     ])
   })
 })
