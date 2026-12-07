@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Browser preview (`npm run dev` outside Tauri): the fresh CS2 view model with the built-in profile, read-only;
-// `?fixture=edited` shows a session with edits; `?fixture=keep` a Keep start with ✦ moves; `?flow=first-run` walks the account pick, start
-// and "Which file counts?" screens first; `?state=reverted` or `?state=changed` shows the revert
+// `?fixture=edited` shows a session with edits; `?fixture=keep` a Keep start with ✦ moves; Home lists two made-up accounts: "Lefty" (applied) opens
+// the editor, "Southpaw Alt" (not set up) walks the start and "Which file counts?" screens, as every account does
+// with `?flow=first-run`; `?state=reverted` or `?state=changed` shows the revert
 // banner; Backups lists two made-up backups, or none with `?backups=none`; Profiles holds the built-in and one made-up
 // profile, and saves stay in memory. The fixtures are written by Rust tests in view.rs and profile_store.rs.
 
@@ -38,8 +39,7 @@ const vm: ViewModel = {
 const firstRun = params.get('flow') === 'first-run'
 const dir = 'C:\\Program Files (x86)\\Steam\\userdata\\<account>\\730'
 
-// Made-up accounts: never real persona names or ids. Only the first run offers both, so the
-// other previews open the editor straight away.
+// Made-up accounts: never real persona names or ids.
 export const home = async (): Promise<HomeView> => ({
   first_launch: false,
   keyboard: 'ISO',
@@ -51,14 +51,14 @@ export const home = async (): Promise<HomeView> => ({
       installed: true,
       error: null,
       lines: [
-        { account: 1001, persona: 'Lefty', status: { kind: 'SetUp' }, file_state: null },
+        { account: 1001, persona: 'Lefty', status: { kind: 'Applied', at_ms: BigInt(Date.now()) }, file_state: vm.file_state },
         { account: 1002, persona: 'Southpaw Alt', status: { kind: 'NotSetUp' }, file_state: null },
-      ].slice(0, firstRun ? 2 : 1) as HomeView['games'][number]['lines'],
+      ],
     },
   ],
 })
-export async function openGame(): Promise<Opened> {
-  if (!firstRun) return { kind: 'Ready', ...vm }
+export async function openGame(account: number): Promise<Opened> {
+  if (!firstRun && account === 1001) return { kind: 'Ready', ...vm }
   return { kind: 'NeedsStart', file_confirmed: false }
 }
 export const whichFileFinish = async (): Promise<WhichFileDone> => ({

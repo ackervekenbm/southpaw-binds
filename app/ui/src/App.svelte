@@ -2,13 +2,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script lang="ts">
-  import { onMount } from 'svelte'
-  import { chooseStart, home, openGame, restart, send } from './lib/api'
-  import AccountPicker from './lib/AccountPicker.svelte'
+  import { chooseStart, home, openGame, restart, send, setKeyboard } from './lib/api'
   import ActionList from './lib/ActionList.svelte'
   import Backups from './lib/Backups.svelte'
   import type { ActionRow } from './lib/bindings/ActionRow'
-  import type { HomeLine } from './lib/bindings/HomeLine'
+  import type { HomeView } from './lib/bindings/HomeView'
   import type { Intent } from './lib/bindings/Intent'
   import type { KeyView } from './lib/bindings/KeyView'
   import type { Opened } from './lib/bindings/Opened'
@@ -19,25 +17,30 @@
   import { createDrag, keyAt } from './lib/drag'
   import { assign, routeKey } from './lib/keys'
   import { keyName } from './lib/labels'
+  import Home from './lib/Home.svelte'
   import Keyboard from './lib/Keyboard.svelte'
+  import { next, type Place } from './lib/places'
   import Preview from './lib/Preview.svelte'
   import Profiles from './lib/Profiles.svelte'
   import type { Selection } from './lib/selection'
   import Settings from './lib/Settings.svelte'
-  import Shell, { hasSuggestions, type Mode, type Screen } from './lib/Shell.svelte'
+  import Shell, { hasSuggestions, type Mode } from './lib/Shell.svelte'
   import StartScreen from './lib/StartScreen.svelte'
   import Tray from './lib/Tray.svelte'
   import WhichFile from './lib/WhichFile.svelte'
 
   let vm = $state<ViewModel | null>(null)
   let needsStart = $state(false)
-  // First run: pick an account, then a start, then maybe "Which file counts?", then land on Preview.
-  let lines = $state<HomeLine[] | null>(null)
+  // A new game and account: a start, then maybe "Which file counts?", then land on Preview.
   let fileConfirmed = $state(false)
   let checking = $state(false)
   let firstRun = $state(false)
   let error = $state<string | null>(null)
-  let screen = $state<Screen>('games')
+  // Where the user is; the game's own panels still use the flags below.
+  let place = $state<Place>({ kind: 'home' })
+  // The game place to return to from Settings.
+  let lastGame = $state<Place | null>(null)
+  let homeView = $state<HomeView | null>(null)
   let mode = $state<Mode>('edit')
   // The Preview & Apply panel replaces the editor body; only its own buttons send intents.
   let previewing = $state(false)
@@ -100,9 +103,9 @@
     else checking = true
   }
 
-  // An opened game replaces the whole flow: picker, start screen or editor.
+  // An opened game replaces the whole flow: start screen or editor.
   function show(opened: Opened) {
-    ;[vm, lines, needsStart, checking, previewing, firstRun, selection, fileStateDismissed] = [null, null, false, false, false, false, null, false]
+    ;[vm, needsStart, checking, previewing, firstRun, selection, fileStateDismissed] = [null, false, false, false, false, null, false]
     if (opened.kind === 'NeedsStart') {
       needsStart = true
       fileConfirmed = opened.file_confirmed
@@ -111,35 +114,45 @@
       if (opened.notice) error = opened.notice
     }
   }
-  // Nothing opened: the editor area offers Retry instead of a Loading… that never ends.
-  let openFailed = $state(false)
-  // No account given: Home's lines for CS2; one opens straight away, several are offered.
-  async function open(account?: number) {
-    openFailed = false
+  // A failed open stays on Home with the error; Open is the retry.
+  async function open(game: string, account: number) {
     try {
-      if (account === undefined) {
-        const cs2 = (await home()).games[0]
-        if (cs2?.error) throw cs2.error
-        const found = cs2?.lines ?? []
-        if (found.length !== 1) {
-          if (found.length) lines = found
-          else [error, openFailed] = ['No Steam account with Counter-Strike 2 was found.', true]
-          return
-        }
-        account = found[0].account
-      }
-      show(await openGame('cs2', account))
+      const opened = await openGame(game, account)
+      show(opened)
+      const confirmed = opened.kind === 'NeedsStart' ? opened.file_confirmed : true
+      place = next(place, { kind: 'opened', game, account, ready: opened.kind === 'Ready', confirmed })
+      lastGame = place
     } catch (e) {
       error = String(e)
-      openFailed = true
     }
   }
-  onMount(() => open())
+  // Home is read fresh on every visit: statuses change with each apply.
+  let homeFailed = $state(false)
+  async function loadHome() {
+    homeFailed = false
+    try {
+      homeView = await home()
+    } catch (e) {
+      ;[error, homeFailed] = [String(e), true]
+    }
+  }
+  $effect(() => {
+    if (place.kind === 'home') loadHome()
+  })
+  async function keyboard(l: Parameters<typeof setKeyboard>[0]) {
+    try {
+      const v = await setKeyboard(l)
+      if (v) vm = v
+      await loadHome()
+    } catch (e) {
+      error = String(e)
+    }
+  }
 
   async function restartFrom(s: Start) {
     await run(() => restart(s))
     if (error) return
-    ;[screen, previewing, firstRun, selection] = ['games', false, false, null]
+    ;[place, previewing, firstRun, selection] = [lastGame ?? place, false, false, null]
   }
 
   const drag = createDrag({
@@ -180,7 +193,7 @@
       if (e.type === 'keydown') menu = null
       return e.preventDefault()
     }
-    const r = routeKey({ capturing, pending, held, selection, mode, pickerOpen: picking, vm: screen === 'games' && !previewing ? vm : null }, e)
+    const r = routeKey({ capturing, pending, held, selection, mode, pickerOpen: picking, vm: place.kind === 'game' && !previewing ? vm : null }, e)
     if (r.next) ({ capturing, pending, held } = r.next)
     if (r.prevent) {
       e.preventDefault()
@@ -211,7 +224,7 @@
   }}
 />
 
-<Shell bind:screen bind:mode bind:profileDirty {vm} {act} previewing={previewing || checking} onpreview={() => (previewing = true)}>
+<Shell bind:place bind:mode bind:profileDirty {vm} {act} previewing={previewing || checking} onpreview={() => (previewing = true)}>
   {#if error}
     <div class="banner" role="alert">
       <span>{error}</span>
@@ -219,13 +232,31 @@
     </div>
   {/if}
 
-  {#if screen === 'settings'}
+  {#if place.kind === 'home'}
+    {#if homeView}
+      <Home
+        home={homeView}
+        onopen={open}
+        oneditprofile={() => (place = next(place, { kind: 'nav', to: 'profiles' }))}
+        onkeyboard={keyboard}
+      />
+    {:else if homeFailed}
+      <button
+        onclick={() => {
+          error = null
+          loadHome()
+        }}>Retry</button
+      >
+    {:else}
+      <p>Loading…</p>
+    {/if}
+  {:else if place.kind === 'settings'}
     <Settings
-      open={!!vm && !needsStart}
+      open={!!vm && !needsStart && !!lastGame}
       onrestart={restartFrom}
-      onwhichfile={() => ([screen, previewing, checking] = ['games', false, true])}
+      onwhichfile={() => ([place, previewing, checking] = [lastGame ?? place, false, true])}
     />
-  {:else if screen === 'profiles'}
+  {:else if place.kind === 'profiles'}
     <!-- A new profile for the open game rebuilds it: show the new view. -->
     <Profiles
       bind:dirty={profileDirty}
@@ -235,10 +266,10 @@
         selection = null
       }}
     />
-  {:else if screen === 'backups'}
+  {:else if place.kind === 'backups'}
     <Backups onrestored={(r) => r.view && show(r.view)} />
-  {:else if lines}
-    <AccountPicker {lines} onpick={open} />
+  {:else if place.kind !== 'game'}
+    <!-- The first launch has no screen yet. -->
   {:else if needsStart}
     <StartScreen onstart={start} />
   {:else if vm && checking}
@@ -259,7 +290,7 @@
       onbackups={() => {
         previewing = false
         firstRun = false
-        screen = 'backups'
+        place = next(place, { kind: 'nav', to: 'backups' })
       }}
       onapplied={(a) => {
         vm = a.view
@@ -315,14 +346,6 @@
       onassign={(row) => mode === 'edit' && startCapture(row)}
       onpick={(row, to) => act(assign(row, to))}
     />
-  {:else if openFailed}
-    <p>Couldn't open the game.</p>
-    <button
-      onclick={() => {
-        error = null
-        open()
-      }}>Retry</button
-    >
   {:else if !error}
     <p>Loading…</p>
   {/if}

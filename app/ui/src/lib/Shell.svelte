@@ -4,7 +4,6 @@
 <script lang="ts" module>
   import type { ViewModel } from './bindings/ViewModel'
 
-  export type Screen = 'games' | 'profiles' | 'backups' | 'settings'
   export type Mode = 'edit' | 'defaults'
   // Something for "Apply all suggestions" to accept.
   export const hasSuggestions = (vm: ViewModel) =>
@@ -15,9 +14,10 @@
   import type { Snippet } from 'svelte'
   import { preview } from './api'
   import type { Intent } from './bindings/Intent'
+  import { next, type Place } from './places'
 
   let {
-    screen = $bindable(),
+    place = $bindable(),
     mode = $bindable(),
     vm,
     act,
@@ -26,7 +26,7 @@
     profileDirty = $bindable(false),
     children,
   }: {
-    screen: Screen
+    place: Place
     mode: Mode
     vm: ViewModel | null
     act: (intent: Intent) => void
@@ -48,14 +48,23 @@
   }
   $effect(() => () => clearTimeout(timer))
   // Where the user wanted to go while the profile editor had unsaved edits.
-  let leaving = $state<Screen | null>(null)
-  function go(to: Screen) {
-    if (screen === 'profiles' && to !== 'profiles' && profileDirty) leaving = to
-    else screen = to
+  type To = 'home' | 'profiles' | 'backups' | 'settings'
+  let leaving = $state<To | null>(null)
+  function go(to: To) {
+    if (place.kind === 'profiles' && to !== 'profiles' && profileDirty) leaving = to
+    else place = next(place, { kind: 'nav', to })
   }
   function discard() {
-    if (leaving) screen = leaving
+    if (leaving) place = next(place, { kind: 'nav', to: leaving })
     ;[leaving, profileDirty] = [null, false]
+  }
+  const TITLES: Record<Place['kind'], string> = {
+    'first-launch': 'Welcome',
+    home: 'Home',
+    game: 'Game',
+    profiles: 'Profiles',
+    backups: 'Backups',
+    settings: 'Settings',
   }
   let ro = $derived(mode !== 'edit' || previewing)
   // Leaving the edit view drops a pending reset confirm.
@@ -70,14 +79,9 @@
 <div class="shell">
   <nav aria-label="Main">
     <span class="brand">Southpaw Binds</span>
-    <button aria-current={screen === 'games' ? 'page' : undefined} onclick={() => go('games')}>Games</button>
-    <button aria-current={screen === 'profiles' ? 'page' : undefined} onclick={() => go('profiles')}>
-      Profiles
-    </button>
-    <button aria-current={screen === 'backups' ? 'page' : undefined} onclick={() => go('backups')}>Backups</button>
-    <button aria-current={screen === 'settings' ? 'page' : undefined} onclick={() => go('settings')}>
-      Settings
-    </button>
+    {#each [['home', 'Home'], ['profiles', 'Profiles'], ['backups', 'Backups'], ['settings', 'Settings']] as const as [to, name] (to)}
+      <button aria-current={place.kind === to ? 'page' : undefined} onclick={() => go(to)}>{name}</button>
+    {/each}
     {#if leaving}
       <div class="leave" role="alertdialog" aria-label="Unsaved profile changes">
         <p>Discard unsaved profile changes?</p>
@@ -88,13 +92,7 @@
   </nav>
 
   <header>
-    {#if screen === 'settings'}
-      <h1>Settings</h1>
-    {:else if screen === 'backups'}
-      <h1>Backups</h1>
-    {:else if screen === 'profiles'}
-      <h1>Profiles</h1>
-    {:else if vm}
+    {#if place.kind === 'game' && vm}
       <h1>{vm.game_name}</h1>
       <span class="summary">
         {vm.summary.changed} changed · {vm.summary.displaced} displaced · {vm.summary.in_tray} in tray
@@ -119,15 +117,12 @@
       <button
         class="primary"
         disabled={ro}
-        onclick={() => {
-          screen = 'games'
-          onpreview()
-        }}
+        onclick={onpreview}
       >
         Preview &amp; Apply
       </button>
     {:else}
-      <h1>Games</h1>
+      <h1>{TITLES[place.kind]}</h1>
     {/if}
     {#if preview}<span class="tag">Preview — read-only</span>{/if}
   </header>

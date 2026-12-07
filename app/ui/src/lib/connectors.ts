@@ -6,6 +6,7 @@
 
 import type { Cap } from './bindings/Cap'
 import type { KeyView } from './bindings/KeyView'
+import type { ProfileMap } from './bindings/ProfileMap'
 import type { ViewModel } from './bindings/ViewModel'
 import type { Mode } from './Shell.svelte'
 
@@ -21,6 +22,15 @@ export function connector(vm: ViewModel, context: string, command: string): { fr
   const from = row.default_keys.filter((k) => !row.keys.includes(k)).map(cap)
   const to = row.keys.filter((k) => !row.default_keys.includes(k)).map(cap)
   return from.flatMap((f) => to.flatMap((t) => (f && t ? [{ from: capCentre(f), to: capCentre(t) }] : [])))
+}
+
+/** A profile's lines: each source key to its first target; self-mappings and keys not drawn are skipped. */
+export function profileLines(caps: Cap[], maps: ProfileMap[]): { from: Point; to: Point; source: string }[] {
+  const cap = (key: string | undefined) => caps.find((c) => c.key === key)
+  return maps.flatMap((m) => {
+    const [f, t] = [cap(m.from), cap(m.targets[0])]
+    return f && t && f !== t ? [{ from: capCentre(f), to: capCentre(t), source: m.from }] : []
+  })
 }
 
 /** Whether a cap accepts drag, clear and Delete. */
