@@ -5,49 +5,62 @@
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use southpaw_binds::cs2::{self, Cs2Env, PreviewWarning, WhichFileResult};
-use southpaw_binds::discover::steam::{
-    parse_loginusers, pick_account, steam_root, PickedBy, SteamUser,
+use southpaw_binds::cs2::{self, Cs2Env, HomeLine, PreviewWarning, WhichFileResult};
+use southpaw_binds::discover::steam::{parse_loginusers, steam_root, PickedBy};
+use southpaw_binds::editor::{
+    store, FileStateView, GameFacts, Overrides, Session, Start, ViewModel,
 };
-use southpaw_binds::editor::{store, FileStateView, Overrides, Session, Start, ViewModel};
+use southpaw_binds::game::GameDef;
 use southpaw_binds::keyboard::{geometry, Cap};
 use southpaw_binds::keys::{KeyId, Layout};
 use southpaw_binds::model::{BindKey, BindingSet};
 use southpaw_binds::platform::guard::{self, GuardError, Warning};
 use southpaw_binds::profile::Profile;
-use southpaw_binds::profile_store::{self, profile_of, profile_view, ProfileEdit, ProfileView};
+use southpaw_binds::profile_store::{
+    self, profile_of, profile_view, Active, ProfileEdit, ProfileView,
+};
 use southpaw_binds::safety::state::{account_of, load_state, save_state, FileState};
 use southpaw_binds::safety::{apply as safety, backup, SafetyError};
+use southpaw_binds::settings;
 use std::fmt::Display;
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
 #[derive(Debug, Serialize, TS)]
 #[ts(export, export_to = "../../ui/src/lib/bindings/")]
-pub struct AccountView {
-    pub id: u32,
-    pub persona: Option<String>,
-    /// The account the game was opened for.
-    pub picked: bool,
-    /// Steam's most recent login.
-    pub latest: bool,
-}
-
-#[derive(Debug, Serialize, TS)]
-#[ts(export, export_to = "../../ui/src/lib/bindings/")]
 #[serde(tag = "kind")]
+// Built once per open and serialized straight away: boxing would buy nothing.
+#[allow(clippy::large_enum_variant)]
 pub enum Opened {
-    /// Several Steam accounts and none chosen yet: open again with one of these.
-    PickAccount {
-        accounts: Vec<AccountView>,
-    },
     /// No saved edits yet: the user picks Fresh or Keep.
     NeedsStart {
-        accounts: Vec<AccountView>,
         /// The "Which file counts?" check has recorded this account's file (spec 8.4).
         file_confirmed: bool,
     },
     Ready(ViewModel),
+}
+
+/// One game on Home, with a line per Steam account.
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../ui/src/lib/bindings/")]
+pub struct GameEntry {
+    pub id: String,
+    pub name: String,
+    pub installed: bool,
+    pub lines: Vec<HomeLine>,
+    /// Why the accounts couldn't be listed (`lines` is empty then).
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../ui/src/lib/bindings/")]
+pub struct HomeView {
+    /// Nothing was set up yet: show the first launch.
+    pub first_launch: bool,
+    /// The player's keyboard, drawn everywhere.
+    pub keyboard: Layout,
+    pub default_profile: ProfileSummary,
+    pub games: Vec<GameEntry>,
 }
 
 /// One user action from the UI. Keys are KeyId strings or `raw:<name>`.
@@ -302,6 +315,8 @@ pub struct ProfileSummary {
     pub builtin: bool,
     /// The open game's profile.
     pub active: bool,
+    /// Games without a profile of their own use this one.
+    pub default: bool,
     /// Why the file can't be loaded; it can still be deleted.
     pub error: Option<String>,
 }
@@ -322,6 +337,16 @@ struct Game {
     /// The active profile's slug (`profile_store`), and the profile itself.
     profile_slug: String,
     profile: Profile,
+    /// No `profile.txt`: the game uses the default profile.
+    follows_default: bool,
+    /// The player's keyboard: it draws the view and drives the translation.
+    keyboard: Layout,
+    persona: Option<String>,
+    /// The file Apply writes ("primary" or "cloud"), whether the check confirmed it, and
+    /// whether this account applied.
+    file_role: String,
+    file_confirmed: bool,
+    applied: bool,
     defaults: BindingSet,
     current: BindingSet,
     path: PathBuf,
@@ -345,32 +370,97 @@ impl Game {
         )
     }
 
-    /// Rebuilds the session on `profile`: Fresh re-translates its base, Keep keeps it and
-    /// recomputes its ✦; the ops replay unchanged. The new view, once a start was chosen.
-    fn use_profile(&mut self, slug: String, profile: Profile) -> Option<ViewModel> {
-        self.profile_slug = slug;
-        self.profile = profile;
+    /// The editor's view, with the file state and facts the app keeps beside the session.
+    fn view(&self, s: &Session) -> ViewModel {
+        ViewModel {
+            file_state: self.file_state,
+            facts: Some(GameFacts {
+                account: self.env.ctx.account_id,
+                persona: self.persona.clone(),
+                file_role: self.file_role.clone(),
+                file_confirmed: self.file_confirmed,
+                start: s.overrides().start,
+                profile_slug: self.profile_slug.clone(),
+                profile_name: self.profile.name.clone(),
+                follows_default: self.follows_default,
+                applied: self.applied,
+            }),
+            ..southpaw_binds::editor::view(s, self.keyboard)
+        }
+    }
+
+    /// Rebuilds the session on the profile and keyboard: Fresh re-translates its base, Keep
+    /// keeps it and recomputes its ✦; the ops replay unchanged. The new view, once a start was chosen.
+    /// Says so when the user's own edits were replayed on the new `what`.
+    fn rebuild(&mut self, what: &str) -> Option<ViewModel> {
+        // translate reads the profile's layout: the player's keyboard decides which keys exist.
+        self.profile.physical_layout = self.keyboard;
         // shortcut: the rebuild drops undo history; carry it over if users miss it after a profile change.
         self.session = self
             .session
             .as_ref()
             .map(|s| self.session(s.overrides().clone()));
-        self.session.as_ref().map(|s| {
-            let mut v = view(s, self.profile.physical_layout, self.file_state);
-            if !s.overrides().ops.is_empty() {
-                v.notice = Some("Your own edits were kept and replayed on the new profile.".into());
-            }
-            v
-        })
+        let s = self.session.as_ref()?;
+        let mut v = self.view(s);
+        if !s.overrides().ops.is_empty() {
+            v.notice = Some(format!(
+                "Your own edits were kept and replayed on the new {what}."
+            ));
+        }
+        Some(v)
+    }
+
+    /// Switches to profile `a` and rebuilds, with its fallback notice.
+    fn use_profile(&mut self, a: Active) -> Option<ViewModel> {
+        self.profile_slug = a.slug;
+        self.profile = a.profile;
+        self.follows_default = a.follows_default;
+        let mut v = self.rebuild("profile")?;
+        v.notice = join(a.notice, v.notice.take());
+        Some(v)
     }
 }
 
-/// The editor's view, with the file state the app keeps beside the session.
-fn view(s: &Session, layout: Layout, file_state: Option<FileStateView>) -> ViewModel {
-    ViewModel {
-        file_state,
-        ..southpaw_binds::editor::view(s, layout)
+fn join(a: Option<String>, b: Option<String>) -> Option<String> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(format!("{a}\n{b}")),
+        (a, b) => a.or(b),
     }
+}
+
+/// The file Apply writes for this account, whether the check confirmed it, and whether this
+/// account applied. A broken state.json gives the Primary file, neither, and why.
+fn target(e: &Cs2Env) -> Result<(PathBuf, bool, bool, Option<String>), String> {
+    let id = e.ctx.account_id;
+    match load_state(&e.data_dir, &e.game.id) {
+        Ok(st) => Ok((
+            cs2::target_file(e).map_err(msg)?,
+            st.authoritative_files.contains_key(&id),
+            st.last_applies.contains_key(&id),
+            None,
+        )),
+        Err(x) => {
+            let why = match x {
+                SafetyError::Json(m) => m,
+                SafetyError::Io(i) => i.to_string(),
+                x => x.to_string(),
+            };
+            Ok((
+                cs2::primary_file(e).map_err(msg)?,
+                false,
+                false,
+                Some(format!("Couldn't read {why}; the file check and apply are off until it's fixed or removed")),
+            ))
+        }
+    }
+}
+
+/// "primary", "cloud" or "mirror": the file's role for this game, else "other".
+fn role(e: &Cs2Env, f: &Path) -> String {
+    cs2::candidates(e)
+        .iter()
+        .find(|(_, c)| c == f)
+        .map_or("other".into(), |(r, _)| format!("{r:?}").to_lowercase())
 }
 
 /// `None` when this account never applied, or its backup is gone: nothing to compare with.
@@ -421,44 +511,6 @@ fn kind(w: &PreviewWarning) -> &'static str {
     }
 }
 
-/// The app's own settings, in `<data_dir>/app.json`.
-#[derive(Default, Serialize, Deserialize)]
-struct AppSettings {
-    /// The Steam account last opened.
-    #[serde(default)]
-    account: Option<u32>,
-}
-
-fn settings_path(data_dir: &Path) -> PathBuf {
-    data_dir.join("app.json")
-}
-
-/// A missing or unreadable file means no remembered account: the picker asks again.
-fn load_settings(data_dir: &Path) -> AppSettings {
-    std::fs::read_to_string(settings_path(data_dir))
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default()
-}
-
-fn save_settings(data_dir: &Path, s: &AppSettings) -> std::io::Result<()> {
-    std::fs::create_dir_all(data_dir)?;
-    std::fs::write(settings_path(data_dir), serde_json::to_string(s)?)
-}
-
-fn account_views(users: &[SteamUser], picked: Option<u32>) -> Vec<AccountView> {
-    let latest = pick_account(users, None).ok().map(|(u, _)| u.account_id);
-    users
-        .iter()
-        .map(|u| AccountView {
-            id: u.account_id,
-            picked: Some(u.account_id) == picked,
-            latest: Some(u.account_id) == latest,
-            persona: Some(u.persona.clone()).filter(|p| !p.is_empty()),
-        })
-        .collect()
-}
-
 /// `overrides.<unix seconds>.json` beside `path`, never one that exists.
 fn backup_copy_path(path: &Path) -> PathBuf {
     let mut t = std::time::SystemTime::now()
@@ -483,6 +535,32 @@ fn key(s: &str) -> Result<BindKey, String> {
     }
 }
 
+/// `app.json` names a keyboard (older ones don't; serde's default hides that).
+fn has_keyboard(data: &Path) -> bool {
+    std::fs::read_to_string(settings::settings_path(data))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .is_some_and(|v| v.get("keyboard").is_some())
+}
+
+/// The keyboard an install from before the app-wide setting used: its default profile's, else
+/// the first profile a game pinned, else ISO.
+fn old_keyboard(data: &Path) -> Layout {
+    let pinned = std::fs::read_dir(data.join("games"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .flat_map(|g| std::fs::read_dir(g.path()).into_iter().flatten().flatten())
+        .filter_map(|a| std::fs::read_to_string(a.path().join("profile.txt")).ok())
+        .map(|t| t.trim().to_string());
+    settings::load(data)
+        .default_profile
+        .into_iter()
+        .chain(pinned)
+        .find_map(|s| profile_store::load(data, &s).ok())
+        .map_or(Layout::Iso, |p| p.physical_layout)
+}
+
 impl AppCore {
     pub fn new(steam_root: Option<PathBuf>, data_dir: Option<PathBuf>) -> AppCore {
         AppCore {
@@ -494,66 +572,102 @@ impl AppCore {
         }
     }
 
-    /// Opens CS2 for `account`, else the remembered one, else the only one; with several, offers a pick.
-    pub fn open(&mut self, account: Option<u32>) -> Result<Opened, String> {
+    /// What Home shows: the first launch flag, the player's keyboard and default profile, and
+    /// each game with a line per account. Only reads game files.
+    pub fn home(&mut self) -> Result<HomeView, String> {
+        let data = self.data()?;
+        let mut st = settings::load(&data);
+        // An existing install (games/ holds data) is never sent through the first launch.
+        if !st.first_launch_done
+            && std::fs::read_dir(data.join("games")).is_ok_and(|mut d| d.next().is_some())
+        {
+            st.first_launch_done = true;
+            if !has_keyboard(&data) {
+                st.keyboard = old_keyboard(&data);
+            }
+            settings::save(&data, &st).map_err(|x| {
+                format!(
+                    "cannot save {}: {x}",
+                    settings::settings_path(&data).display()
+                )
+            })?;
+        }
+        // An unreadable profiles folder must not keep Home shut: show the built-in, with why.
+        let default_profile = match self.list_profiles() {
+            Ok(l) => l.into_iter().find(|p| p.default),
+            Err(x) => Some(ProfileSummary {
+                slug: profile_store::BUILTIN.into(),
+                name: profile_store::builtin().name,
+                builtin: true,
+                active: false,
+                default: true,
+                error: Some(x),
+            }),
+        }
+        .ok_or("no default profile")?;
+        let game = GameDef::from_toml(southpaw_binds::GAME_CS2).map_err(msg)?;
+        let installed = cs2::installed(self.steam_root.clone());
+        // Home always opens: no Steam or no CS2 is an empty game, anything else is said on it.
+        let (lines, error) = match cs2::home_lines(self.steam_root.clone(), &data) {
+            Ok(l) => (l, None),
+            Err(_) if !installed => (vec![], None),
+            Err(x) => (vec![], Some(msg(x))),
+        };
+        Ok(HomeView {
+            first_launch: !st.first_launch_done,
+            keyboard: st.keyboard,
+            default_profile,
+            games: vec![GameEntry {
+                id: game.id,
+                name: game.name,
+                installed,
+                lines,
+                error,
+            }],
+        })
+    }
+
+    pub fn finish_first_launch(&mut self) -> Result<(), String> {
+        let data = self.data()?;
+        let mut st = settings::load(&data);
+        st.first_launch_done = true;
+        settings::save(&data, &st).map_err(msg)
+    }
+
+    /// Opens `game` for Steam account `account`; never a guessed one.
+    pub fn open(&mut self, game: String, account: u32) -> Result<Opened, String> {
+        if game != "cs2" {
+            return Err(format!("unknown game {game:?}"));
+        }
         self.flush()?;
         self.game = None;
         let data_dir = cs2::data_dir_or_default(self.data_dir.clone()).map_err(msg)?;
-        let users = self
+        let keyboard = settings::load(&data_dir).keyboard;
+        let persona = self
             .steam_root
             .clone()
             .or_else(steam_root)
             .and_then(|r| std::fs::read_to_string(r.join("config/loginusers.vdf")).ok())
             .and_then(|t| parse_loginusers(&t).ok())
-            .unwrap_or_default();
-        let account = account.or_else(|| {
-            load_settings(&data_dir)
-                .account
-                .filter(|id| users.iter().any(|u| u.account_id == *id))
-        });
-        if account.is_none() && users.len() > 1 {
-            return Ok(Opened::PickAccount {
-                accounts: account_views(&users, None),
-            });
-        }
-        let e = cs2::env(self.steam_root.clone(), account, Some(data_dir)).map_err(msg)?;
-        if account.is_some() {
-            // Only saves the user a pick next time, so a failure is not worth an error.
-            let _ = save_settings(
-                &e.data_dir,
-                &AppSettings {
-                    account: Some(e.ctx.account_id),
-                },
-            );
-        }
+            .and_then(|us| us.into_iter().find(|u| u.account_id == account))
+            .map(|u| u.persona)
+            .filter(|p| !p.is_empty());
+        let e = cs2::env(self.steam_root.clone(), Some(account), Some(data_dir)).map_err(msg)?;
         // A broken state.json must not lock the user out: open on the Primary file; preview and
         // apply keep refusing with its path.
-        let (target, file_confirmed, state_notice) = match load_state(&e.data_dir, &e.game.id) {
-            Ok(st) => (
-                cs2::target_file(&e).map_err(msg)?,
-                st.authoritative_files.contains_key(&e.ctx.account_id),
-                None,
-            ),
-            Err(x) => {
-                let why = match x {
-                    SafetyError::Json(m) => m,
-                    SafetyError::Io(i) => i.to_string(),
-                    x => x.to_string(),
-                };
-                (
-                    cs2::primary_file(&e).map_err(msg)?,
-                    false,
-                    Some(format!("Couldn't read {why}; the file check and apply are off until it's fixed or removed")),
-                )
-            }
-        };
+        let (target, file_confirmed, applied, state_notice) = target(&e)?;
         let path = store::overrides_path(&e.data_dir, &e.game.id, e.ctx.account_id);
         // An unreadable file is reported, never replaced: it holds the user's work.
         let saved = store::load(&path)
             .map_err(|x| format!("cannot read your saved edits in {}: {x}", path.display()))?;
+        // A missing file still opens on the defaults, so its backups stay reachable; preview and
+        // apply refuse, since they read it.
+        let missing = (!target.exists()).then(|| format!("The CS2 keys file for this account is missing ({}). Restore a backup, or start CS2 once to recreate it.", target.display()));
         // Revert detection is a courtesy: no error in it may keep the editor from opening.
         let (fs, notice) = match (state_notice, file_state(&e)) {
             (Some(n), _) => (None, Some(n)),
+            // Nothing to compare: the missing file is the news.
+            _ if missing.is_some() => (None, None),
             (None, Ok(fs)) => (fs, None),
             (None, Err(x)) => (
                 None,
@@ -563,19 +677,25 @@ impl AppCore {
             ),
         };
         // A profile that can't be loaded falls back to the built-in, with a notice.
-        let (profile_slug, profile, why) =
-            profile_store::active(&e.data_dir, &e.game.id, e.ctx.account_id);
-        let notice = match (notice, why) {
-            (Some(a), Some(b)) => Some(format!("{a}\n{b}")),
-            (a, b) => a.or(b),
-        };
+        let mut a = profile_store::active(&e.data_dir, &e.game.id, e.ctx.account_id);
+        a.profile.physical_layout = keyboard;
         let mut g = Game {
-            profile_slug,
-            profile,
+            profile_slug: a.slug,
+            profile: a.profile,
+            follows_default: a.follows_default,
+            keyboard,
+            persona,
+            file_role: role(&e, &target),
+            file_confirmed,
+            applied,
+            current: if target.exists() {
+                cs2::current(&e, &target).map_err(msg)?
+            } else {
+                cs2::defaults(&e).map_err(msg)?
+            },
             defaults: cs2::defaults(&e).map_err(msg)?,
-            current: cs2::current(&e, &target).map_err(msg)?,
             file_state: fs,
-            notice,
+            notice: join(missing, join(notice, a.notice)),
             env: e,
             path,
             session: None,
@@ -584,15 +704,12 @@ impl AppCore {
         let opened = match saved {
             Some(o) => {
                 let s = g.session(o);
-                let mut v = view(&s, g.profile.physical_layout, g.file_state);
+                let mut v = g.view(&s);
                 v.notice = g.notice.take();
                 g.session = Some(s);
                 Opened::Ready(v)
             }
-            None => Opened::NeedsStart {
-                accounts: account_views(&users, Some(g.env.ctx.account_id)),
-                file_confirmed,
-            },
+            None => Opened::NeedsStart { file_confirmed },
         };
         self.game = Some(g);
         Ok(opened)
@@ -606,7 +723,7 @@ impl AppCore {
         }
         let s = g.session(Overrides::new(start));
         let error = save(&g.path, &mut g.dirty, &s, true);
-        let mut v = view(&s, g.profile.physical_layout, g.file_state);
+        let mut v = g.view(&s);
         v.notice = g.notice.take();
         g.session = Some(s);
         Ok(IntentResult { view: v, error })
@@ -648,19 +765,12 @@ impl AppCore {
         store::save(&g.path, s.overrides())
             .map_err(|x| format!("cannot save your edits to {}: {x}", g.path.display()))?;
         g.dirty = false;
-        let v = view(&s, g.profile.physical_layout, g.file_state);
+        let v = g.view(&s);
         g.session = Some(s);
         Ok(IntentResult {
             view: v,
             error: None,
         })
-    }
-
-    /// Forgets the remembered account, so the next open with several accounts asks again.
-    pub fn forget_account(&mut self) -> Result<(), String> {
-        let data_dir = cs2::data_dir_or_default(self.data_dir.clone()).map_err(msg)?;
-        save_settings(&data_dir, &AppSettings::default())
-            .map_err(|x| format!("cannot forget the account: {x}"))
     }
 
     /// Step 1 of "Which file counts?": snapshot every candidate file.
@@ -673,7 +783,9 @@ impl AppCore {
     pub fn which_file_finish(&mut self) -> Result<WhichFileDone, String> {
         let g = self.game.as_mut().ok_or("no game is open")?;
         let result = cs2::which_file_finish(&g.env).map_err(msg)?;
-        let target = cs2::target_file(&g.env).map_err(msg)?;
+        let (target, confirmed, _, _) = target(&g.env)?;
+        g.file_role = role(&g.env, &target);
+        g.file_confirmed = confirmed;
         g.current = cs2::current(&g.env, &target).map_err(msg)?;
         // shortcut: rebuilding drops undo history; fine while this only runs right after a start.
         let rebuilt = g.session.as_ref().map(|s| g.session(s.overrides().clone()));
@@ -682,10 +794,7 @@ impl AppCore {
         g.file_state = file_state(&g.env).unwrap_or(None);
         Ok(WhichFileDone {
             result,
-            view: g
-                .session
-                .as_ref()
-                .map(|s| view(s, g.profile.physical_layout, g.file_state)),
+            view: g.session.as_ref().map(|s| g.view(s)),
         })
     }
 
@@ -742,8 +851,9 @@ impl AppCore {
             }
         };
         let error = save(&g.path, &mut g.dirty, s, changed);
+        let s = g.session.as_ref().ok_or("choose a start first")?;
         Ok(IntentResult {
-            view: view(s, g.profile.physical_layout, g.file_state),
+            view: g.view(s),
             error,
         })
     }
@@ -761,16 +871,9 @@ impl AppCore {
         let (g, p) = self.fresh_preview()?;
         let e = &g.env;
         let token = token(&p);
-        let roles = cs2::candidates(e);
-        let role = |f: &Path| {
-            roles
-                .iter()
-                .find(|(_, c)| c == f)
-                .map_or("other".into(), |(r, _)| format!("{r:?}").to_lowercase())
-        };
         let file = |f: &Path, written| FileView {
             path: f.display().to_string(),
-            role: role(f),
+            role: role(e, f),
             written,
         };
         let mut files = vec![file(&p.file, true)];
@@ -856,14 +959,15 @@ impl AppCore {
         }
         let r = cs2::apply_desired(&g.env, &p, &[], &self.guard).map_err(msg)?;
         let g = self.game.as_mut().ok_or("no game is open")?;
-        let s = g.session.as_ref().ok_or("choose a start first")?;
+        g.applied = true;
         // The files are written; a failed re-check only hides the banner, never fails the apply.
         g.file_state = file_state(&g.env).unwrap_or(None);
+        let s = g.session.as_ref().ok_or("choose a start first")?;
         // The written bindings come from these edits, so they must be on disk too.
         let error = save(&g.path, &mut g.dirty, s, false);
         Ok(Applied {
             backup_id: r.backup_id,
-            view: view(s, g.profile.physical_layout, g.file_state),
+            view: g.view(s),
             error,
             warnings: r.warnings.iter().map(|w| w.to_string()).collect(),
         })
@@ -961,8 +1065,9 @@ impl AppCore {
             }
         }
         let paths = |v: &[PathBuf]| v.iter().map(|p| p.display().to_string()).collect();
+        let game = e.game.id.clone();
         let view = self
-            .open(Some(account))
+            .open(game, account)
             .map_err(|x| format!("The backup was restored, but the editor couldn't reload: {x}"))?;
         Ok(Restored {
             report: RestoreReport {
@@ -997,7 +1102,9 @@ impl AppCore {
     /// The built-in first, then the user's profiles.
     pub fn list_profiles(&self) -> Result<Vec<ProfileSummary>, String> {
         let active = self.game.as_ref().map(|g| g.profile_slug.as_str());
-        Ok(profile_store::list(&self.data()?)
+        let data = self.data()?;
+        let default = profile_store::default_slug(&data);
+        Ok(profile_store::list(&data)
             .map_err(msg)?
             .into_iter()
             .map(|(slug, p)| {
@@ -1008,6 +1115,7 @@ impl AppCore {
                 ProfileSummary {
                     builtin: slug == profile_store::BUILTIN,
                     active: active == Some(slug.as_str()),
+                    default: slug == default,
                     slug,
                     name,
                     error,
@@ -1016,10 +1124,12 @@ impl AppCore {
             .collect())
     }
 
+    /// The profile, with the player's keyboard as its layout.
     pub fn get_profile(&self, slug: String) -> Result<ProfileView, String> {
-        Ok(profile_view(
-            profile_store::load(&self.data()?, &slug).map_err(msg)?,
-        ))
+        let data = self.data()?;
+        let mut v = profile_view(profile_store::load(&data, &slug).map_err(msg)?);
+        v.layout = settings::load(&data).keyboard;
+        Ok(v)
     }
 
     /// Validates and saves a user profile; when it's the open game's, rebuilds the session and
@@ -1029,14 +1139,22 @@ impl AppCore {
         slug: String,
         edit: ProfileEdit,
     ) -> Result<Option<ViewModel>, String> {
-        let p = profile_of(edit)?;
+        let mut p = profile_of(edit)?;
         // Rebuilding the open game must not drop edits that exist only in memory.
         if self.game.as_ref().is_some_and(|g| g.profile_slug == slug) {
             self.flush()?;
         }
-        profile_store::save(&self.data()?, &slug, &p).map_err(msg)?;
+        let data = self.data()?;
+        // The file keeps a layout so older versions load it: the player's keyboard.
+        p.physical_layout = settings::load(&data).keyboard;
+        profile_store::save(&data, &slug, &p).map_err(msg)?;
         Ok(match self.game.as_mut() {
-            Some(g) if g.profile_slug == slug => g.use_profile(slug, p),
+            Some(g) if g.profile_slug == slug => g.use_profile(Active {
+                slug,
+                profile: p,
+                follows_default: g.follows_default,
+                notice: None,
+            }),
             _ => None,
         })
     }
@@ -1058,7 +1176,60 @@ impl AppCore {
         let p =
             profile_store::set_active(&g.env.data_dir, &g.env.game.id, g.env.ctx.account_id, &slug)
                 .map_err(msg)?;
-        Ok(g.use_profile(slug, p))
+        Ok(g.use_profile(Active {
+            slug,
+            profile: p,
+            follows_default: false,
+            notice: None,
+        }))
+    }
+
+    /// Makes `slug` the default profile; rebuilds the open game when it follows the default.
+    pub fn set_default_profile(&mut self, slug: String) -> Result<Option<ViewModel>, String> {
+        self.flush()?;
+        let p = profile_store::set_default(&self.data()?, &slug).map_err(msg)?;
+        Ok(match self.game.as_mut() {
+            Some(g) if g.follows_default => g.use_profile(Active {
+                slug,
+                profile: p,
+                follows_default: true,
+                notice: None,
+            }),
+            _ => None,
+        })
+    }
+
+    /// Unpins the open game's profile, so it follows the default again, and rebuilds it.
+    pub fn use_default_profile(&mut self) -> Result<Option<ViewModel>, String> {
+        self.flush()?;
+        let g = self.game.as_mut().ok_or("no game is open")?;
+        if g.follows_default {
+            return Ok(g.session.as_ref().map(|s| g.view(s)));
+        }
+        let (d, id, acc) = (&g.env.data_dir, &g.env.game.id, g.env.ctx.account_id);
+        profile_store::clear_active(d, id, acc).map_err(msg)?;
+        let a = profile_store::active(d, id, acc);
+        Ok(g.use_profile(a))
+    }
+
+    /// Saves the player's keyboard; the open game is redrawn and retranslated on it.
+    pub fn set_keyboard(&mut self, layout: Layout) -> Result<Option<ViewModel>, String> {
+        self.flush()?;
+        let data = self.data()?;
+        let mut st = settings::load(&data);
+        if st.keyboard == layout && has_keyboard(&data) {
+            // Nothing changes: keep the session and its undo history.
+            return Ok(self
+                .game
+                .as_ref()
+                .and_then(|g| g.session.as_ref().map(|s| g.view(s))));
+        }
+        st.keyboard = layout;
+        settings::save(&data, &st).map_err(msg)?;
+        Ok(self.game.as_mut().and_then(|g| {
+            g.keyboard = layout;
+            g.rebuild("keyboard")
+        }))
     }
 
     /// The keyboard drawn for a layout, for the profile editor's layout switch.
@@ -1117,21 +1288,17 @@ mod tests {
     #[test]
     fn first_open_needs_start() {
         let e = Env::new();
-        match core(&e).open(None).unwrap() {
-            Opened::NeedsStart { accounts, .. } => {
-                assert_eq!(accounts.len(), 1);
-                assert_eq!(accounts[0].id, 42);
-                assert!(accounts[0].picked);
-            }
-            _ => panic!("expected NeedsStart"),
-        }
+        assert!(matches!(
+            core(&e).open("cs2".into(), 42).unwrap(),
+            Opened::NeedsStart { .. }
+        ));
     }
 
     #[test]
     fn start_fresh_saves_the_start_then_each_edit() {
         let e = Env::new();
         let mut c = core(&e);
-        c.open(None).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         let v = c.start(Start::Fresh).unwrap().view;
         assert!(!v.keys.is_empty());
         let v = c.intent(jump_to_f6()).unwrap().view;
@@ -1145,7 +1312,7 @@ mod tests {
     fn refused_move_reports_why() {
         let e = Env::new();
         let mut c = core(&e);
-        c.open(None).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         c.start(Start::Keep).unwrap();
         let err = c
             .intent(Intent::Move {
@@ -1170,10 +1337,10 @@ mod tests {
     fn reopen_restores_overrides() {
         let e = Env::new();
         let mut c = core(&e);
-        c.open(None).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         c.start(Start::Keep).unwrap();
         c.intent(jump_to_f6()).unwrap();
-        let v = ready(core(&e).open(Some(42)).unwrap());
+        let v = ready(core(&e).open("cs2".into(), 42).unwrap());
         assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
         assert!(!v.can_undo);
     }
@@ -1204,7 +1371,7 @@ mod tests {
     fn set_active_profile_retranslates_fresh_game() {
         let e = Env::new();
         let mut c = core(&e);
-        c.open(None).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         c.start(Start::Fresh).unwrap();
         let v = c.intent(jump_to_f6()).unwrap().view;
         assert_eq!(command_on(&v, "KeyO").as_deref(), Some("+forward"));
@@ -1230,7 +1397,7 @@ mod tests {
             .targets = vec!["ArrowDown".into()];
         let v = c.save_profile(slug, p).unwrap().unwrap();
         assert_eq!(command_on(&v, "ArrowDown").as_deref(), Some("+forward"));
-        let v = ready(core(&e).open(Some(42)).unwrap());
+        let v = ready(core(&e).open("cs2".into(), 42).unwrap());
         assert_eq!(command_on(&v, "ArrowDown").as_deref(), Some("+forward"));
         assert_eq!(v.notice, None);
         let active: Vec<_> = c
@@ -1248,7 +1415,7 @@ mod tests {
     fn keep_game_ignores_profile_change() {
         let e = Env::new();
         let mut c = core(&e);
-        c.open(None).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         let before = c.start(Start::Keep).unwrap().view;
         assert_ne!(suggestion_on(&before, "KeyW").as_deref(), Some("ArrowUp"));
         let slug = w_on_arrow_up(&mut c);
@@ -1301,11 +1468,11 @@ mod tests {
     fn missing_active_profile_falls_back_with_notice() {
         let e = Env::new();
         let mut c = core(&e);
-        c.open(None).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         c.start(Start::Fresh).unwrap();
         let txt = profile_store::active_path(e.data.path(), "cs2", 42);
         std::fs::write(&txt, "gone").unwrap();
-        let v = ready(core(&e).open(Some(42)).unwrap());
+        let v = ready(core(&e).open("cs2".into(), 42).unwrap());
         let n = v.notice.clone().unwrap();
         assert!(n.contains("\"gone\"") && n.contains("built-in"), "{n}");
         // Translated with the built-in.
@@ -1313,51 +1480,6 @@ mod tests {
         // The built-in can't be saved over.
         let p = c.get_profile(profile_store::BUILTIN.into()).unwrap();
         assert!(c.save_profile(profile_store::BUILTIN.into(), p).is_err());
-    }
-
-    fn picker(o: Opened) -> Vec<AccountView> {
-        match o {
-            Opened::PickAccount { accounts } => accounts,
-            _ => panic!("expected PickAccount"),
-        }
-    }
-
-    #[test]
-    fn ambiguous_account_offers_picker() {
-        let e = Env::new();
-        e.two_accounts();
-        let a = picker(core(&e).open(None).unwrap());
-        assert_eq!(a.iter().map(|a| a.id).collect::<Vec<_>>(), [42, 43]);
-        assert_eq!(
-            a.iter().map(|a| a.latest).collect::<Vec<_>>(),
-            [false, true]
-        );
-        e.two_accounts_unpicked();
-        let a = picker(core(&e).open(None).unwrap());
-        assert!(a.len() == 2 && !a.iter().any(|a| a.latest));
-        assert!(matches!(
-            core(&e).open(Some(43)).unwrap(),
-            Opened::NeedsStart { .. }
-        ));
-    }
-
-    #[test]
-    fn remembered_account_is_used() {
-        let e = Env::new();
-        e.two_accounts();
-        core(&e).open(Some(42)).unwrap();
-        match core(&e).open(None).unwrap() {
-            Opened::NeedsStart { accounts, .. } => {
-                assert_eq!(accounts.iter().find(|a| a.picked).unwrap().id, 42)
-            }
-            _ => panic!("expected NeedsStart"),
-        }
-        let mut c = core(&e);
-        c.forget_account().unwrap();
-        assert_eq!(picker(c.open(None).unwrap()).len(), 2);
-        // A remembered account that is gone asks again.
-        e.w(&e.data.path().join("app.json"), r#"{ "account": 99 }"#);
-        assert_eq!(picker(core(&e).open(None).unwrap()).len(), 2);
     }
 
     fn file_confirmed(o: Opened) -> bool {
@@ -1372,7 +1494,7 @@ mod tests {
         let e = Env::new();
         let mut c = core(&e);
         c.guard = no_game;
-        assert!(!file_confirmed(c.open(None).unwrap()));
+        assert!(!file_confirmed(c.open("cs2".into(), 42).unwrap()));
         c.start(Start::Keep).unwrap();
         c.which_file_start().unwrap();
         // The user changes one binding in CS2.
@@ -1396,7 +1518,7 @@ mod tests {
     fn which_file_nothing_changed() {
         let e = Env::new();
         let mut c = core(&e);
-        c.open(None).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         c.start(Start::Fresh).unwrap();
         c.which_file_start().unwrap();
         let r = c.which_file_finish().unwrap();
@@ -1433,7 +1555,10 @@ mod tests {
             .all(|n| n.starts_with("overrides.") && n.ends_with(".json")));
         let dir = saved(&e).parent().unwrap().to_path_buf();
         assert!(copies.iter().any(|n| read(&dir.join(n)) == old));
-        assert!(matches!(core(&e).open(Some(42)).unwrap(), Opened::Ready(_)));
+        assert!(matches!(
+            core(&e).open("cs2".into(), 42).unwrap(),
+            Opened::Ready(_)
+        ));
     }
 
     #[test]
@@ -1449,7 +1574,10 @@ mod tests {
         assert!(c.intent(to_f7).unwrap().error.is_some());
         let err = c.restart(Start::Fresh).unwrap_err();
         assert!(err.contains("couldn't be saved"), "{err}");
-        assert!(c.open(Some(42)).unwrap_err().contains("couldn't be saved"));
+        assert!(c
+            .open("cs2".into(), 42)
+            .unwrap_err()
+            .contains("couldn't be saved"));
         // Once saving works again, the edits are saved before the restart copies them.
         std::fs::remove_dir(saved(&e)).unwrap();
         c.restart(Start::Fresh).unwrap();
@@ -1490,7 +1618,7 @@ mod tests {
         let mut c = core(&e);
         c.guard = no_game;
         assert!(matches!(
-            c.open(None).unwrap(),
+            c.open("cs2".into(), 42).unwrap(),
             Opened::NeedsStart {
                 file_confirmed: false,
                 ..
@@ -1510,7 +1638,7 @@ mod tests {
         assert!(err.contains(&state.display().to_string()), "{err}");
         assert!(c.list_backups().unwrap().is_empty());
         // Saved edits open in the editor, with the same notice.
-        let v = ready(core(&e).open(None).unwrap());
+        let v = ready(core(&e).open("cs2".into(), 42).unwrap());
         assert!(v.notice.unwrap().starts_with("Couldn't read "));
     }
 
@@ -1518,7 +1646,7 @@ mod tests {
     fn restart_without_overrides_file() {
         let e = Env::new();
         let mut c = core(&e);
-        c.open(None).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         c.restart(Start::Keep).unwrap();
         let dir = saved(&e).parent().unwrap().to_path_buf();
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
@@ -1526,29 +1654,24 @@ mod tests {
     }
 
     #[test]
-    fn corrupt_app_json_offers_picker() {
-        let e = Env::new();
-        e.two_accounts();
-        e.w(&e.data.path().join("app.json"), "{nope");
-        assert_eq!(picker(core(&e).open(None).unwrap()).len(), 2);
-    }
-
-    #[test]
     fn start_choice_survives_reopen() {
         let e = Env::new();
         let mut c = core(&e);
-        c.open(None).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         assert_eq!(c.start(Start::Fresh).unwrap().error, None);
         let o = store::load(&saved(&e)).unwrap().unwrap();
         assert!(o.start == Start::Fresh && o.ops.is_empty());
-        assert!(matches!(core(&e).open(None).unwrap(), Opened::Ready(_)));
+        assert!(matches!(
+            core(&e).open("cs2".into(), 42).unwrap(),
+            Opened::Ready(_)
+        ));
     }
 
     #[test]
     fn undo_through_intent() {
         let e = Env::new();
         let mut c = core(&e);
-        c.open(None).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         c.start(Start::Keep).unwrap();
         let v = c.intent(jump_to_f6()).unwrap().view;
         assert!(v.can_undo);
@@ -1562,7 +1685,7 @@ mod tests {
     fn bad_key_is_error() {
         let e = Env::new();
         let mut c = core(&e);
-        c.open(None).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         c.start(Start::Keep).unwrap();
         let bad = Intent::Clear {
             context: "default".into(),
@@ -1575,7 +1698,7 @@ mod tests {
     fn corrupt_overrides_file_is_error_and_kept() {
         let e = Env::new();
         e.w(&saved(&e), "{nope");
-        assert!(core(&e).open(None).is_err());
+        assert!(core(&e).open("cs2".into(), 42).is_err());
         assert_eq!(std::fs::read_to_string(saved(&e)).unwrap(), "{nope");
     }
 
@@ -1583,7 +1706,7 @@ mod tests {
     fn failed_save_is_retried_by_the_next_intent() {
         let e = Env::new();
         let mut c = core(&e);
-        c.open(None).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         c.start(Start::Keep).unwrap();
         // A directory where the file goes makes every save fail.
         std::fs::remove_file(saved(&e)).unwrap();
@@ -1599,13 +1722,13 @@ mod tests {
     fn start_refuses_when_edits_exist() {
         let e = Env::new();
         let mut c = core(&e);
-        c.open(None).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         c.start(Start::Keep).unwrap();
         c.intent(jump_to_f6()).unwrap();
         let before = std::fs::read_to_string(saved(&e)).unwrap();
         assert!(c.start(Start::Fresh).unwrap_err().contains("Reset"));
         let mut c = core(&e);
-        c.open(None).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         assert!(c.start(Start::Fresh).is_err());
         assert_eq!(std::fs::read_to_string(saved(&e)).unwrap(), before);
     }
@@ -1621,12 +1744,12 @@ mod tests {
         let e = Env::new();
         e.two_accounts();
         let mut c = core(&e);
-        c.open(Some(42)).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         c.start(Start::Keep).unwrap();
         c.intent(jump_to_f6()).unwrap();
         let a = std::fs::read_to_string(saved(&e)).unwrap();
         assert!(matches!(
-            c.open(Some(43)).unwrap(),
+            c.open("cs2".into(), 43).unwrap(),
             Opened::NeedsStart { .. }
         ));
         assert!(!store::overrides_path(e.data.path(), "cs2", 43).exists());
@@ -1637,7 +1760,7 @@ mod tests {
     fn failed_save_still_returns_view() {
         let e = Env::new();
         let mut c = core(&e);
-        c.open(None).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         c.start(Start::Keep).unwrap();
         // A directory where the file goes makes the save fail.
         std::fs::remove_file(saved(&e)).unwrap();
@@ -1659,7 +1782,7 @@ mod tests {
     fn edited(e: &Env) -> AppCore {
         let mut c = core(e);
         c.guard = no_game;
-        c.open(Some(42)).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         c.start(Start::Keep).unwrap();
         c.intent(jump_to_f6()).unwrap();
         c
@@ -1811,7 +1934,7 @@ mod tests {
         e.one_account_timestamp_only();
         let mut c = core(&e);
         c.guard = no_game;
-        c.open(None).unwrap();
+        c.open("cs2".into(), 42).unwrap();
         c.start(Start::Keep).unwrap();
         c.intent(jump_to_f6()).unwrap();
         let p = c.preview().unwrap();
@@ -1852,7 +1975,7 @@ mod tests {
     fn reopen(e: &Env) -> (AppCore, ViewModel) {
         let mut c = core(e);
         c.guard = no_game;
-        let v = ready(c.open(Some(42)).unwrap());
+        let v = ready(c.open("cs2".into(), 42).unwrap());
         (c, v)
     }
 
@@ -1926,7 +2049,7 @@ mod tests {
             read_bindings(&Vcfg::parse(read(&e.primary())).unwrap(), game)
         );
         // Undone in one step, and saved, so a reopen keeps it.
-        let v = ready(core(&e).open(Some(42)).unwrap());
+        let v = ready(core(&e).open("cs2".into(), 42).unwrap());
         assert_eq!(command_on(&v, "KeyO").as_deref(), Some("+use"));
         assert!(!c.intent(Intent::Undo).unwrap().view.can_undo);
     }
@@ -2233,5 +2356,333 @@ mod tests {
             Ok(())
         };
         c.reveal_backup(last_backup(&e)).unwrap();
+    }
+
+    fn facts(v: &ViewModel) -> &GameFacts {
+        v.facts.as_ref().expect("facts on every game view")
+    }
+
+    #[test]
+    fn open_names_the_account() {
+        let e = Env::new();
+        e.two_accounts();
+        let mut c = core(&e);
+        assert!(matches!(
+            c.open("cs2".into(), 43).unwrap(),
+            Opened::NeedsStart { .. }
+        ));
+        let v = c.start(Start::Keep).unwrap().view;
+        assert_eq!(facts(&v).account, 43);
+        assert_eq!(facts(&v).persona.as_deref(), Some("B"));
+        assert!(store::overrides_path(e.data.path(), "cs2", 43).exists());
+        assert!(!saved(&e).exists());
+        let err = c.open("bf6".into(), 42).unwrap_err();
+        assert!(err.contains("unknown game"), "{err}");
+    }
+
+    #[test]
+    fn facts_report_file_start_and_profile() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        let v = c.intent(Intent::Redo).unwrap().view;
+        let f = facts(&v);
+        assert_eq!(f.account, 42);
+        assert_eq!(f.persona.as_deref(), Some("Me"));
+        assert_eq!(f.file_role, "primary");
+        assert!(!f.file_confirmed && !f.applied);
+        assert_eq!(f.start, Start::Keep);
+        assert_eq!(f.profile_slug, profile_store::BUILTIN);
+        assert_eq!(f.profile_name, profile_store::builtin().name);
+        assert!(f.follows_default);
+        let p = c.preview().unwrap();
+        assert!(facts(&c.apply(p.token).unwrap().view).applied);
+        let slug = w_on_arrow_up(&mut c);
+        let v = c.set_active_profile(slug.clone()).unwrap().unwrap();
+        let f = facts(&v);
+        assert!(!f.follows_default && f.applied);
+        assert_eq!(
+            (f.profile_slug.as_str(), f.profile_name.as_str()),
+            (slug.as_str(), "Arrows")
+        );
+        // A reopen reads the same facts from disk.
+        let v = reopen(&e).1;
+        assert!(facts(&v).applied && !facts(&v).follows_default);
+    }
+
+    #[test]
+    fn existing_install_skips_first_launch() {
+        let e = Env::new();
+        e.w(&saved(&e), "{}");
+        let app = settings::settings_path(e.data.path());
+        assert!(!app.exists());
+        assert!(!core(&e).home().unwrap().first_launch);
+        assert!(settings::load(e.data.path()).first_launch_done);
+    }
+
+    #[test]
+    fn fresh_data_dir_needs_first_launch() {
+        let e = Env::new();
+        let mut c = core(&e);
+        let h = c.home().unwrap();
+        assert!(h.first_launch);
+        assert_eq!(h.keyboard, Layout::Iso);
+        assert!(h.default_profile.default && h.default_profile.builtin);
+        assert_eq!(h.games.len(), 1);
+        let g = &h.games[0];
+        assert!(g.id == "cs2" && g.name == "Counter-Strike 2" && g.installed);
+        assert_eq!(g.lines.iter().map(|l| l.account).collect::<Vec<_>>(), [42]);
+        // Home only reads: still the first launch until it is finished.
+        assert!(c.home().unwrap().first_launch);
+        c.finish_first_launch().unwrap();
+        assert!(!c.home().unwrap().first_launch);
+    }
+
+    #[test]
+    fn set_default_rebuilds_following_game() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::Fresh).unwrap();
+        c.intent(jump_to_f6()).unwrap();
+        let slug = w_on_arrow_up(&mut c);
+        let v = c.set_default_profile(slug.clone()).unwrap().unwrap();
+        assert_eq!(command_on(&v, "ArrowUp").as_deref(), Some("+forward"));
+        assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
+        assert_eq!(
+            v.notice.as_deref(),
+            Some("Your own edits were kept and replayed on the new profile.")
+        );
+        assert!(facts(&v).follows_default && facts(&v).profile_slug == slug);
+        assert!(!profile_store::active_path(e.data.path(), "cs2", 42).exists());
+        let list = c.list_profiles().unwrap();
+        assert_eq!(
+            list.iter()
+                .filter(|p| p.default)
+                .map(|p| &p.slug)
+                .collect::<Vec<_>>(),
+            [&slug]
+        );
+        assert_eq!(c.home().unwrap().default_profile.slug, slug);
+        // A game with its own profile keeps it.
+        c.set_active_profile(profile_store::BUILTIN.into()).unwrap();
+        c.set_default_profile(profile_store::BUILTIN.into())
+            .unwrap();
+        assert!(c.set_default_profile(slug).unwrap().is_none());
+    }
+
+    #[test]
+    fn set_default_refused_while_unsaved() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        let slug = w_on_arrow_up(&mut c);
+        std::fs::remove_file(saved(&e)).unwrap();
+        std::fs::create_dir_all(saved(&e)).unwrap();
+        let mut to_f7 = jump_to_f6();
+        if let Intent::Move { to, .. } = &mut to_f7 {
+            *to = "F7".into();
+        }
+        assert!(c.intent(to_f7).unwrap().error.is_some());
+        let err = c.set_default_profile(slug).unwrap_err();
+        assert!(err.contains("couldn't be saved"), "{err}");
+        assert_eq!(settings::load(e.data.path()).default_profile, None);
+        let err = c.use_default_profile().unwrap_err();
+        assert!(err.contains("couldn't be saved"), "{err}");
+    }
+
+    #[test]
+    fn use_default_unpins() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::Fresh).unwrap();
+        let slug = w_on_arrow_up(&mut c);
+        let v = c.set_active_profile(slug).unwrap().unwrap();
+        assert_eq!(command_on(&v, "ArrowUp").as_deref(), Some("+forward"));
+        assert!(!facts(&v).follows_default);
+        let v = c.use_default_profile().unwrap().unwrap();
+        assert!(!profile_store::active_path(e.data.path(), "cs2", 42).exists());
+        assert!(facts(&v).follows_default);
+        assert_eq!(facts(&v).profile_slug, profile_store::BUILTIN);
+        assert_eq!(command_on(&v, "KeyO").as_deref(), Some("+forward"));
+    }
+
+    #[test]
+    fn keyboard_drives_the_view() {
+        let e = Env::new();
+        let mut c = core(&e);
+        assert!(c.set_keyboard(Layout::Iso).unwrap().is_none());
+        c.open("cs2".into(), 42).unwrap();
+        assert_eq!(c.start(Start::Fresh).unwrap().view.layout, Layout::Iso);
+        let v = c.set_keyboard(Layout::Ansi).unwrap().unwrap();
+        assert_eq!(v.layout, Layout::Ansi);
+        assert_eq!(v.caps, geometry(Layout::Ansi));
+        assert_eq!(settings::load(e.data.path()).keyboard, Layout::Ansi);
+        assert_eq!(reopen(&e).1.layout, Layout::Ansi);
+        assert_eq!(c.home().unwrap().keyboard, Layout::Ansi);
+    }
+
+    #[test]
+    fn ansi_keyboard_never_binds_intl_backslash() {
+        let e = Env::new();
+        let mut c = core(&e);
+        let slug = c
+            .duplicate_profile(profile_store::BUILTIN.into(), "Wide".into())
+            .unwrap();
+        let mut p = c.get_profile(slug.clone()).unwrap();
+        p.maps
+            .iter_mut()
+            .find(|m| m.from == "KeyW")
+            .unwrap()
+            .targets = vec!["IntlBackslash".into(), "ArrowUp".into()];
+        c.save_profile(slug.clone(), p).unwrap();
+        c.set_default_profile(slug).unwrap();
+        c.set_keyboard(Layout::Ansi).unwrap();
+        c.open("cs2".into(), 42).unwrap();
+        // CS2 can't name IntlBackslash on any keyboard, so this guards the ANSI path rather
+        // than telling ISO and ANSI apart.
+        let none = |v: &ViewModel| !v.keys.iter().any(|k| k.key == "IntlBackslash");
+        let v = c.start(Start::Fresh).unwrap().view;
+        assert!(none(&v));
+        assert_eq!(command_on(&v, "ArrowUp").as_deref(), Some("+forward"));
+        assert!(none(&reopen(&e).1));
+    }
+
+    fn layout_used(c: &AppCore) -> Layout {
+        c.game.as_ref().unwrap().profile.physical_layout
+    }
+
+    /// The session's profile always carries the player's keyboard, whichever path built it.
+    #[test]
+    fn every_rebuild_uses_the_keyboard() {
+        let e = Env::new();
+        let mut c = core(&e);
+        let slug = w_on_arrow_up(&mut c);
+        c.set_keyboard(Layout::Ansi).unwrap();
+        c.open("cs2".into(), 42).unwrap();
+        assert_eq!(layout_used(&c), Layout::Ansi);
+        c.start(Start::Fresh).unwrap();
+        c.set_keyboard(Layout::Iso).unwrap();
+        assert_eq!(layout_used(&c), Layout::Iso);
+        c.set_keyboard(Layout::Ansi).unwrap();
+        assert_eq!(layout_used(&c), Layout::Ansi);
+        // The profile was saved while the keyboard was ISO, so each switch must put it back.
+        c.set_active_profile(slug.clone()).unwrap();
+        assert_eq!(layout_used(&c), Layout::Ansi);
+        c.use_default_profile().unwrap();
+        assert_eq!(layout_used(&c), Layout::Ansi);
+        c.set_default_profile(slug.clone()).unwrap();
+        assert_eq!(layout_used(&c), Layout::Ansi);
+        let p = c.get_profile(slug.clone()).unwrap();
+        c.save_profile(slug, p).unwrap();
+        assert_eq!(layout_used(&c), Layout::Ansi);
+    }
+
+    #[test]
+    fn set_keyboard_flushes_and_says_edits_replayed() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        let v = c.set_keyboard(Layout::Ansi).unwrap().unwrap();
+        assert_eq!(
+            v.notice.as_deref(),
+            Some("Your own edits were kept and replayed on the new keyboard.")
+        );
+        std::fs::remove_file(saved(&e)).unwrap();
+        std::fs::create_dir_all(saved(&e)).unwrap();
+        let mut to_f7 = jump_to_f6();
+        if let Intent::Move { to, .. } = &mut to_f7 {
+            *to = "F7".into();
+        }
+        assert!(c.intent(to_f7).unwrap().error.is_some());
+        let err = c.set_keyboard(Layout::Iso).unwrap_err();
+        assert!(err.contains("couldn't be saved"), "{err}");
+        assert_eq!(settings::load(e.data.path()).keyboard, Layout::Ansi);
+    }
+
+    #[test]
+    fn unreadable_account_list_still_opens_home() {
+        let e = Env::new();
+        e.w(&e.root.path().join("config/loginusers.vdf"), "{{{ not vdf");
+        let h = core(&e).home().unwrap();
+        assert!(h.games[0].installed && h.games[0].lines.is_empty());
+        let err = h.games[0].error.clone().unwrap();
+        assert!(!err.is_empty());
+        std::fs::remove_file(e.root.path().join("config/loginusers.vdf")).unwrap();
+        let h = core(&e).home().unwrap();
+        assert!(h.games[0]
+            .error
+            .as_deref()
+            .unwrap()
+            .contains("loginusers.vdf"));
+    }
+
+    #[test]
+    fn open_file_missing_account_reaches_backups() {
+        let e = Env::new();
+        applied(&e);
+        std::fs::remove_file(e.primary()).unwrap();
+        let (c, v) = reopen(&e);
+        let n = v.notice.clone().unwrap();
+        assert!(
+            n.contains("keys file for this account is missing")
+                && n.contains("cs2_user_keys_0_slot0.vcfg")
+                && !n.contains("Couldn't check"),
+            "{n}"
+        );
+        assert_eq!(c.list_backups().unwrap().len(), 1);
+        assert!(c.preview().is_err());
+    }
+
+    #[test]
+    fn existing_install_seeds_keyboard_from_profiles() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::Keep).unwrap();
+        let slug = c
+            .duplicate_profile(profile_store::BUILTIN.into(), "Mine".into())
+            .unwrap();
+        let file = e.data.path().join("profiles").join(format!("{slug}.toml"));
+        let t = read(&file);
+        assert!(t.contains("\"ISO\""), "{t}");
+        e.w(&file, &t.replace("\"ISO\"", "\"ANSI\""));
+        c.set_active_profile(slug).unwrap();
+        assert!(!settings::settings_path(e.data.path()).exists());
+        let h = core(&e).home().unwrap();
+        assert_eq!(h.keyboard, Layout::Ansi);
+        assert_eq!(settings::load(e.data.path()).keyboard, Layout::Ansi);
+    }
+
+    #[test]
+    fn unreadable_profiles_still_open_home() {
+        let e = Env::new();
+        e.w(&e.data.path().join("profiles"), "not a folder");
+        let d = core(&e).home().unwrap().default_profile;
+        assert!(d.builtin && d.default && d.error.is_some());
+    }
+
+    #[test]
+    fn unchanged_keyboard_or_default_keeps_undo() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        c.set_keyboard(Layout::Ansi).unwrap();
+        let mut to_f7 = jump_to_f6();
+        if let Intent::Move { to, .. } = &mut to_f7 {
+            *to = "F7".into();
+        }
+        c.intent(to_f7).unwrap();
+        c.intent(Intent::Undo).unwrap();
+        let v = c.set_keyboard(Layout::Ansi).unwrap().unwrap();
+        assert!(v.can_redo && v.notice.is_none());
+        let v = c.use_default_profile().unwrap().unwrap();
+        assert!(v.can_redo && v.notice.is_none());
+    }
+
+    #[test]
+    fn profile_editor_shows_the_keyboard() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.set_keyboard(Layout::Ansi).unwrap();
+        let p = c.get_profile(profile_store::BUILTIN.into()).unwrap();
+        assert_eq!(p.layout, Layout::Ansi);
     }
 }

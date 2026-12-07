@@ -53,7 +53,7 @@ impl Profile {
             if m.to.is_empty() {
                 return Err(ProfileError::EmptyTargets(m.from.as_str().to_string()));
             }
-            if let Some(k) = m.to.iter().find(|k| !k.exists_on(p.physical_layout)) {
+            if let Some(k) = m.to.iter().find(|k| !k.exists_on(Layout::Iso)) {
                 return Err(ProfileError::KeyNotOnLayout(k.as_str().to_string()));
             }
         }
@@ -127,12 +127,9 @@ mod tests {
         assert!(!p.is_suggested(&KeyId::parse("KeyW").unwrap()));
     }
     #[test]
-    fn target_missing_on_layout_is_load_error() {
+    fn iso_only_key_profile_loads_on_ansi() {
         let s = "name='x'\nphysical_layout='ANSI'\nrelocation_preference=[]\nmappings=[{from='KeyZ',to=['IntlBackslash']}]";
-        assert!(matches!(
-            Profile::from_toml(s),
-            Err(ProfileError::KeyNotOnLayout(_))
-        ));
+        assert!(Profile::from_toml(s).is_ok());
     }
     #[test]
     fn relocation_filters_layout() {

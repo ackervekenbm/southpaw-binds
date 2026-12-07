@@ -18,7 +18,7 @@ import type { IntentResult } from './bindings/IntentResult'
 import type { Opened } from './bindings/Opened'
 import type { PreviewView } from './bindings/PreviewView'
 import type { Restored } from './bindings/Restored'
-import type { AccountView } from './bindings/AccountView'
+import type { HomeView } from './bindings/HomeView'
 import type { ViewModel } from './bindings/ViewModel'
 import type { WhichFileDone } from './bindings/WhichFileDone'
 import edited from './fixtures/edited.json'
@@ -36,17 +36,30 @@ const vm: ViewModel = {
   file_state: fileStates[params.get('state') ?? ''] ?? null,
 }
 const firstRun = params.get('flow') === 'first-run'
-// Made-up accounts: never real persona names or ids.
-const accounts: AccountView[] = [
-  { id: 1001, persona: 'Lefty', picked: false, latest: true },
-  { id: 1002, persona: 'Southpaw Alt', picked: false, latest: false },
-]
 const dir = 'C:\\Program Files (x86)\\Steam\\userdata\\<account>\\730'
 
-export async function openGame(account?: number): Promise<Opened> {
+// Made-up accounts: never real persona names or ids. Only the first run offers both, so the
+// other previews open the editor straight away.
+export const home = async (): Promise<HomeView> => ({
+  first_launch: false,
+  keyboard: 'ISO',
+  default_profile: (await listProfiles()).find((p) => p.default)!,
+  games: [
+    {
+      id: 'cs2',
+      name: 'Counter-Strike 2',
+      installed: true,
+      error: null,
+      lines: [
+        { account: 1001, persona: 'Lefty', status: { kind: 'SetUp' }, file_state: null },
+        { account: 1002, persona: 'Southpaw Alt', status: { kind: 'NotSetUp' }, file_state: null },
+      ].slice(0, firstRun ? 2 : 1) as HomeView['games'][number]['lines'],
+    },
+  ],
+})
+export async function openGame(): Promise<Opened> {
   if (!firstRun) return { kind: 'Ready', ...vm }
-  if (account === undefined) return { kind: 'PickAccount', accounts }
-  return { kind: 'NeedsStart', accounts: accounts.map((a) => ({ ...a, picked: a.id === account })), file_confirmed: false }
+  return { kind: 'NeedsStart', file_confirmed: false }
 }
 export const whichFileFinish = async (): Promise<WhichFileDone> => ({
   result: { kind: 'Confirmed', path: `${dir}\\local\\cfg\\cs2_user_keys_0_slot0.vcfg`, changed: [] },
@@ -116,12 +129,13 @@ const profiles = new Map<string, ProfileView>([
   ],
 ])
 let active = BUILTIN
+let defaultSlug = BUILTIN
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v))
 export const listProfiles = async (): Promise<ProfileSummary[]> =>
-  [...profiles].map(([slug, p]) => ({ slug, name: p.name, builtin: slug === BUILTIN, active: slug === active, error: null }))
+  [...profiles].map(([slug, p]) => ({ slug, name: p.name, builtin: slug === BUILTIN, active: slug === active, default: slug === defaultSlug, error: null }))
 export async function getProfile(slug: string): Promise<ProfileView> {
   const p = profiles.get(slug)
-  return p ? copy(p) : Promise.reject(`no profile ${slug}`)
+  return p ? { ...copy(p), layout: keyboard } : Promise.reject(`no profile ${slug}`)
 }
 export async function saveProfile(slug: string, edit: ProfileView): Promise<ViewModel | null> {
   if (slug === BUILTIN) return Promise.reject('the built-in profile is read-only; duplicate it to edit')
@@ -137,11 +151,25 @@ export async function duplicateProfile(slug: string, name: string): Promise<stri
 }
 export async function deleteProfile(slug: string): Promise<void> {
   if (slug === BUILTIN) return Promise.reject('the built-in profile is read-only; duplicate it to edit')
+  if (slug === defaultSlug) return Promise.reject('This is your default profile; make another profile the default first.')
   if (slug === active) return Promise.reject('this profile is in use by a game; pick another one there first')
   profiles.delete(slug)
 }
 export async function setActiveProfile(slug: string): Promise<ViewModel | null> {
   active = slug
+  return null
+}
+export async function setDefaultProfile(slug: string): Promise<ViewModel | null> {
+  defaultSlug = slug
+  return null
+}
+export async function useDefaultProfile(): Promise<ViewModel | null> {
+  active = defaultSlug
+  return null
+}
+let keyboard: Layout = 'ISO'
+export async function setKeyboard(layout: Layout): Promise<ViewModel | null> {
+  keyboard = layout
   return null
 }
 export const layoutCaps = async (layout: Layout): Promise<Cap[]> => (layout === 'ANSI' ? (profile.ansi_caps as Cap[]) : vm.caps)

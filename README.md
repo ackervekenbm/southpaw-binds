@@ -69,9 +69,9 @@ Everything stays in `%APPDATA%\Southpaw Binds\` on your PC:
 
 - `backups\`: a copy of the game's files from before every apply;
 - `games\`: per game, the last apply and, per Steam account, your editor
-  changes and the profile you picked;
+  changes and the profile you picked for it (none: it follows your default);
 - `profiles\`: your own layout profiles;
-- `app.json`: the Steam account you picked.
+- `app.json`: your keyboard type (ISO or ANSI) and your default profile.
 
 Nothing is sent anywhere.
 

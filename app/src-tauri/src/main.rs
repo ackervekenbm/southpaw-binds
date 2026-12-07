@@ -30,13 +30,14 @@ fn main() {
         // The CLI's data dir (SPB_DATA_DIR or <data dir>/Southpaw Binds): both share backups, state and overrides.
         .manage(Mutex::new(crate::core::AppCore::new(None, None)))
         .invoke_handler(tauri::generate_handler![
+            commands::home,
+            commands::finish_first_launch,
             commands::open_game,
             commands::choose_start,
             commands::send_intent,
             commands::preview_apply,
             commands::apply,
             commands::restart,
-            commands::forget_account,
             commands::which_file_start,
             commands::which_file_finish,
             commands::list_backups,
@@ -48,6 +49,9 @@ fn main() {
             commands::duplicate_profile,
             commands::delete_profile,
             commands::set_active_profile,
+            commands::set_default_profile,
+            commands::use_default_profile,
+            commands::set_keyboard,
             commands::layout_caps,
             commands::keycap_labels
         ]);

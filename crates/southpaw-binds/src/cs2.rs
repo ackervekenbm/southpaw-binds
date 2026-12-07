@@ -20,7 +20,9 @@ use anyhow::{anyhow, bail, Context, Result};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
+mod home;
 mod preview;
+pub use home::{home_lines, installed, HomeLine, LineStatus};
 pub use preview::{apply_desired, preview, preview_file, DiffRow, Preview, PreviewWarning};
 
 pub struct Cs2Env {

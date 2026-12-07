@@ -14,6 +14,7 @@ pub mod profile;
 pub mod profile_store;
 pub mod remap;
 pub mod safety;
+pub mod settings;
 #[doc(hidden)]
 pub mod testkit;
 
