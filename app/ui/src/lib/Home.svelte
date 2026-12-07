@@ -4,10 +4,10 @@
 <script lang="ts">
   import { getProfile, layoutCaps } from './api'
   import type { Cap } from './bindings/Cap'
-  import type { HomeLine } from './bindings/HomeLine'
   import type { HomeView } from './bindings/HomeView'
   import type { Layout } from './bindings/Layout'
   import type { ProfileMap } from './bindings/ProfileMap'
+  import { lineStatusText } from './facts'
   import ProfileKeyboard from './ProfileKeyboard.svelte'
 
   let {
@@ -33,28 +33,6 @@
   })
 
   let games = $derived(home.games.filter((g) => g.installed))
-
-  function status(l: HomeLine): string {
-    const s = l.status
-    switch (s.kind) {
-      case 'NotSetUp':
-        return 'not set up'
-      case 'SetUp':
-        return 'set up, not applied'
-      case 'FileMissing':
-        return 'file missing'
-      case 'Unreadable':
-        return s.reason
-      case 'Applied': {
-        const at = new Date(Number(s.at_ms))
-        const year = at.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'
-        const date = at.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year })
-        const fs = l.file_state?.kind
-        const extra = fs === 'ChangedExternally' ? ' · changed in game' : fs === 'Reverted' ? ' · undone by Steam' : ''
-        return `✓ applied ${date}${extra}`
-      }
-    }
-  }
 </script>
 
 <section class="you" aria-labelledby="you-title">
@@ -90,7 +68,7 @@
         {#each g.lines as l (l.account)}
           <li>
             {#if g.lines.length > 1}<span class="who">{l.persona ?? `Account ${l.account}`}</span>{/if}
-            <span class="status" class:bad={l.status.kind === 'Unreadable' || l.status.kind === 'FileMissing'}>{status(l)}</span>
+            <span class="status" class:bad={l.status.kind === 'Unreadable' || l.status.kind === 'FileMissing'}>{lineStatusText(l)}</span>
             <button class:primary={l.status.kind === 'NotSetUp'} onclick={() => onopen(g.id, l.account)}>
               {l.status.kind === 'NotSetUp' ? 'Set up' : 'Open'}
             </button>

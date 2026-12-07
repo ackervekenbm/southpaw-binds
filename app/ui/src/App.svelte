@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script lang="ts">
-  import { chooseStart, home, openGame, restart, send, setKeyboard } from './lib/api'
+  import { chooseStart, home, listProfiles, openGame, restart, send, setActiveProfile, setKeyboard, useDefaultProfile } from './lib/api'
   import ActionList from './lib/ActionList.svelte'
   import Backups from './lib/Backups.svelte'
   import type { ActionRow } from './lib/bindings/ActionRow'
@@ -10,11 +10,14 @@
   import type { Intent } from './lib/bindings/Intent'
   import type { KeyView } from './lib/bindings/KeyView'
   import type { Opened } from './lib/bindings/Opened'
+  import type { ProfileSummary } from './lib/bindings/ProfileSummary'
   import type { IntentResult } from './lib/bindings/IntentResult'
   import type { Start } from './lib/bindings/Start'
   import type { ViewModel } from './lib/bindings/ViewModel'
   import { mouseCapture, wheelCapture } from './lib/capture'
   import { createDrag, keyAt } from './lib/drag'
+  import FactsStrip from './lib/FactsStrip.svelte'
+  import { setupBanner } from './lib/facts'
   import { assign, routeKey } from './lib/keys'
   import { keyName } from './lib/labels'
   import Home from './lib/Home.svelte'
@@ -24,40 +27,38 @@
   import Profiles from './lib/Profiles.svelte'
   import type { Selection } from './lib/selection'
   import Settings from './lib/Settings.svelte'
-  import Shell, { hasSuggestions, type Mode } from './lib/Shell.svelte'
+  import Shell, { type Mode } from './lib/Shell.svelte'
   import StartScreen from './lib/StartScreen.svelte'
   import Tray from './lib/Tray.svelte'
   import WhichFile from './lib/WhichFile.svelte'
 
   let vm = $state<ViewModel | null>(null)
-  let needsStart = $state(false)
-  // A new game and account: a start, then maybe "Which file counts?", then land on Preview.
-  let fileConfirmed = $state(false)
-  let checking = $state(false)
-  let firstRun = $state(false)
   let error = $state<string | null>(null)
-  // Where the user is; the game's own panels still use the flags below.
+  // Where the user is: Home, a game's panel (setup, editor, preview, which-file), or a sidebar page.
   let place = $state<Place>({ kind: 'home' })
-  // The game place to return to from Settings.
-  let lastGame = $state<Place | null>(null)
+  // The last game and account opened: what Backups lists.
+  let lastGame = $state<{ game: string; account: number; label: string } | null>(null)
   let homeView = $state<HomeView | null>(null)
+  let profiles = $state<ProfileSummary[]>([])
   let mode = $state<Mode>('edit')
-  // The Preview & Apply panel replaces the editor body; only its own buttons send intents.
-  let previewing = $state(false)
+  // Only the editor panel sends edit intents; Preview and the setup steps have their own buttons.
+  const editing = $derived(place.kind === 'game' && place.panel === 'editor')
   let profileDirty = $state(false)
-  // The revert banner's ×: until the game is opened again.
+  // The banners' ×: until the game is opened again.
   let fileStateDismissed = $state(false)
+  let setupDismissed = $state(false)
   const fileState = $derived(vm?.file_state?.kind === 'Ok' || fileStateDismissed ? null : (vm?.file_state ?? null))
 
-  // A failed save still returns the new view: show both.
+  // A failed save still returns the new view: show both. False when the call itself was refused.
   async function run(call: () => Promise<IntentResult>) {
     try {
       const r = await call()
       vm = r.view
-      needsStart = false
       error = r.error ?? r.view.notice
+      return true
     } catch (e) {
       error = String(e)
+      return false
     }
   }
   let selection = $state<Selection | null>(null)
@@ -74,7 +75,7 @@
   // Any Undo, and any other intent that succeeds, makes the undo toast stale.
   // Every intent edits, so none is sent from the read-only defaults view.
   async function act(intent: Intent) {
-    if (mode !== 'edit' || previewing) return
+    if (mode !== 'edit' || !editing) return
     if (intent.kind === 'Undo') dismissToast()
     await run(() => send(intent))
     if (!error) dismissToast()
@@ -95,36 +96,49 @@
     toast = `Cleared ${label}`
     toastTimer = setTimeout(() => (toast = null), 5000)
   }
+  // Set up: after the start, "Which file counts?" if the file isn't confirmed, then the editor.
   async function start(s: Start) {
-    await run(() => chooseStart(s))
-    if (needsStart) return
-    firstRun = true
-    if (fileConfirmed) previewing = true
-    else checking = true
+    if (await run(() => chooseStart(s))) place = next(place, { kind: 'started', confirmed: vm?.facts?.file_confirmed ?? false })
   }
 
-  // An opened game replaces the whole flow: start screen or editor.
-  function show(opened: Opened) {
-    ;[vm, needsStart, checking, previewing, firstRun, selection, fileStateDismissed] = [null, false, false, false, false, null, false]
-    if (opened.kind === 'NeedsStart') {
-      needsStart = true
-      fileConfirmed = opened.file_confirmed
-    } else {
+  // An opened game replaces the whole game page: setup or editor.
+  function show(game: string, account: number, opened: Opened) {
+    ;[vm, selection, fileStateDismissed, setupDismissed] = [null, null, false, false]
+    if (opened.kind === 'Ready') {
       vm = opened
       if (opened.notice) error = opened.notice
     }
+    const confirmed = opened.kind === 'NeedsStart' ? opened.file_confirmed : true
+    place = next(place, { kind: 'opened', game, account, ready: opened.kind === 'Ready', confirmed })
+    loadProfiles()
   }
-  // A failed open stays on Home with the error; Open is the retry.
+  // A failed open stays on Home with the error; Open is the retry. A double click opens once.
+  let opening = false
   async function open(game: string, account: number) {
+    if (opening) return
+    opening = true
     try {
       const opened = await openGame(game, account)
-      show(opened)
-      const confirmed = opened.kind === 'NeedsStart' ? opened.file_confirmed : true
-      place = next(place, { kind: 'opened', game, account, ready: opened.kind === 'Ready', confirmed })
-      lastGame = place
+      const g = homeView?.games.find((g) => g.id === game)
+      const l = g?.lines.find((l) => l.account === account)
+      lastGame = { game, account, label: `${g?.name ?? game} · ${l?.persona ?? account}` }
+      show(game, account, opened)
+    } catch (e) {
+      // The core closed the game it had open.
+      ;[error, lastGame] = [String(e), null]
+    }
+    opening = false
+  }
+  // The facts strip's profile list; a failure only empties it.
+  const loadProfiles = () => listProfiles().then((p) => (profiles = p), () => (profiles = []))
+  async function pickProfile(slug: string | null) {
+    try {
+      const v = slug === null ? await useDefaultProfile() : await setActiveProfile(slug)
+      if (v) [vm, error] = [v, v.notice]
     } catch (e) {
       error = String(e)
     }
+    loadProfiles()
   }
   // Home is read fresh on every visit: statuses change with each apply.
   let homeFailed = $state(false)
@@ -150,9 +164,7 @@
   }
 
   async function restartFrom(s: Start) {
-    await run(() => restart(s))
-    if (error) return
-    ;[place, previewing, firstRun, selection] = [lastGame ?? place, false, false, null]
+    if (await run(() => restart(s))) selection = null
   }
 
   const drag = createDrag({
@@ -193,7 +205,7 @@
       if (e.type === 'keydown') menu = null
       return e.preventDefault()
     }
-    const r = routeKey({ capturing, pending, held, selection, mode, pickerOpen: picking, vm: place.kind === 'game' && !previewing ? vm : null }, e)
+    const r = routeKey({ capturing, pending, held, selection, mode, pickerOpen: picking, vm: editing ? vm : null }, e)
     if (r.next) ({ capturing, pending, held } = r.next)
     if (r.prevent) {
       e.preventDefault()
@@ -224,7 +236,7 @@
   }}
 />
 
-<Shell bind:place bind:mode bind:profileDirty {vm} {act} previewing={previewing || checking} onpreview={() => (previewing = true)}>
+<Shell bind:place bind:mode bind:profileDirty {vm} {act} onpreview={() => (place = next(place, { kind: 'preview' }))}>
   {#if error}
     <div class="banner" role="alert">
       <span>{error}</span>
@@ -251,103 +263,118 @@
       <p>Loading…</p>
     {/if}
   {:else if place.kind === 'settings'}
-    <Settings
-      open={!!vm && !needsStart && !!lastGame}
-      onrestart={restartFrom}
-      onwhichfile={() => ([place, previewing, checking] = [lastGame ?? place, false, true])}
-    />
+    <Settings />
   {:else if place.kind === 'profiles'}
-    <!-- A new profile for the open game rebuilds it: show the new view. -->
+    <!-- A profile change for the open game rebuilds it: show the new view. -->
     <Profiles
       bind:dirty={profileDirty}
-      gameOpen={!!vm || needsStart}
       onview={(v) => {
         vm = v
         selection = null
       }}
     />
   {:else if place.kind === 'backups'}
-    <Backups onrestored={(r) => r.view && show(r.view)} />
+    {#if lastGame}
+      {@const g = lastGame}
+      <h2 class="for">{g.label}</h2>
+      <!-- A restore that wrote reopens the game from disk, on its page. -->
+      <Backups
+        onrestored={(r) => {
+          if (!r.view) return
+          show(g.game, g.account, r.view)
+          if (r.warnings.length) error = r.warnings.join(' ')
+        }}
+      />
+    {:else}
+      <p>Open a game on Home to see its backups.</p>
+    {/if}
   {:else if place.kind !== 'game'}
     <!-- The first launch has no screen yet. -->
-  {:else if needsStart}
-    <StartScreen onstart={start} />
-  {:else if vm && checking}
-    <WhichFile
-      onview={(v) => (vm = v)}
-      oncontinue={() => {
-        checking = false
-        // From Settings, back to the editor; in the first run, on to Preview.
-        previewing = firstRun
-      }}
-    />
-  {:else if vm && previewing}
-    <Preview
-      onback={() => {
-        previewing = false
-        firstRun = false
-      }}
-      onbackups={() => {
-        previewing = false
-        firstRun = false
-        place = next(place, { kind: 'nav', to: 'backups' })
-      }}
-      onapplied={(a) => {
-        vm = a.view
-        error = a.error
-        firstRun = false
-      }}
-      onkeep={mode === 'edit' ? (context, command) => run(() => send({ kind: 'KeepAsIs', context, command })) : null}
-      firstRun={firstRun
-        ? { inTray: vm.summary.in_tray, suggestions: hasSuggestions(vm), onacceptall: () => run(() => send({ kind: 'AcceptAll' })) }
-        : null}
-    />
-  {:else if vm}
-    {#if fileState && mode === 'edit'}
-      <div class="banner info" role="status">
-        {#if fileState.kind === 'Reverted'}
-          <span>Your last apply was undone (Steam Cloud or a game update). Re-apply?</span>
-          <button class="act" onclick={() => (previewing = true)}>Re-apply</button>
-        {:else}
-          {@const n = fileState.differences}
-          <span>{n} {n === 1 ? 'binding' : 'bindings'} changed in game since your last apply. Import them?</span>
-          <button class="act" onclick={() => act({ kind: 'ImportExternal' })}>Import</button>
+  {:else}
+    <button class="link back" onclick={() => (place = next(place, { kind: 'home' }))}>← Home</button>
+    {#if place.panel === 'setup'}
+      <StartScreen onstart={start} />
+    {:else if !vm}
+      {#if !error}<p>Loading…</p>{/if}
+    {:else if place.panel === 'which-file'}
+      <WhichFile onview={(v) => (vm = v)} oncontinue={() => (place = next(place, { kind: 'which-file-done' }))} />
+    {:else if place.panel === 'preview'}
+      <Preview
+        onback={() => (place = next(place, { kind: 'back' }))}
+        onbackups={() => (place = next(place, { kind: 'nav', to: 'backups' }))}
+        onapplied={(a) => {
+          vm = a.view
+          error = a.error
+        }}
+        onkeep={mode === 'edit'
+          ? async (context, command) => {
+              await run(() => send({ kind: 'KeepAsIs', context, command }))
+            }
+          : null}
+      />
+    {:else}
+      {#if vm.facts}
+        <FactsStrip
+          facts={vm.facts}
+          gameName={vm.game_name}
+          {profiles}
+          oncheck={() => (place = next(place, { kind: 'check-file' }))}
+          onrestart={restartFrom}
+          onprofile={pickProfile}
+          onbackups={() => (place = next(place, { kind: 'nav', to: 'backups' }))}
+        />
+        {#if !vm.facts.applied && !setupDismissed && mode === 'edit'}
+          <div class="banner info" role="status">
+            <span>{setupBanner(vm.summary.changed, vm.facts.start)}</span>
+            <button class="act" onclick={() => (place = next(place, { kind: 'preview' }))}>Preview &amp; Apply</button>
+            <button onclick={() => (setupDismissed = true)} aria-label="Dismiss">×</button>
+          </div>
         {/if}
-        <button onclick={() => (fileStateDismissed = true)} aria-label="Dismiss">×</button>
-      </div>
+      {/if}
+      {#if fileState && mode === 'edit'}
+        <div class="banner info" role="status">
+          {#if fileState.kind === 'Reverted'}
+            <span>Your last apply was undone (Steam Cloud or a game update). Re-apply?</span>
+            <button class="act" onclick={() => (place = next(place, { kind: 'preview' }))}>Re-apply</button>
+          {:else}
+            {@const n = fileState.differences}
+            <span>{n} {n === 1 ? 'binding' : 'bindings'} changed in game since your last apply. Import them?</span>
+            <button class="act" onclick={() => act({ kind: 'ImportExternal' })}>Import</button>
+          {/if}
+          <button onclick={() => (fileStateDismissed = true)} aria-label="Dismiss">×</button>
+        </div>
+      {/if}
+      <Keyboard
+        {vm}
+        {mode}
+        bind:selection
+        onpick={drag.down}
+        oncontext={(kv, e) => (kv.suggestion ? (menu = { kv, x: e.clientX, y: e.clientY }) : clear(kv.context, kv.key))}
+      />
+      {#if menu}
+        <!-- Any press outside the menu closes it. -->
+        <div class="menu-away" role="presentation" onpointerdown={() => (menu = null)} oncontextmenu={(e) => e.preventDefault()}></div>
+        <div class="menu" role="menu" style:left="{menu?.x}px" style:top="{menu?.y}px">
+          <button role="menuitem" onclick={() => fromMenu(true)}>Move to suggested key (→ {keyName(menu?.kv.suggestion ?? '')})</button>
+          <button role="menuitem" onclick={() => fromMenu(false)}>Clear</button>
+        </div>
+      {/if}
+      <Tray
+        {vm}
+        {mode}
+        onpick={drag.down}
+        onselect={(s) => (selection = s)}
+        onfix={(context, command, to) => act({ kind: 'Move', context, command, from: null, to, swap: false })}
+      />
+      <ActionList
+        {vm}
+        {mode}
+        bind:selection
+        bind:picking
+        onassign={(row) => mode === 'edit' && startCapture(row)}
+        onpick={(row, to) => act(assign(row, to))}
+      />
     {/if}
-    <Keyboard
-      {vm}
-      {mode}
-      bind:selection
-      onpick={drag.down}
-      oncontext={(kv, e) => (kv.suggestion ? (menu = { kv, x: e.clientX, y: e.clientY }) : clear(kv.context, kv.key))}
-    />
-    {#if menu}
-      <!-- Any press outside the menu closes it. -->
-      <div class="menu-away" role="presentation" onpointerdown={() => (menu = null)} oncontextmenu={(e) => e.preventDefault()}></div>
-      <div class="menu" role="menu" style:left="{menu?.x}px" style:top="{menu?.y}px">
-        <button role="menuitem" onclick={() => fromMenu(true)}>Move to suggested key (→ {keyName(menu?.kv.suggestion ?? '')})</button>
-        <button role="menuitem" onclick={() => fromMenu(false)}>Clear</button>
-      </div>
-    {/if}
-    <Tray
-      {vm}
-      {mode}
-      onpick={drag.down}
-      onselect={(s) => (selection = s)}
-      onfix={(context, command, to) => act({ kind: 'Move', context, command, from: null, to, swap: false })}
-    />
-    <ActionList
-      {vm}
-      {mode}
-      bind:selection
-      bind:picking
-      onassign={(row) => mode === 'edit' && startCapture(row)}
-      onpick={(row, to) => act(assign(row, to))}
-    />
-  {:else if !error}
-    <p>Loading…</p>
   {/if}
 
   {#if capturing}
@@ -403,6 +430,14 @@
 </Shell>
 
 <style>
+  .back {
+    display: block;
+    margin-bottom: 0.6rem;
+  }
+  .for {
+    font-size: 1rem;
+    margin: 0 0 0.8rem;
+  }
   .capture {
     position: fixed;
     inset: 0;

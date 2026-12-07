@@ -1,0 +1,46 @@
+// Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The words for Home's lines and the game page's facts strip.
+import type { GameFacts } from './bindings/GameFacts'
+import type { HomeLine } from './bindings/HomeLine'
+import type { Start } from './bindings/Start'
+
+const ROLES: Record<string, string> = { primary: 'local', cloud: 'cloud' }
+
+export function factsText(f: GameFacts, gameName: string) {
+  return {
+    title: `${gameName} · Steam account ${f.persona ?? f.account}`,
+    file: `File: ${ROLES[f.file_role] ?? f.file_role} ${f.file_confirmed ? '✓ confirmed' : 'not confirmed'}`,
+    start: f.start === 'fresh' ? 'Started fresh' : 'Kept my bindings',
+    profile: `Profile: ${f.profile_name}${f.follows_default ? ' (default)' : ''}`,
+  }
+}
+
+/** The editor's banner until the first apply. */
+export function setupBanner(n: number, start: Start): string {
+  if (n === 0) return start === 'keep' ? 'Nothing changes yet. Move keys, or use the ✦ suggestions.' : 'Nothing changes yet. Move keys to change them.'
+  return `${n} ${n === 1 ? 'binding' : 'bindings'} will change. Look them over, then Preview & Apply.`
+}
+
+/** A Home line's status; the date is local, with the year only when it isn't this one. */
+export function lineStatusText(l: HomeLine, now = new Date()): string {
+  const s = l.status
+  switch (s.kind) {
+    case 'NotSetUp':
+      return 'not set up'
+    case 'SetUp':
+      return 'set up, not applied'
+    case 'FileMissing':
+      return 'file missing'
+    case 'Unreadable':
+      return s.reason
+    case 'Applied': {
+      const at = new Date(Number(s.at_ms))
+      const year = at.getFullYear() === now.getFullYear() ? undefined : 'numeric'
+      const date = at.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year })
+      const fs = l.file_state?.kind
+      const extra = fs === 'ChangedExternally' ? ' · changed in game' : fs === 'Reverted' ? ' · undone by Steam' : ''
+      return `✓ applied ${date}${extra}`
+    }
+  }
+}

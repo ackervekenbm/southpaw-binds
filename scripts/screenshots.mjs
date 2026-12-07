@@ -3,7 +3,7 @@
 
 // Captures the README screenshots (docs/screenshots/*.png) from the browser preview mode,
 // which shows made-up data only. Serve the built UI first:
-//   cd app/ui && npm run build && npm run preview          # http://localhost:4173
+//   cd app/ui && npm run build && npm run preview -- --port 4173 --strictPort   # http://localhost:4173
 // Playwright is deliberately not a dependency; install it for one run, outside the repo:
 //   cd "$(mktemp -d)" && npm i --no-save playwright && npx playwright install chromium
 //   NODE_PATH="$PWD/node_modules" node <repo>/scripts/screenshots.mjs [preview url]
@@ -34,11 +34,19 @@ async function shot(name, { query = '?fixture=edited', theme = 'neon', drawer = 
   console.log(`wrote docs/screenshots/${name}`)
 }
 const nav = (tab, name) => tab.getByRole('navigation', { name: 'Main' }).getByRole('button', { name }).click()
+// The app starts on Home; "Lefty" is the mock's set-up account.
+const lefty = (tab) => tab.getByRole('button', { name: 'Open' }).click()
 
-await shot('editor-neon.png')
-await shot('editor-high-contrast.png', { theme: 'high-contrast' })
-await shot('preview-apply.png', { steps: (tab) => tab.getByRole('button', { name: 'Preview & Apply' }).click() })
-await shot('action-list.png', { drawer: 'open' })
+await shot('home.png', { query: '?' })
+await shot('game-page.png', { steps: lefty })
+await shot('game-page-high-contrast.png', { theme: 'high-contrast', steps: lefty })
+await shot('preview-apply.png', {
+  steps: async (tab) => {
+    await lefty(tab)
+    await tab.getByRole('button', { name: 'Preview & Apply' }).click()
+  },
+})
+await shot('action-list.png', { drawer: 'open', steps: lefty })
 await shot('profiles.png', {
   steps: async (tab) => {
     await nav(tab, 'Profiles')
@@ -48,6 +56,7 @@ await shot('profiles.png', {
 })
 await shot('backups.png', {
   steps: async (tab) => {
+    await lefty(tab)
     await nav(tab, 'Backups')
     await tab.addStyleTag({ content: 'tr:has(.warn) { display: none }' }) // the mock's damaged backup
   },

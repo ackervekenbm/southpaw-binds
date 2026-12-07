@@ -21,7 +21,6 @@
     mode = $bindable(),
     vm,
     act,
-    previewing,
     onpreview,
     profileDirty = $bindable(false),
     children,
@@ -30,7 +29,6 @@
     mode: Mode
     vm: ViewModel | null
     act: (intent: Intent) => void
-    previewing: boolean
     onpreview: () => void
     /** The Profiles screen has unsaved edits: leaving it asks first. */
     profileDirty?: boolean
@@ -66,7 +64,9 @@
     backups: 'Backups',
     settings: 'Settings',
   }
-  let ro = $derived(mode !== 'edit' || previewing)
+  // Only the editor panel edits; Preview and the setup steps keep the toolbar off.
+  let away = $derived(place.kind !== 'game' || place.panel !== 'editor')
+  let ro = $derived(mode !== 'edit' || away)
   // Leaving the edit view drops a pending reset confirm.
   $effect(() => {
     if (ro) {
@@ -108,7 +108,7 @@
       </button>
       <button
         aria-pressed={mode === 'defaults'}
-        disabled={previewing}
+        disabled={away}
         onclick={() => (mode = mode === 'defaults' ? 'edit' : 'defaults')}
       >
         Show game defaults
