@@ -110,14 +110,19 @@
     place = next(place, { kind: 'opened', game, account, ready: opened.kind === 'Ready', confirmed })
     loadProfiles()
   }
-  // The game in memory, if any: going back to it keeps its undo history and any unsaved edits.
+  // The game in memory, if any: the sidebar goes back to it, keeping its undo history and unsaved edits.
   const resumable = $derived(vm && lastGame ? lastGame : null)
-  const resume = () => resumable && (place = next(place, { kind: 'resume', game: resumable.game, account: resumable.account }))
-  // A failed open stays on Home with the error (the core keeps the game it had open); Open is the retry.
-  // A double click opens once.
+  // A stale error (another account's failed open) never shows on the resumed page.
+  function resume() {
+    if (!resumable) return
+    place = next(place, { kind: 'resume', game: resumable.game, account: resumable.account })
+    error = null
+  }
+  // Home always reopens, so the page reads the file fresh (as Home's status does). A refused open
+  // stays on Home with the error (the core keeps the game it had open), unless that game is the one
+  // asked for: then it resumes, showing the refusal. A double click opens once.
   let opening = false
   async function open(game: string, account: number) {
-    if (resumable?.game === game && resumable.account === account) return resume()
     if (opening) return
     ;[opening, error] = [true, null]
     try {
@@ -127,6 +132,7 @@
       lastGame = { game, account, name: g?.name ?? game, who: l?.persona ?? String(account) }
       show(game, account, opened)
     } catch (e) {
+      if (resumable?.game === game && resumable.account === account) resume()
       error = String(e)
     }
     opening = false

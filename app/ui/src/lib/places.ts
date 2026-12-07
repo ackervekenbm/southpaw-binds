@@ -12,6 +12,7 @@ export type Place =
 export type Event =
   | { kind: 'opened'; game: string; account: number; ready: boolean; confirmed: boolean }
   | { kind: 'started'; confirmed: boolean }
+  // Back to the game the core still has open (the sidebar entry, or Home after a refused reopen of it).
   | { kind: 'resume'; game: string; account: number }
   | { kind: 'which-file-done' }
   | { kind: 'preview' }
