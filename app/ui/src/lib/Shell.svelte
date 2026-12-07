@@ -71,6 +71,8 @@
     backups: 'Backups',
     settings: 'Settings',
   }
+  // The first launch (with its Adjust detour to Profiles) has no sidebar: it can't be left half-way.
+  let setup = $derived(place.kind === 'first-launch' || (place.kind === 'profiles' && place.from === 'first-launch'))
   // Only the editor panel edits; Preview and the setup steps keep the toolbar off.
   let away = $derived(place.kind !== 'game' || place.panel !== 'editor')
   let ro = $derived(mode !== 'edit' || away)
@@ -83,8 +85,8 @@
   })
 </script>
 
-<div class="shell">
-  <nav aria-label="Main">
+<div class="shell" class:setup>
+  {#if !setup}<nav aria-label="Main">
     <span class="brand">Southpaw Binds</span>
     {#if back && place.kind !== 'game'}
       <button class="back" onclick={() => go('back')}>← {back.label}</button>
@@ -99,7 +101,7 @@
         <button onclick={() => (leaving = null)}>Stay</button>
       </div>
     {/if}
-  </nav>
+  </nav>{/if}
 
   <header>
     {#if place.kind === 'game' && vm}
@@ -146,6 +148,9 @@
     grid-template-columns: 11rem 1fr;
     grid-template-rows: auto 1fr;
     min-height: 100vh;
+  }
+  .shell.setup {
+    grid-template-columns: 1fr;
   }
   nav {
     grid-row: 1 / 3;

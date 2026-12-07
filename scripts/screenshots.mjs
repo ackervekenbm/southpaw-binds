@@ -38,6 +38,11 @@ const nav = (tab, name) => tab.getByRole('navigation', { name: 'Main' }).getByRo
 const lefty = (tab) => tab.getByRole('button', { name: 'Open' }).click()
 
 await shot('home.png', { query: '?' })
+// The first launch's second step: the default profile drawn on the keyboard just picked.
+await shot('first-launch.png', {
+  query: '?flow=first-launch',
+  steps: (tab) => tab.getByRole('button', { name: 'ISO' }).click(),
+})
 await shot('game-page.png', { steps: lefty })
 await shot('game-page-high-contrast.png', { theme: 'high-contrast', steps: lefty })
 await shot('preview-apply.png', {

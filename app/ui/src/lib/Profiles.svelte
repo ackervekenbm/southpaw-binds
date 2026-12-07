@@ -17,10 +17,14 @@
 
   // `onview`: the open game's new view, when a change rebuilt it.
   // `dirty`: unsaved edits, for the sidebar's "Discard unsaved profile changes?".
+  // `onsetup`: opened from the first launch's Adjust; "← Back to setup" and a Save return there.
   let {
     onview,
     dirty = $bindable(false),
-  }: { onview: (v: ViewModel) => void; dirty?: boolean } = $props()
+    onsetup = null,
+  }: { onview: (v: ViewModel) => void; dirty?: boolean; onsetup?: (() => void) | null } = $props()
+  // "← Back to setup" with unsaved edits asks first, as the (hidden) sidebar would.
+  let leaving = $state(false)
 
   let list = $state<ProfileSummary[]>([])
   let slug = $state<string | null>(null)
@@ -106,6 +110,7 @@
       saved = clone(edit)
       list = await listProfiles()
       if (v) onview(v)
+      onsetup?.()
     })
   }
   // shortcut: the switch sets the player's keyboard (app-wide), not the profile's, until the profile editor drops it.
@@ -186,6 +191,17 @@
   </ol>
 {/snippet}
 
+{#if onsetup}
+  <div class="setup">
+    {#if leaving}
+      <span role="alertdialog" aria-label="Unsaved profile changes">Discard unsaved profile changes?</span>
+      <button class="confirm" onclick={onsetup}>Discard</button>
+      <button onclick={() => (leaving = false)}>Stay</button>
+    {:else}
+      <button class="link" onclick={() => (dirty ? (leaving = true) : onsetup?.())}>← Back to setup</button>
+    {/if}
+  </div>
+{/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 <div class="profiles">
   <aside>
@@ -370,6 +386,12 @@
   }
   .confirm {
     background: var(--danger);
+  }
+  .setup {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
   }
   .primary:not(:disabled) {
     border-color: var(--accent);

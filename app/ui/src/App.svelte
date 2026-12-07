@@ -17,6 +17,7 @@
   import { mouseCapture, wheelCapture } from './lib/capture'
   import { createDrag, keyAt } from './lib/drag'
   import FactsStrip from './lib/FactsStrip.svelte'
+  import FirstLaunch from './lib/FirstLaunch.svelte'
   import { factsText, setupBanner } from './lib/facts'
   import { assign, routeKey } from './lib/keys'
   import { keyName } from './lib/labels'
@@ -148,12 +149,14 @@
     }
     loadProfiles()
   }
-  // Home is read fresh on every visit: statuses change with each apply.
+  // Home is read fresh on every visit: statuses change with each apply. Until the first launch is
+  // finished (a new install), Home hands over to it.
   let homeFailed = $state(false)
   async function loadHome() {
     homeFailed = false
     try {
       homeView = await home()
+      if (homeView.first_launch) place = { kind: 'first-launch', step: 'keyboard' }
     } catch (e) {
       ;[error, homeFailed] = [String(e), true]
     }
@@ -285,6 +288,7 @@
     <!-- A profile change for the open game rebuilds it: show the new view. -->
     <Profiles
       bind:dirty={profileDirty}
+      onsetup={place.from === 'first-launch' ? () => (place = next(place, { kind: 'profile-saved' })) : null}
       onview={(v) => {
         vm = v
         selection = null
@@ -305,8 +309,13 @@
     {:else}
       <p>Open a game on Home to see its backups.</p>
     {/if}
-  {:else if place.kind !== 'game'}
-    <!-- The first launch has no screen yet. -->
+  {:else if place.kind === 'first-launch'}
+    <FirstLaunch
+      step={place.step}
+      onnext={() => (place = next(place, { kind: 'first-launch-next' }))}
+      ondone={() => (place = next(place, { kind: 'first-launch-done' }))}
+      onadjust={() => (place = next(place, { kind: 'nav', to: 'profiles' }))}
+    />
   {:else}
     <button class="link back" onclick={() => (place = next(place, { kind: 'home' }))}>← Home</button>
     {#if place.panel !== 'editor' || !vm?.facts}
