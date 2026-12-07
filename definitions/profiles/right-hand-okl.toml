@@ -1,4 +1,4 @@
-name = "Right-hand OKL;"
+name = "Right hand"
 physical_layout = "ISO"
 relocation_preference = ["Quote","BracketLeft","BracketRight","Backslash","Enter","Backspace","Equal","Minus",
   "ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Insert","Delete","Home","End","PageUp","PageDown",
