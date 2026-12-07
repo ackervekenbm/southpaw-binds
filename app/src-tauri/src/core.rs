@@ -640,7 +640,7 @@ impl AppCore {
             return Err(format!("unknown game {game:?}"));
         }
         self.flush()?;
-        self.game = None;
+        // A failed open keeps the game that was open: the UI can still go back to it.
         let data_dir = cs2::data_dir_or_default(self.data_dir.clone()).map_err(msg)?;
         let keyboard = settings::load(&data_dir).keyboard;
         let persona = self
@@ -2360,6 +2360,20 @@ mod tests {
 
     fn facts(v: &ViewModel) -> &GameFacts {
         v.facts.as_ref().expect("facts on every game view")
+    }
+
+    #[test]
+    fn failed_open_keeps_the_open_game() {
+        let e = Env::new();
+        e.two_accounts();
+        let mut c = core(&e);
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::Fresh).unwrap();
+        e.w(&store::overrides_path(e.data.path(), "cs2", 43), "{nope");
+        assert!(c.open("cs2".into(), 43).is_err());
+        let v = c.intent(Intent::Undo).unwrap().view;
+        assert_eq!(facts(&v).account, 42);
+        assert!(c.list_backups().is_ok());
     }
 
     #[test]

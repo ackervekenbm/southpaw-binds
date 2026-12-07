@@ -12,6 +12,7 @@ export type Place =
 export type Event =
   | { kind: 'opened'; game: string; account: number; ready: boolean; confirmed: boolean }
   | { kind: 'started'; confirmed: boolean }
+  | { kind: 'resume'; game: string; account: number }
   | { kind: 'which-file-done' }
   | { kind: 'preview' }
   | { kind: 'back' }
@@ -25,6 +26,8 @@ export function next(p: Place, e: Event): Place {
   switch (e.kind) {
     case 'opened':
       return { kind: 'game', game: e.game, account: e.account, panel: e.ready ? 'editor' : 'setup' }
+    case 'resume':
+      return p.kind === 'first-launch' ? p : { kind: 'game', game: e.game, account: e.account, panel: 'editor' }
     case 'started':
       if (p.kind !== 'game') return p
       return e.confirmed ? { ...p, panel: 'editor', from: undefined } : { ...p, panel: 'which-file', from: 'editor' }

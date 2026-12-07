@@ -17,7 +17,7 @@
   import { mouseCapture, wheelCapture } from './lib/capture'
   import { createDrag, keyAt } from './lib/drag'
   import FactsStrip from './lib/FactsStrip.svelte'
-  import { setupBanner } from './lib/facts'
+  import { factsText, setupBanner } from './lib/facts'
   import { assign, routeKey } from './lib/keys'
   import { keyName } from './lib/labels'
   import Home from './lib/Home.svelte'
@@ -36,8 +36,8 @@
   let error = $state<string | null>(null)
   // Where the user is: Home, a game's panel (setup, editor, preview, which-file), or a sidebar page.
   let place = $state<Place>({ kind: 'home' })
-  // The last game and account opened: what Backups lists.
-  let lastGame = $state<{ game: string; account: number; label: string } | null>(null)
+  // The game and account the core has open (a refused open keeps it): what Backups lists and the sidebar returns to.
+  let lastGame = $state<{ game: string; account: number; name: string; who: string } | null>(null)
   let homeView = $state<HomeView | null>(null)
   let profiles = $state<ProfileSummary[]>([])
   let mode = $state<Mode>('edit')
@@ -103,29 +103,31 @@
 
   // An opened game replaces the whole game page: setup or editor.
   function show(game: string, account: number, opened: Opened) {
-    ;[vm, selection, fileStateDismissed, setupDismissed] = [null, null, false, false]
-    if (opened.kind === 'Ready') {
-      vm = opened
-      if (opened.notice) error = opened.notice
-    }
+    ;[vm, selection, fileStateDismissed, setupDismissed, mode] = [null, null, false, false, 'edit']
+    if (opened.kind === 'Ready') vm = opened
+    error = opened.kind === 'Ready' ? opened.notice : null
     const confirmed = opened.kind === 'NeedsStart' ? opened.file_confirmed : true
     place = next(place, { kind: 'opened', game, account, ready: opened.kind === 'Ready', confirmed })
     loadProfiles()
   }
-  // A failed open stays on Home with the error; Open is the retry. A double click opens once.
+  // The game in memory, if any: going back to it keeps its undo history and any unsaved edits.
+  const resumable = $derived(vm && lastGame ? lastGame : null)
+  const resume = () => resumable && (place = next(place, { kind: 'resume', game: resumable.game, account: resumable.account }))
+  // A failed open stays on Home with the error (the core keeps the game it had open); Open is the retry.
+  // A double click opens once.
   let opening = false
   async function open(game: string, account: number) {
+    if (resumable?.game === game && resumable.account === account) return resume()
     if (opening) return
-    opening = true
+    ;[opening, error] = [true, null]
     try {
       const opened = await openGame(game, account)
       const g = homeView?.games.find((g) => g.id === game)
       const l = g?.lines.find((l) => l.account === account)
-      lastGame = { game, account, label: `${g?.name ?? game} · ${l?.persona ?? account}` }
+      lastGame = { game, account, name: g?.name ?? game, who: l?.persona ?? String(account) }
       show(game, account, opened)
     } catch (e) {
-      // The core closed the game it had open.
-      ;[error, lastGame] = [String(e), null]
+      error = String(e)
     }
     opening = false
   }
@@ -157,10 +159,11 @@
     try {
       const v = await setKeyboard(l)
       if (v) vm = v
-      await loadHome()
     } catch (e) {
       error = String(e)
     }
+    // Refused or not, the radios show the stored keyboard.
+    await loadHome()
   }
 
   async function restartFrom(s: Start) {
@@ -236,7 +239,15 @@
   }}
 />
 
-<Shell bind:place bind:mode bind:profileDirty {vm} {act} onpreview={() => (place = next(place, { kind: 'preview' }))}>
+<Shell
+  bind:place
+  bind:mode
+  bind:profileDirty
+  {vm}
+  {act}
+  back={resumable && { label: `${resumable.name} · ${resumable.who}`, onclick: resume }}
+  gameName={lastGame?.name ?? null}
+  onpreview={() => (place = next(place, { kind: 'preview' }))}>
   {#if error}
     <div class="banner" role="alert">
       <span>{error}</span>
@@ -276,13 +287,13 @@
   {:else if place.kind === 'backups'}
     {#if lastGame}
       {@const g = lastGame}
-      <h2 class="for">{g.label}</h2>
+      <h2 class="for">{g.name} · {g.who}</h2>
       <!-- A restore that wrote reopens the game from disk, on its page. -->
       <Backups
         onrestored={(r) => {
           if (!r.view) return
           show(g.game, g.account, r.view)
-          if (r.warnings.length) error = r.warnings.join(' ')
+          if (r.warnings.length) error = [error, ...r.warnings].filter(Boolean).join(' ')
         }}
       />
     {:else}
@@ -292,6 +303,12 @@
     <!-- The first launch has no screen yet. -->
   {:else}
     <button class="link back" onclick={() => (place = next(place, { kind: 'home' }))}>← Home</button>
+    {#if place.panel !== 'editor' || !vm?.facts}
+      <!-- The editor's facts strip has this line; the other panels still name the game and account. -->
+      <p class="title">
+        <strong>{vm?.facts ? factsText(vm.facts, vm.game_name).title : `${lastGame?.name ?? place.game} · Steam account ${lastGame?.who ?? place.account}`}</strong>
+      </p>
+    {/if}
     {#if place.panel === 'setup'}
       <StartScreen onstart={start} />
     {:else if !vm}
@@ -318,6 +335,7 @@
           facts={vm.facts}
           gameName={vm.game_name}
           {profiles}
+          readonly={mode !== 'edit'}
           oncheck={() => (place = next(place, { kind: 'check-file' }))}
           onrestart={restartFrom}
           onprofile={pickProfile}
@@ -433,6 +451,9 @@
   .back {
     display: block;
     margin-bottom: 0.6rem;
+  }
+  .title {
+    margin: 0 0 1rem;
   }
   .for {
     font-size: 1rem;

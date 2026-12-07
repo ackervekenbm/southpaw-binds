@@ -12,6 +12,13 @@ describe('next', () => {
     expect(next({ kind: 'home' }, open(true))).toEqual(game('editor'));
     expect(next(game('preview'), open(true))).toEqual(game('editor'));
   });
+  it('resume: back to the open game on its editor, from anywhere but the first launch', () => {
+    const r = { kind: 'resume', game: 'cs2', account: 1 } as const;
+    expect(next({ kind: 'home' }, r)).toEqual(game('editor'));
+    expect(next({ kind: 'backups' }, r)).toEqual(game('editor'));
+    expect(next(game('preview'), r)).toEqual(game('editor'));
+    expect(next({ kind: 'first-launch', step: 'keyboard' }, r)).toEqual({ kind: 'first-launch', step: 'keyboard' });
+  });
   it('started: unconfirmed goes to which-file and returns to the editor', () => {
     const p = next(game('setup'), { kind: 'started', confirmed: false });
     expect(p).toEqual(game('which-file', 'editor'));

@@ -12,6 +12,7 @@
     facts,
     gameName,
     profiles,
+    readonly = false,
     oncheck,
     onrestart,
     onprofile,
@@ -20,6 +21,8 @@
     facts: GameFacts
     gameName: string
     profiles: ProfileSummary[]
+    /** The defaults view: start and profile can't change there. */
+    readonly?: boolean
     oncheck: () => void
     onrestart: (s: Start) => void
     onprofile: (slug: string | null) => void
@@ -30,6 +33,9 @@
   // One inline panel at a time: the start confirm or the profile list.
   let open = $state<'start' | 'profile' | null>(null)
   const toggle = (what: 'start' | 'profile') => (open = open === what ? null : what)
+  $effect(() => {
+    if (readonly) open = null
+  })
   let def = $derived(profiles.find((p) => p.default))
   function pick(slug: string | null) {
     open = null
@@ -46,9 +52,9 @@
   <p>
     <span>{t.file} <button class="link" onclick={oncheck}>check</button></span>
     <span class="sep">·</span>
-    <span>{t.start} <button class="link" aria-expanded={open === 'start'} onclick={() => toggle('start')}>change</button></span>
+    <span>{t.start} <button class="link" disabled={readonly} aria-expanded={open === 'start'} onclick={() => toggle('start')}>change</button></span>
     <span class="sep">·</span>
-    <span>{t.profile} <button class="link" aria-expanded={open === 'profile'} onclick={() => toggle('profile')}>change</button></span>
+    <span>{t.profile} <button class="link" disabled={readonly} aria-expanded={open === 'profile'} onclick={() => toggle('profile')}>change</button></span>
     <span class="sep">·</span>
     <button class="link" onclick={onbackups}>Backups</button>
   </p>

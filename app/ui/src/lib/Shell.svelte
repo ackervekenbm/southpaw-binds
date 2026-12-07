@@ -21,6 +21,8 @@
     mode = $bindable(),
     vm,
     act,
+    back = null,
+    gameName = null,
     onpreview,
     profileDirty = $bindable(false),
     children,
@@ -29,6 +31,10 @@
     mode: Mode
     vm: ViewModel | null
     act: (intent: Intent) => void
+    /** The game open in memory: a sidebar entry goes back to it. */
+    back?: { label: string; onclick: () => void } | null
+    /** The open game's name, for the header before its view exists (setup). */
+    gameName?: string | null
     onpreview: () => void
     /** The Profiles screen has unsaved edits: leaving it asks first. */
     profileDirty?: boolean
@@ -46,14 +52,15 @@
   }
   $effect(() => () => clearTimeout(timer))
   // Where the user wanted to go while the profile editor had unsaved edits.
-  type To = 'home' | 'profiles' | 'backups' | 'settings'
+  type To = 'home' | 'profiles' | 'backups' | 'settings' | 'back'
   let leaving = $state<To | null>(null)
+  const goNow = (to: To) => (to === 'back' ? back?.onclick() : (place = next(place, { kind: 'nav', to })))
   function go(to: To) {
     if (place.kind === 'profiles' && to !== 'profiles' && profileDirty) leaving = to
-    else place = next(place, { kind: 'nav', to })
+    else goNow(to)
   }
   function discard() {
-    if (leaving) place = next(place, { kind: 'nav', to: leaving })
+    if (leaving) goNow(leaving)
     ;[leaving, profileDirty] = [null, false]
   }
   const TITLES: Record<Place['kind'], string> = {
@@ -79,6 +86,9 @@
 <div class="shell">
   <nav aria-label="Main">
     <span class="brand">Southpaw Binds</span>
+    {#if back && place.kind !== 'game'}
+      <button class="back" onclick={() => go('back')}>← {back.label}</button>
+    {/if}
     {#each [['home', 'Home'], ['profiles', 'Profiles'], ['backups', 'Backups'], ['settings', 'Settings']] as const as [to, name] (to)}
       <button aria-current={place.kind === to ? 'page' : undefined} onclick={() => go(to)}>{name}</button>
     {/each}
@@ -122,7 +132,7 @@
         Preview &amp; Apply
       </button>
     {:else}
-      <h1>{TITLES[place.kind]}</h1>
+      <h1>{place.kind === 'game' ? (gameName ?? TITLES.game) : TITLES[place.kind]}</h1>
     {/if}
     {#if preview}<span class="tag">Preview — read-only</span>{/if}
   </header>
@@ -150,6 +160,10 @@
     text-align: left;
     border-color: transparent;
     background: none;
+  }
+  .back {
+    color: var(--accent);
+    margin-bottom: 0.4rem;
   }
   .brand {
     font-weight: 700;
