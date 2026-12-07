@@ -66,35 +66,29 @@ pub fn home_lines(steam_root_arg: Option<PathBuf>, data_dir: &Path) -> Result<Ve
         let has_overrides = overrides_path(data_dir, &e.game.id, id).exists();
         let state = load_state(data_dir, &e.game.id);
         let last = state.as_ref().ok().and_then(|s| s.last_applies.get(&id));
-        if !(has_file || has_overrides || last.is_some()) && state.is_ok() {
+        // With a corrupt state.json a last apply is unknowable, so only file and overrides list a line.
+        if !(has_file || has_overrides || last.is_some())
+            || (state.is_err() && !(has_file || has_overrides))
+        {
             continue;
         }
-        let (status, file_state) = match (&state, file_state(&e)) {
-            (Err(er), _) => (unreadable(er), None),
-            (_, Err(er)) => (unreadable(&er), None),
-            (Ok(_), Ok(fs)) => {
-                let fs = fs.map(|(kind, n)| FileStateView {
-                    kind,
-                    differences: n as u32,
-                });
-                let status = if has_overrides || last.is_some() {
-                    if !has_file {
-                        LineStatus::FileMissing
-                    } else if let Some(la) = last {
-                        match la.backup_id.parse() {
-                            Ok(at_ms) => LineStatus::Applied { at_ms },
-                            Err(_) => LineStatus::SetUp,
-                        }
-                    } else {
-                        LineStatus::SetUp
+        let (status, file_state) = match (&state, has_file, has_overrides || last.is_some()) {
+            (Err(er), _, _) => (unreadable(er), None),
+            (_, false, _) => (LineStatus::FileMissing, None),
+            (_, true, false) => (LineStatus::NotSetUp, None),
+            (_, true, true) => match file_state(&e) {
+                Err(er) => (unreadable(&er), None),
+                Ok(fs) => {
+                    let fs = fs.map(|(kind, n)| FileStateView {
+                        kind,
+                        differences: n as u32,
+                    });
+                    match last.and_then(|la| la.backup_id.parse().ok()) {
+                        Some(at_ms) => (LineStatus::Applied { at_ms }, fs),
+                        None => (LineStatus::SetUp, fs),
                     }
-                } else if has_file {
-                    LineStatus::NotSetUp
-                } else {
-                    LineStatus::FileMissing
-                };
-                (status, fs)
-            }
+                }
+            },
         };
         lines.push(HomeLine {
             account: id,
@@ -206,9 +200,17 @@ mod tests {
     fn corrupt_state_marks_line_unreadable() {
         let t = Env::new();
         t.two_accounts();
+        // 43 has no file and no data: skipped even though the state is unreadable.
+        std::fs::remove_file(
+            t.root
+                .path()
+                .join("userdata/43/730/local/cfg/cs2_user_keys_0_slot0.vcfg"),
+        )
+        .unwrap();
+        t.w(&overrides_path(t.data.path(), "cs2", 42), "{}");
         t.w(&t.data.path().join("games/cs2/state.json"), "{nope");
         let l = lines(&t);
-        assert_eq!(l.len(), 2);
+        assert_eq!(l.len(), 1);
         for line in l {
             match line.status {
                 LineStatus::Unreadable { reason } => {
@@ -217,5 +219,27 @@ mod tests {
                 s => panic!("{s:?}"),
             }
         }
+    }
+
+    #[test]
+    fn applied_then_file_deleted_is_file_missing() {
+        let t = Env::new();
+        let e = env(
+            Some(t.root.path().into()),
+            Some(42),
+            Some(t.data.path().into()),
+        )
+        .unwrap();
+        let okl = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let desired = crate::cs2::plan(&e, &okl, Start::Fresh, &t.primary(), &[])
+            .unwrap()
+            .desired;
+        let p = crate::cs2::preview(&e, &desired).unwrap();
+        crate::cs2::apply_desired(&e, &p, &[], &no_game).unwrap();
+        std::fs::remove_file(t.primary()).unwrap();
+        let _ = std::fs::remove_file(t.cloud());
+        let l = lines(&t);
+        assert_eq!(l[0].status, LineStatus::FileMissing);
+        assert_eq!(l[0].file_state, None);
     }
 }
