@@ -59,7 +59,20 @@ pub fn home_lines(steam_root_arg: Option<PathBuf>, data_dir: &Path) -> Result<Ve
     let mut lines = Vec::new();
     for u in users {
         let id = u.account_id;
-        let e = env(Some(root.clone()), Some(id), Some(data_dir.to_path_buf()))?;
+        let persona = Some(u.persona).filter(|p| !p.is_empty());
+        let e = match env(Some(root.clone()), Some(id), Some(data_dir.to_path_buf())) {
+            Ok(e) => e,
+            // One account that can't be resolved still gets a line, with the reason.
+            Err(er) => {
+                lines.push(HomeLine {
+                    account: id,
+                    persona,
+                    status: unreadable(&format!("{er:#}")),
+                    file_state: None,
+                });
+                continue;
+            }
+        };
         let has_file = candidates(&e)
             .iter()
             .any(|(r, p)| *r != crate::game::FileRole::Mirror && p.exists());
@@ -92,7 +105,7 @@ pub fn home_lines(steam_root_arg: Option<PathBuf>, data_dir: &Path) -> Result<Ve
         };
         lines.push(HomeLine {
             account: id,
-            persona: Some(u.persona).filter(|p| !p.is_empty()),
+            persona,
             status,
             file_state,
         });
@@ -241,5 +254,19 @@ mod tests {
         let l = lines(&t);
         assert_eq!(l[0].status, LineStatus::FileMissing);
         assert_eq!(l[0].file_state, None);
+    }
+
+    #[test]
+    fn account_whose_env_fails_is_unreadable() {
+        let t = Env::new();
+        t.two_accounts();
+        // Without the library list no account's game folder can be resolved.
+        std::fs::remove_file(t.root.path().join("steamapps/libraryfolders.vdf")).unwrap();
+        let l = lines(&t);
+        assert_eq!(l.iter().map(|l| l.account).collect::<Vec<_>>(), [42, 43]);
+        assert!(l.iter().all(|l| matches!(
+            &l.status,
+            LineStatus::Unreadable { reason } if reason.contains("libraryfolders.vdf")
+        )));
     }
 }

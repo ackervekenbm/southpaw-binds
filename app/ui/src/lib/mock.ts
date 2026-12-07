@@ -49,6 +49,7 @@ export const home = async (): Promise<HomeView> => ({
       id: 'cs2',
       name: 'Counter-Strike 2',
       installed: true,
+      error: null,
       lines: [
         { account: 1001, persona: 'Lefty', status: { kind: 'SetUp' }, file_state: null },
         { account: 1002, persona: 'Southpaw Alt', status: { kind: 'NotSetUp' }, file_state: null },

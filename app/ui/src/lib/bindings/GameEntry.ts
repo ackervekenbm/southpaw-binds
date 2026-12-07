@@ -4,4 +4,8 @@ import type { HomeLine } from "./HomeLine";
 /**
  * One game on Home, with a line per Steam account.
  */
-export type GameEntry = { id: string, name: string, installed: boolean, lines: Array<HomeLine>, };
+export type GameEntry = { id: string, name: string, installed: boolean, lines: Array<HomeLine>, 
+/**
+ * Why the accounts couldn't be listed (`lines` is empty then).
+ */
+error: string | null, };

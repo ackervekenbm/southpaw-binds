@@ -118,7 +118,9 @@
     openFailed = false
     try {
       if (account === undefined) {
-        const found = (await home()).games[0]?.lines ?? []
+        const cs2 = (await home()).games[0]
+        if (cs2?.error) throw cs2.error
+        const found = cs2?.lines ?? []
         if (found.length !== 1) {
           if (found.length) lines = found
           else [error, openFailed] = ['No Steam account with Counter-Strike 2 was found.', true]

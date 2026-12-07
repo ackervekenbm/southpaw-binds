@@ -48,6 +48,8 @@ pub struct GameEntry {
     pub name: String,
     pub installed: bool,
     pub lines: Vec<HomeLine>,
+    /// Why the accounts couldn't be listed (`lines` is empty then).
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Serialize, TS)]
@@ -389,7 +391,8 @@ impl Game {
 
     /// Rebuilds the session on the profile and keyboard: Fresh re-translates its base, Keep
     /// keeps it and recomputes its ✦; the ops replay unchanged. The new view, once a start was chosen.
-    fn rebuild(&mut self) -> Option<ViewModel> {
+    /// Says so when the user's own edits were replayed on the new `what`.
+    fn rebuild(&mut self, what: &str) -> Option<ViewModel> {
         // translate reads the profile's layout: the player's keyboard decides which keys exist.
         self.profile.physical_layout = self.keyboard;
         // shortcut: the rebuild drops undo history; carry it over if users miss it after a profile change.
@@ -397,23 +400,23 @@ impl Game {
             .session
             .as_ref()
             .map(|s| self.session(s.overrides().clone()));
-        self.session.as_ref().map(|s| self.view(s))
+        let s = self.session.as_ref()?;
+        let mut v = self.view(s);
+        if !s.overrides().ops.is_empty() {
+            v.notice = Some(format!(
+                "Your own edits were kept and replayed on the new {what}."
+            ));
+        }
+        Some(v)
     }
 
-    /// Switches to profile `a` and rebuilds; says so when the user's own edits were replayed.
+    /// Switches to profile `a` and rebuilds, with its fallback notice.
     fn use_profile(&mut self, a: Active) -> Option<ViewModel> {
         self.profile_slug = a.slug;
         self.profile = a.profile;
         self.follows_default = a.follows_default;
-        let mut v = self.rebuild()?;
-        let replayed = self
-            .session
-            .as_ref()
-            .is_some_and(|s| !s.overrides().ops.is_empty());
-        v.notice = join(
-            a.notice,
-            replayed.then(|| "Your own edits were kept and replayed on the new profile.".into()),
-        );
+        let mut v = self.rebuild("profile")?;
+        v.notice = join(a.notice, v.notice.take());
         Some(v)
     }
 }
@@ -567,11 +570,11 @@ impl AppCore {
             .ok_or("no default profile")?;
         let game = GameDef::from_toml(southpaw_binds::GAME_CS2).map_err(msg)?;
         let installed = cs2::installed(self.steam_root.clone());
-        let lines = match cs2::home_lines(self.steam_root.clone(), &data) {
-            Ok(l) => l,
-            // No Steam or no CS2: an empty game, not an error.
-            Err(_) if !installed => vec![],
-            Err(x) => return Err(msg(x)),
+        // Home always opens: no Steam or no CS2 is an empty game, anything else is said on it.
+        let (lines, error) = match cs2::home_lines(self.steam_root.clone(), &data) {
+            Ok(l) => (l, None),
+            Err(_) if !installed => (vec![], None),
+            Err(x) => (vec![], Some(msg(x))),
         };
         Ok(HomeView {
             first_launch: !st.first_launch_done,
@@ -582,6 +585,7 @@ impl AppCore {
                 name: game.name,
                 installed,
                 lines,
+                error,
             }],
         })
     }
@@ -1159,13 +1163,14 @@ impl AppCore {
 
     /// Saves the player's keyboard; the open game is redrawn and retranslated on it.
     pub fn set_keyboard(&mut self, layout: Layout) -> Result<Option<ViewModel>, String> {
+        self.flush()?;
         let data = self.data()?;
         let mut st = settings::load(&data);
         st.keyboard = layout;
         settings::save(&data, &st).map_err(msg)?;
         Ok(self.game.as_mut().and_then(|g| {
             g.keyboard = layout;
-            g.rebuild()
+            g.rebuild("keyboard")
         }))
     }
 
@@ -2482,5 +2487,73 @@ mod tests {
         assert!(none(&v));
         assert_eq!(command_on(&v, "ArrowUp").as_deref(), Some("+forward"));
         assert!(none(&reopen(&e).1));
+    }
+
+    fn layout_used(c: &AppCore) -> Layout {
+        c.game.as_ref().unwrap().profile.physical_layout
+    }
+
+    /// The session's profile always carries the player's keyboard, whichever path built it.
+    #[test]
+    fn every_rebuild_uses_the_keyboard() {
+        let e = Env::new();
+        let mut c = core(&e);
+        let slug = w_on_arrow_up(&mut c);
+        c.set_keyboard(Layout::Ansi).unwrap();
+        c.open("cs2".into(), 42).unwrap();
+        assert_eq!(layout_used(&c), Layout::Ansi);
+        c.start(Start::Fresh).unwrap();
+        c.set_keyboard(Layout::Iso).unwrap();
+        assert_eq!(layout_used(&c), Layout::Iso);
+        c.set_keyboard(Layout::Ansi).unwrap();
+        assert_eq!(layout_used(&c), Layout::Ansi);
+        // The profile was saved while the keyboard was ISO, so each switch must put it back.
+        c.set_active_profile(slug.clone()).unwrap();
+        assert_eq!(layout_used(&c), Layout::Ansi);
+        c.use_default_profile().unwrap();
+        assert_eq!(layout_used(&c), Layout::Ansi);
+        c.set_default_profile(slug.clone()).unwrap();
+        assert_eq!(layout_used(&c), Layout::Ansi);
+        let p = c.get_profile(slug.clone()).unwrap();
+        c.save_profile(slug, p).unwrap();
+        assert_eq!(layout_used(&c), Layout::Ansi);
+    }
+
+    #[test]
+    fn set_keyboard_flushes_and_says_edits_replayed() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        let v = c.set_keyboard(Layout::Ansi).unwrap().unwrap();
+        assert_eq!(
+            v.notice.as_deref(),
+            Some("Your own edits were kept and replayed on the new keyboard.")
+        );
+        std::fs::remove_file(saved(&e)).unwrap();
+        std::fs::create_dir_all(saved(&e)).unwrap();
+        let mut to_f7 = jump_to_f6();
+        if let Intent::Move { to, .. } = &mut to_f7 {
+            *to = "F7".into();
+        }
+        assert!(c.intent(to_f7).unwrap().error.is_some());
+        let err = c.set_keyboard(Layout::Iso).unwrap_err();
+        assert!(err.contains("couldn't be saved"), "{err}");
+        assert_eq!(settings::load(e.data.path()).keyboard, Layout::Ansi);
+    }
+
+    #[test]
+    fn unreadable_account_list_still_opens_home() {
+        let e = Env::new();
+        e.w(&e.root.path().join("config/loginusers.vdf"), "{{{ not vdf");
+        let h = core(&e).home().unwrap();
+        assert!(h.games[0].installed && h.games[0].lines.is_empty());
+        let err = h.games[0].error.clone().unwrap();
+        assert!(!err.is_empty());
+        std::fs::remove_file(e.root.path().join("config/loginusers.vdf")).unwrap();
+        let h = core(&e).home().unwrap();
+        assert!(h.games[0]
+            .error
+            .as_deref()
+            .unwrap()
+            .contains("loginusers.vdf"));
     }
 }
