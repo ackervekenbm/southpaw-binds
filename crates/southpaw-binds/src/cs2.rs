@@ -8,7 +8,7 @@ use crate::discover::steam::{
     find_app_dir, parse_libraryfolders, parse_loginusers, pick_account, steam_root, PickedBy,
 };
 use crate::editor::{Overrides, Session, Start};
-use crate::formats::source2_vcfg::{read_bindings, Vcfg};
+use crate::formats::source2_vcfg::{read_bindings, write_bindings, Vcfg};
 use crate::game::{Defaults, FileRole, GameDef};
 use crate::model::{diff, BindingSet, Change};
 use crate::platform::paths::{resolve, PathContext};
@@ -233,7 +233,17 @@ pub fn file_state(e: &Cs2Env) -> Result<Option<(FileState, usize)>> {
 pub fn current(e: &Cs2Env, file: &Path) -> Result<BindingSet> {
     let text =
         std::fs::read_to_string(file).with_context(|| format!("cannot read {}", file.display()))?;
-    Ok(read_bindings(&Vcfg::parse(text)?, &e.game))
+    Ok(read_bindings(&parse_user_file(e, text)?, &e.game))
+}
+
+/// Parses a user bindings file. An empty one (a never-customised account) means the game's
+/// defaults, so its block is filled with them and is written out in full, as CS2 writes it.
+pub fn parse_user_file(e: &Cs2Env, text: String) -> Result<Vcfg> {
+    let mut v = Vcfg::parse(text)?;
+    if v.was_empty() {
+        write_bindings(&mut v, &e.game, &defaults(e)?)?;
+    }
+    Ok(v)
 }
 
 pub fn plan(
