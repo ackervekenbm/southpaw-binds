@@ -447,7 +447,7 @@ impl Game {
     }
 }
 
-const SET_UP_AGAIN: &str = "This game was set up before profiles became swaps. Change its starting point to set it up again.";
+const SET_UP_AGAIN: &str = "This game was set up before profiles became swaps. Start it fresh from the game's defaults to set it up again.";
 
 /// Keep's snapshot for this account, as bindings. A new one is copied from `target` when
 /// `retake` and the account has no apply; else the stored one; else (games set up before
@@ -465,6 +465,7 @@ fn keep_base(
         _ if snap.exists() && !(retake && applied == Some(false)) => None,
         None => return Ok(None),
         // Backups are newest first: the last one is from before the first apply.
+        // shortcut: trusts the oldest readable backup as the player's own file (a deleted or damaged older one makes a later, applied backup the snapshot); upgrade if backups ever get pruned.
         Some(true) => backup::list(&e.data_dir, &e.game.id)
             .map_err(msg)?
             .into_iter()
@@ -482,11 +483,8 @@ fn keep_base(
             .flatten(),
         Some(false) => Some(target.to_path_buf()),
     };
-    if let Some(src) = source {
-        let Ok(bytes) = std::fs::read(&src) else {
-            // Before an apply a missing keys file has nothing to snapshot yet.
-            return Ok(None);
-        };
+    // A source that can't be read (a missing keys file) leaves the stored snapshot, if any.
+    if let Some(bytes) = source.and_then(|src| std::fs::read(src).ok()) {
         store::save_keep_base(&snap, &bytes).map_err(|x| {
             format!(
                 "cannot keep a copy of your bindings in {}: {x}",
@@ -740,23 +738,11 @@ impl AppCore {
         let mut saved = store::load(&path)
             .map_err(|x| format!("cannot read your saved edits in {}: {x}", path.display()))?;
         // Keep edits from before profiles swapped were made on the unswapped file: replayed on
-        // the swap, an old Set + Clear would clear what the swap placed. Set them aside once.
-        let mut set_aside = None;
-        if let Some(o) = saved.as_mut().filter(|o| {
+        // the swap, an old Set + Clear would clear what the swap placed. Set aside once, below,
+        // after every step that can fail, so a failed open leaves them (and the notice) for the next.
+        let set_aside = saved.as_ref().is_some_and(|o| {
             o.start == Start::Keep && !o.ops.is_empty() && store::saved_version(&path) == Some(1)
-        }) {
-            let copy = backup_copy_path(&path);
-            std::fs::copy(&path, &copy).map_err(|x| {
-                format!(
-                    "cannot keep a copy of your edits in {}: {x}",
-                    copy.display()
-                )
-            })?;
-            o.ops.clear();
-            store::save(&path, o)
-                .map_err(|x| format!("cannot save your edits to {}: {x}", path.display()))?;
-            set_aside = Some(format!("Your earlier edits for this game were set aside (saved as {}): profiles now swap keys, and they no longer fit.", copy.file_name().unwrap_or_default().to_string_lossy()));
-        }
+        });
         // A missing file still opens on the defaults, so its backups stay reachable; preview and
         // apply refuse, since they read it.
         let missing = (!target.exists()).then(|| format!("The CS2 keys file for this account is missing ({}). Restore a backup, or start CS2 once to recreate it.", target.display()));
@@ -792,7 +778,7 @@ impl AppCore {
             },
             defaults: cs2::defaults(&e).map_err(msg)?,
             file_state: fs,
-            notice: join(missing, join(notice, join(a.notice, set_aside))),
+            notice: join(missing, join(notice, a.notice)),
             env: e,
             path,
             session: None,
@@ -800,7 +786,22 @@ impl AppCore {
             keep_base: None,
         };
         if saved.as_ref().is_some_and(|o| o.start == Start::Keep) {
-            g.load_keep_base(false)?;
+            // Before an apply the file is still the player's own: changes made in game since
+            // Keep was chosen belong in the snapshot. After one, the stored snapshot stays.
+            g.load_keep_base(true)?;
+        }
+        if let Some(o) = saved.as_mut().filter(|_| set_aside) {
+            let copy = backup_copy_path(&g.path);
+            std::fs::copy(&g.path, &copy).map_err(|x| {
+                format!(
+                    "cannot keep a copy of your edits in {}: {x}",
+                    copy.display()
+                )
+            })?;
+            o.ops.clear();
+            store::save(&g.path, o)
+                .map_err(|x| format!("cannot save your edits to {}: {x}", g.path.display()))?;
+            g.notice = join(g.notice.take(), Some(format!("Your earlier edits for this game were set aside (saved as {}): profiles now swap keys, and they no longer fit.", copy.file_name().unwrap_or_default().to_string_lossy())));
         }
         let opened = match saved {
             Some(o) => {
@@ -2148,8 +2149,15 @@ mod tests {
         let before = read(&e.primary());
         drop(applied(&e));
         e.w(&e.primary(), &before);
-        // The built-in's swaps plus +jump's move from Space to F6.
-        assert_eq!(state(&reopen(&e).1), Some((FileState::Reverted, 38)));
+        // The built-in's swaps of the file, plus +jump's move from Space (unpaired) to F6: two slots.
+        let (c, v) = reopen(&e);
+        let g = c.game.as_ref().unwrap();
+        let file = cs2::current(&g.env, &e.primary()).unwrap();
+        let builtin = profile_store::load(e.data.path(), profile_store::BUILTIN).unwrap();
+        let swapped = southpaw_binds::remap::translate(&file, &builtin, &g.env.game);
+        let n = southpaw_binds::model::diff(&file, &swapped).len() + 2;
+        assert!(n > 2);
+        assert_eq!(state(&v), Some((FileState::Reverted, n as u32)));
         assert!(reopen(&e).0.intent(Intent::ImportExternal).is_err());
     }
 
@@ -2833,7 +2841,7 @@ mod tests {
         store::keep_base_path(e.data.path(), "cs2", 42)
     }
 
-    const SET_UP_AGAIN: &str = "This game was set up before profiles became swaps. Change its starting point to set it up again.";
+    const SET_UP_AGAIN: &str = "This game was set up before profiles became swaps. Start it fresh from the game's defaults to set it up again.";
 
     #[test]
     fn keep_start_snapshots_file() {
@@ -3009,6 +3017,56 @@ mod tests {
         assert_eq!(command_on(&v, "F6"), None);
         // Once only.
         assert_eq!(reopen(&e).1.notice, None);
+    }
+
+    #[test]
+    fn failed_open_keeps_old_keep_edits_for_the_next() {
+        let e = Env::new();
+        let old = old_overrides(&e, Start::Keep, jump_on_f6_op());
+        let defaults = read(&e.defaults_file());
+        std::fs::remove_file(e.defaults_file()).unwrap();
+        assert!(core(&e).open("cs2".into(), 42).is_err());
+        // Nothing set aside yet: the file is as it was, with no copy beside it.
+        assert_eq!(read(&saved(&e)), old);
+        let dir = saved(&e).parent().unwrap().to_path_buf();
+        assert!(!has_copy(&dir));
+        e.w(&e.defaults_file(), &defaults);
+        let n = reopen(&e).1.notice.unwrap();
+        assert!(n.contains("were set aside"), "{n}");
+    }
+
+    fn has_copy(dir: &Path) -> bool {
+        std::fs::read_dir(dir).unwrap().any(|f| {
+            let n = f.unwrap().file_name().into_string().unwrap();
+            n.starts_with("overrides.") && n != "overrides.json"
+        })
+    }
+
+    #[test]
+    fn keep_snapshot_follows_the_file_until_the_first_apply() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.guard = no_game;
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::Keep).unwrap();
+        drop(c);
+        // Changed in game before the first apply: the reopened base swaps the new file.
+        let mut v = Vcfg::parse(read(&e.primary())).unwrap();
+        v.set("w", "+use").unwrap();
+        e.w(&e.primary(), v.text());
+        let (mut c, view) = reopen(&e);
+        assert_eq!(read(&keep_base(&e)), read(&e.primary()));
+        assert_eq!(command_on(&view, "KeyO").as_deref(), Some("+use"));
+        let p = c.preview().unwrap();
+        c.apply(p.token).unwrap();
+        let snap = read(&keep_base(&e));
+        // After the apply a change in game no longer reaches the base.
+        let mut v = Vcfg::parse(read(&e.primary())).unwrap();
+        v.set("o", "+reload").unwrap();
+        e.w(&e.primary(), v.text());
+        let view = reopen(&e).1;
+        assert_eq!(read(&keep_base(&e)), snap);
+        assert_eq!(command_on(&view, "KeyO").as_deref(), Some("+use"));
     }
 
     #[test]

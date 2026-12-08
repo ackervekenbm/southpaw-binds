@@ -7,7 +7,7 @@
   import CapView from './Cap.svelte'
   import { pairPath } from './connectors'
   import { createDrag, keyAt } from './drag'
-  import { keyName } from './labels'
+  import { sidedName } from './labels'
   import { press } from './profile'
 
   // A profile drawn on a keyboard: each paired key shows the swap icon and its partner; only the hovered, else the
@@ -45,7 +45,7 @@
     const mate = partners.get(key)
     if (!mate) return []
     const status: KeyStatus = 'Moved'
-    return [{ label: `${keyName(key)} swaps with ${keyName(mate)}`, context: '', short: keyName(mate), category: 'movement', status, swap: true }]
+    return [{ label: `${sidedName(key)} swaps with ${sidedName(mate)}`, context: '', short: sidedName(mate), category: 'movement', status, swap: true }]
   }
   function onkey(key: string) {
     const r = press(selected, key, !!onpair)

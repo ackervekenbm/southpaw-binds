@@ -95,7 +95,7 @@
   }}
 >
   <span class="legend">{legend}</span>
-  {#if s}<span class="short" class:paired={s.swap}>{#if s.swap}<SwapIcon />{/if}{s.short}</span>{/if}
+  {#if s}<span class="short" class:paired={s.swap} class:long={s.swap && s.short.length > 3}>{#if s.swap}<SwapIcon />{/if}{s.short}</span>{/if}
   {#if s?.status && badge[s.status]}<span class="badge">{badge[s.status]}</span>{/if}
 </div>
 
@@ -177,6 +177,15 @@
   .paired :global(.swap) {
     margin-right: 0.15em;
   }
+  /* A long partner legend ("R Shift") a size smaller; on a cap too narrow for it, without the icon. */
+  .short.paired.long {
+    font-size: clamp(9px, calc(var(--u) * 0.85), 13px);
+  }
+  @container (max-width: 44px) {
+    .short.paired.long :global(.swap) {
+      display: none;
+    }
+  }
   /* Narrow caps (a small drawing): the partner's legend only, a size smaller, before it truncates. */
   @container (max-width: 28px) {
     .short.paired {
@@ -184,6 +193,11 @@
     }
     .paired :global(.swap) {
       display: none;
+    }
+  }
+  @container (max-width: 28px) {
+    .short.paired.long {
+      font-size: 8px;
     }
   }
   @container (max-width: 20px) {

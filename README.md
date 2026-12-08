@@ -157,11 +157,14 @@ or build it below). Close CS2 first.
 southpaw discover                       # finds Steam, your accounts and CS2's files
 southpaw plan --start fresh             # preview: CS2's defaults on your right-hand layout
 southpaw apply --start fresh --yes      # write it (takes a backup first)
-southpaw apply --start keep --set F6=+jump --set "F7=say gg"
+southpaw apply --start keep --set F6=+jump --set "F7=say gg"   # your binds as they are, plus these
 southpaw status                         # did Steam put the old binds back?
 southpaw backups                        # list backups
 southpaw restore <backup id>
 ```
+
+Unlike the app's Keep, the command line's `--start keep` doesn't swap
+anything: it leaves your binds as they are and only adds your `--set` keys.
 
 Several Steam accounts on the PC? Writing asks you to name one with
 `--account <id>`; `discover` shows the ids. Keys use their physical position

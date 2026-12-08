@@ -6,10 +6,9 @@
   import { apply, previewApply } from './api'
   import type { Applied } from './bindings/Applied'
   import type { PreviewView } from './bindings/PreviewView'
-  import { keyName } from './labels'
+  import { sidedName } from './labels'
 
   // Both sides share a cap legend; the diff must still tell left Ctrl from right Ctrl.
-  const name = (k: string) => (/^(Control|Shift|Meta)(Left|Right)$/.test(k) ? `${k.includes('Left') ? 'L' : 'R'} ` : '') + keyName(k)
 
   let {
     onback,
@@ -101,9 +100,9 @@
           {#each pv.rows as r (r.context + ' ' + r.command)}
             <tr>
               <td>{r.label}</td>
-              <td>{#each r.from as k (k)}<kbd>{name(k)}</kbd>{:else}<span class="none">unbound</span>{/each}</td>
+              <td>{#each r.from as k (k)}<kbd>{sidedName(k)}</kbd>{:else}<span class="none">unbound</span>{/each}</td>
               <td aria-hidden="true">→</td>
-              <td>{#each r.to as k (k)}<kbd>{name(k)}</kbd>{:else}<span class="none">unbound</span>{/each}</td>
+              <td>{#each r.to as k (k)}<kbd>{sidedName(k)}</kbd>{:else}<span class="none">unbound</span>{/each}</td>
               {#if onkeep}
                 {@const keep = onkeep}
                 <td>

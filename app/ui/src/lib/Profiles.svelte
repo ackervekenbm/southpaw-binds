@@ -8,7 +8,7 @@
   import type { ProfileSummary } from './bindings/ProfileSummary'
   import type { ProfileView } from './bindings/ProfileView'
   import type { ViewModel } from './bindings/ViewModel'
-  import { keyName } from './labels'
+  import { sidedName } from './labels'
   import { missingOnKeyboard, noticeText, pair, partnerOf, problems, unpair } from './profile'
   import ProfileKeyboard from './ProfileKeyboard.svelte'
   import SwapIcon from './SwapIcon.svelte'
@@ -73,11 +73,12 @@
     if (layout) layoutCaps(layout).then((c) => (caps = c), (e) => (error = String(e)))
   })
 
-  // A drop or Enter pairs `from` with `to`; `from` stays selected, so its new pair shows.
+  // A drop or Enter pairs `from` with `to`; both keys now show each other.
   function setPair(from: string, to: string) {
     if (!doc || ro) return
     doc = pair(doc, from, to)
-    source = from
+    // Let go: a selection kept after pairing would make the next Enter re-pair it.
+    source = null
   }
 
   async function save() {
@@ -197,8 +198,8 @@
         <ul class="off" aria-label="Pairs not on your keyboard">
           {#each offKeyboard as p (p[0])}
             <li>
-              <button class="link" onclick={() => (source = p[0])}>{keyName(p[0])} <SwapIcon /> {keyName(p[1])}</button>
-              <span class="bad">⚠ Not on your keyboard: {p.filter((k) => missing.includes(k)).map(keyName).join(', ')}</span>
+              <button class="link" onclick={() => (source = p[0])}>{sidedName(p[0])} <SwapIcon /> {sidedName(p[1])}</button>
+              <span class="bad">⚠ Not on your keyboard: {p.filter((k) => missing.includes(k)).map(sidedName).join(', ')}</span>
             </li>
           {/each}
         </ul>
@@ -209,12 +210,12 @@
           {#if !source}
             <p class="hint">Click a key to see its pair.{ro ? '' : ' Drag a key onto another key to pair them, or press Enter on one key, then on the other.'}</p>
           {:else if mate}
-            <h2>{keyName(source)} <SwapIcon /> {keyName(mate)}</h2>
+            <h2>{sidedName(source)} <SwapIcon /> {sidedName(mate)}</h2>
             <div class="actions">
               <button disabled={ro} onclick={() => doc && source && (doc = unpair(doc, source))}>Unpair</button>
             </div>
           {:else}
-            <h2>{keyName(source)}</h2>
+            <h2>{sidedName(source)}</h2>
             <p class="hint">Not paired. Drag it onto another key to pair them.</p>
           {/if}
         </section>

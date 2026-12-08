@@ -63,6 +63,9 @@ describe('press', () => {
   it('pairs the selected key with another', () => {
     expect(press('KeyW', 'KeyO', true)).toEqual({ pair: ['KeyW', 'KeyO'] })
   })
+  it('selects again after a pair (the editor lets go of the selection once it pairs)', () => {
+    expect(press(null, 'KeyQ', true)).toEqual({ select: 'KeyQ' })
+  })
   it('only selects when pairing is off (read-only)', () => {
     expect(press('KeyW', 'KeyO', false)).toEqual({ select: 'KeyO' })
   })
@@ -81,6 +84,12 @@ describe('noticeText', () => {
     expect(noticeText({ left_out: ['KeyD', 'KeyL'], key: 'KeyL', paired_with: 'KeyS' })).toEqual({
       pair: ['D', 'L'],
       rest: 'was left out: L is already paired with S',
+    })
+  })
+  it('names the side of a modifier', () => {
+    expect(noticeText({ left_out: ['ShiftLeft', 'KeyO'], key: 'ShiftLeft', paired_with: 'ShiftRight' })).toEqual({
+      pair: ['L Shift', 'O'],
+      rest: 'was left out: L Shift is already paired with R Shift',
     })
   })
 })
