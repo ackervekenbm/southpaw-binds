@@ -67,28 +67,41 @@ fn plan_fresh_summarises() {
         out.lines().next().unwrap().starts_with("account: 42 ("),
         "{out}"
     );
-    assert!(
-        out.contains("11 displaced") && out.contains("0 in tray"),
-        "{out}"
-    );
+    assert!(out.contains(" changed"), "{out}");
 }
 #[test]
 fn plan_keep_has_no_changes() {
     assert!(Env::new()
         .ok(&["plan", "--start", "keep"])
-        .contains("0 changed"));
+        .contains("\n0 changed"));
 }
 #[test]
 fn plan_keep_with_set() {
     let e = Env::new();
     assert!(e
         .ok(&["plan", "--start", "keep", "--set", "F6=+jump"])
-        .contains("1 changed"));
+        .contains("\n1 changed"));
     for bad in ["F6", "NotAKey=x"] {
         let o = e.run(&["plan", "--set", bad]);
         assert!(!o.status.success());
         assert!(String::from_utf8_lossy(&o.stderr).contains("error:"));
     }
+}
+#[test]
+fn cli_keep_twice_is_stable() {
+    let e = Env::new();
+    let args = ["apply", "--start", "keep", "--set", "F6=+jump", "--yes"];
+    if apply_or_skip(&e, &args).is_none() {
+        return;
+    }
+    let once = read(&e.primary());
+    assert!(e
+        .ok(&["plan", "--start", "keep", "--set", "F6=+jump"])
+        .contains("\n0 changed"));
+    if apply_or_skip(&e, &args).is_none() {
+        return;
+    }
+    assert_eq!(read(&e.primary()), once);
 }
 #[test]
 fn apply_without_yes_writes_nothing() {

@@ -3,9 +3,18 @@
 
 import { describe, expect, it } from 'vitest'
 import fresh from './fixtures/fresh.json'
-import { capLabel, keyName, setOsLabels } from './labels'
+import { capLabel, keyName, setOsLabels, sidedName } from './labels'
 
 describe('labels', () => {
+  it('sided_name_marks_paired_modifiers', () => {
+    expect(sidedName('ShiftRight')).toBe('R Shift')
+    expect(sidedName('ControlLeft')).toBe('L Ctrl')
+    expect(sidedName('MetaRight')).toBe('R Win')
+    // AltGr already says which side it is; other keys are their legend.
+    expect(sidedName('AltRight')).toBe('AltGr')
+    expect(sidedName('KeyW')).toBe('W')
+  })
+
   it('every_drawn_key_has_a_label', () => {
     for (const cap of fresh.caps) expect(capLabel(cap.key), cap.key).toBeTruthy()
   })

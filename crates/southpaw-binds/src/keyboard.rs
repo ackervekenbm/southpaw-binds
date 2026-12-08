@@ -268,11 +268,10 @@ mod tests {
     }
 
     #[test]
-    fn preset_targets_are_drawn() {
-        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
+    fn preset_keys_are_drawn() {
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
         let caps = geometry(p.physical_layout);
-        let targets = p.mappings.iter().flat_map(|m| m.to.iter());
-        for k in targets.chain(p.relocation()) {
+        for k in p.pairs.iter().flat_map(|(a, b)| [a, b]) {
             assert!(
                 find(&caps, k.as_str()).is_some(),
                 "{} not drawn",

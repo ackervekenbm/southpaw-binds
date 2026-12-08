@@ -88,7 +88,6 @@
     <select aria-label="Show" bind:value={only}>
       <option value="all">All</option>
       <option value="unbound">Unbound</option>
-      <option value="suggested">Suggested</option>
       <option value="issues">Issues</option>
     </select>
     <span class="assign">
@@ -213,7 +212,6 @@
   .pill.InTray {
     border-color: var(--danger);
   }
-  .pill.Suggested,
   .pill.Moved,
   .pill.Edited {
     border-color: var(--accent);

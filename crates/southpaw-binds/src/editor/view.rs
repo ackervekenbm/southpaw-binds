@@ -18,7 +18,6 @@ use ts_rs::TS;
 pub enum KeyStatus {
     Unchanged,
     Moved,
-    Suggested,
     Edited,
 }
 
@@ -34,8 +33,6 @@ pub struct KeyView {
     pub category: Category,
     pub default_keys: Vec<String>,
     pub status: KeyStatus,
-    /// Keep mode's ✦: the key the profile suggests moving this binding to.
-    pub suggestion: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -43,7 +40,6 @@ pub struct KeyView {
 pub enum RowStatus {
     Unchanged,
     Moved,
-    Suggested,
     Edited,
     InTray,
 }
@@ -72,14 +68,12 @@ pub struct TrayView {
     pub label: String,
     pub category: Category,
     pub reason: TrayReason,
-    pub suggestion: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
 pub struct Summary {
     pub changed: u32,
-    pub displaced: u32,
     pub in_tray: u32,
 }
 
@@ -187,8 +181,7 @@ fn action_rows(session: &Session, keys: &[KeyView], tray: &[TrayView]) -> Vec<Ac
     let strength = |s: KeyStatus| match s {
         KeyStatus::Unchanged => 0,
         KeyStatus::Moved => 1,
-        KeyStatus::Suggested => 2,
-        KeyStatus::Edited => 3,
+        KeyStatus::Edited => 2,
     };
     let mut rows: Vec<ActionRow> = ids
         .into_iter()
@@ -214,7 +207,6 @@ fn action_rows(session: &Session, keys: &[KeyView], tray: &[TrayView]) -> Vec<Ac
                 match own.iter().map(|k| k.status).max_by_key(|s| strength(*s)) {
                     None | Some(KeyStatus::Unchanged) => RowStatus::Unchanged,
                     Some(KeyStatus::Moved) => RowStatus::Moved,
-                    Some(KeyStatus::Suggested) => RowStatus::Suggested,
                     Some(KeyStatus::Edited) => RowStatus::Edited,
                 }
             };
@@ -239,8 +231,7 @@ fn action_rows(session: &Session, keys: &[KeyView], tray: &[TrayView]) -> Vec<Ac
 }
 
 pub fn view(session: &Session, layout: Layout) -> ViewModel {
-    let (suggested, edited) = (session.suggested(), session.edited());
-    let keep: std::collections::BTreeMap<_, _> = session.keep_suggestions().into_iter().collect();
+    let edited = session.edited();
     let keys: Vec<KeyView> = session
         .desired()
         .iter()
@@ -250,8 +241,6 @@ pub fn view(session: &Session, layout: Layout) -> ViewModel {
             let key = key_str(bk);
             let status = if edited.contains(slot) {
                 KeyStatus::Edited
-            } else if suggested.contains(slot) {
-                KeyStatus::Suggested
             } else if default_keys.contains(&key) {
                 KeyStatus::Unchanged
             } else {
@@ -267,7 +256,6 @@ pub fn view(session: &Session, layout: Layout) -> ViewModel {
                 category,
                 default_keys,
                 status,
-                suggestion: keep.get(slot).map(|k| k.as_str().to_string()),
             }
         })
         .collect();
@@ -282,7 +270,6 @@ pub fn view(session: &Session, layout: Layout) -> ViewModel {
                 label,
                 category,
                 reason: t.reason,
-                suggestion: t.suggestion.map(|k| k.as_str().to_string()),
             }
         })
         .collect();
@@ -296,7 +283,6 @@ pub fn view(session: &Session, layout: Layout) -> ViewModel {
         actions,
         summary: Summary {
             changed: diff(session.current(), session.desired()).len() as u32,
-            displaced: session.displaced_count() as u32,
             in_tray: tray.len() as u32,
         },
         tray,
@@ -319,7 +305,7 @@ mod tests {
     use crate::model::BindingSet;
     use crate::profile::Profile;
 
-    const CHANGED: u32 = 57;
+    const CHANGED: u32 = 46;
     const D: &str = "default";
 
     fn k(s: &str) -> BindKey {
@@ -328,8 +314,8 @@ mod tests {
     fn fresh() -> Session {
         let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
         let d = read_bindings(&Vcfg::parse(fx("user_keys_default.vcfg")).unwrap(), &g);
-        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
-        Session::new(g, p, d.clone(), d, Overrides::new(Start::Fresh))
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
+        Session::new(g, p, d.clone(), d, None, Overrides::new(Start::Fresh))
     }
     fn vm(s: &Session) -> ViewModel {
         view(s, Layout::Iso)
@@ -341,7 +327,6 @@ mod tests {
     #[test]
     fn fresh_view_summary() {
         let v = vm(&fresh());
-        assert_eq!(v.summary.displaced, 11);
         // callvote and slot11 are UnboundByDefault tray items.
         assert_eq!(v.summary.in_tray, 2);
         assert!(!v.caps.is_empty() && !v.can_undo && !v.can_redo);
@@ -350,14 +335,6 @@ mod tests {
         assert_eq!(o.status, KeyStatus::Moved);
         assert_eq!(o.label, "Forward");
         assert_eq!(o.default_keys, ["KeyW"]);
-    }
-
-    #[test]
-    fn suggested_status() {
-        let mut s = fresh();
-        assert_eq!(key(&vm(&s), "Quote").status, KeyStatus::Suggested);
-        assert!(s.accept(D, k("Quote")));
-        assert_eq!(key(&vm(&s), "Quote").status, KeyStatus::Moved);
     }
 
     #[test]
@@ -373,7 +350,7 @@ mod tests {
     #[test]
     fn raw_label() {
         let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
-        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
         let mut cur = BindingSet::default();
         cur.insert(D, k("Enter"), "ent_fire script X".into());
         let s = Session::new(
@@ -381,6 +358,7 @@ mod tests {
             p,
             BindingSet::default(),
             cur,
+            None,
             Overrides::new(Start::Keep),
         );
         let v = vm(&s);
@@ -388,13 +366,12 @@ mod tests {
         assert_eq!(e.label, "ent_fire script X");
         assert_eq!(e.short, "ent_fire");
         assert_eq!(e.category, Category::Other);
-        assert_eq!(v.summary.displaced, 0);
     }
 
     #[test]
     fn raw_short_is_char_safe() {
         let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
-        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
         let mut cur = BindingSet::default();
         cur.insert(D, k("Enter"), "échoéchoécho".into());
         let s = Session::new(
@@ -402,6 +379,7 @@ mod tests {
             p,
             BindingSet::default(),
             cur,
+            None,
             Overrides::new(Start::Keep),
         );
         assert_eq!(key(&vm(&s), "Enter").short, "échoécho");
@@ -418,9 +396,12 @@ mod tests {
             .find(|x| x["key"] == "KeyO")
             .unwrap();
         assert_eq!(o["status"], "Moved");
-        assert!(j["tray"][0]["suggestion"].is_null());
+        // No ✦ anywhere: neither keys nor tray chips carry a suggestion.
+        assert!(o.get("suggestion").is_none());
+        assert!(j["tray"][0].get("suggestion").is_none());
+        assert!(j["summary"].get("displaced").is_none());
         let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
-        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
         let mut cur = BindingSet::default();
         cur.insert(D, k("Enter"), "ent_fire script X".into());
         let s = Session::new(
@@ -428,6 +409,7 @@ mod tests {
             p,
             BindingSet::default(),
             cur,
+            None,
             Overrides::new(Start::Keep),
         );
         let j = serde_json::to_value(vm(&s)).unwrap();
@@ -449,7 +431,7 @@ mod tests {
         write_fixture("fresh.json", &vm(&fresh()));
     }
 
-    /// `?fixture=edited`: a raw bind, a multi-key row, an Edited key, a Displaced chip with a fix,
+    /// `?fixture=edited`: a raw bind, a multi-key row, an Edited key, a Bumped and a Cleared chip,
     /// and an undo step.
     #[test]
     fn writes_edited_ui_fixture() {
@@ -457,34 +439,45 @@ mod tests {
         let mut d = read_bindings(&Vcfg::parse(fx("user_keys_default.vcfg")).unwrap(), &g);
         d.insert(D, BindKey::Raw("JOY1".into()), "say gg".into());
         d.insert(D, BindKey::Raw("L_TRIGGER".into()), "+attack2".into());
-        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
-        let mut s = Session::new(g, p, d.clone(), d, Overrides::new(Start::Fresh));
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
+        let mut s = Session::new(g, p, d.clone(), d, None, Overrides::new(Start::Fresh));
         assert!(s.move_command(D, "+jump", None, k("F7"), false));
-        assert!(s.clear(D, k("Quote")));
+        assert!(s.clear(D, k("KeyN")));
         let v = vm(&s);
         assert_eq!(row(&v, "say gg").keys, ["raw:JOY1"]);
         assert!(row(&v, "+attack2").keys.len() > 1);
         assert_eq!(key(&v, "F7").status, KeyStatus::Edited);
-        let t = v.tray.iter().find(|t| t.command == "buyammo1").unwrap();
-        assert_eq!(t.reason, TrayReason::Displaced);
-        assert_eq!(t.suggestion.as_deref(), Some("Quote"));
+        let bumped = v.tray.iter().find(|t| t.command == "load quick").unwrap();
+        assert_eq!(bumped.reason, TrayReason::Bumped);
+        let cleared = v.tray.iter().find(|t| t.command == "buymenu").unwrap();
+        assert_eq!(cleared.reason, TrayReason::Cleared);
         assert!(v.can_undo);
         write_fixture("edited.json", &v);
     }
 
-    /// `?fixture=keep`: a Keep session on the CS2 defaults, with ✦ on the left-side bindings.
+    /// `?fixture=keep`: a Keep start whose snapshot is the CS2 defaults, so its base is the
+    /// defaults with the pairs swapped.
     #[test]
     fn writes_keep_ui_fixture() {
         let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
         let d = read_bindings(&Vcfg::parse(fx("user_keys_default.vcfg")).unwrap(), &g);
-        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
-        let s = Session::new(g, p, d.clone(), d, Overrides::new(Start::Keep));
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
+        let s = Session::new(
+            g,
+            p,
+            d.clone(),
+            d.clone(),
+            Some(d),
+            Overrides::new(Start::Keep),
+        );
         let v = vm(&s);
-        let w = key(&v, "KeyW");
-        assert_eq!(w.status, KeyStatus::Suggested);
-        assert_eq!(w.suggestion.as_deref(), Some("KeyO"));
-        assert_eq!(row(&v, "+forward").status, RowStatus::Suggested);
-        assert_eq!(key(&vm(&fresh()), "Quote").suggestion, None);
+        let o = key(&v, "KeyO");
+        assert_eq!(
+            (o.command.as_str(), o.status),
+            ("+forward", KeyStatus::Moved)
+        );
+        assert_eq!(row(&v, "+forward").status, RowStatus::Moved);
+        assert_eq!(v.summary.changed, vm(&fresh()).summary.changed);
         write_fixture("keep.json", &v);
     }
 
@@ -521,7 +514,7 @@ mod tests {
     #[test]
     fn raw_key_binding_has_action_row() {
         let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
-        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
         let mut cur = BindingSet::default();
         cur.insert(D, BindKey::Raw("raw_thing".into()), "say hi".into());
         let s = Session::new(
@@ -529,6 +522,7 @@ mod tests {
             p,
             BindingSet::default(),
             cur,
+            None,
             Overrides::new(Start::Keep),
         );
         let v = vm(&s);

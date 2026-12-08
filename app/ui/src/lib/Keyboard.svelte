@@ -93,7 +93,6 @@
         {mode}
         kv={keyView(cap.key)}
         inert={mode === 'edit' && !byKey.has(cap.key) && sources.has(cap.key)}
-        wasDefault={mode === 'edit' && byKey.has(cap.key) && sources.has(cap.key)}
         raised={raised.has(cap.key)}
         selected={lit.has(cap.key)}
         onselect={select}

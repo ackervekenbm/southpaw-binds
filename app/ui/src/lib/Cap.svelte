@@ -9,8 +9,10 @@
   import type { DragSource } from './drag'
   import { keyName } from './labels'
   import type { Mode } from './Shell.svelte'
+  import SwapIcon from './SwapIcon.svelte'
 
-  type Shown = { label: string; context: string; short: string; category: string; status?: KeyStatus }
+  // `swap`: a profile's paired key; `short` is its partner's legend, after the swap icon.
+  type Shown = { label: string; context: string; short: string; category: string; status?: KeyStatus; swap?: boolean }
 
   let {
     cap,
@@ -18,7 +20,7 @@
     mode,
     kv,
     inert,
-    wasDefault,
+    focusable = true,
     raised,
     selected,
     onselect,
@@ -33,18 +35,19 @@
     /** The KeyView for edit intents; undefined in the defaults view or when empty. */
     kv: KeyView | undefined
     inert: boolean
-    wasDefault: boolean
+    /** False in a read-only drawing: no tab stop. */
+    focusable?: boolean
     raised: boolean
     selected: boolean
-    /** Click, focus, Enter or Space: select this cap's action (not focus in `profile` mode, where a click may add a key). */
+    /** Click, focus, Enter or Space: select this cap's action; in `profile` mode only Enter or Space (clicks go through the drag). */
     onselect: (key: string) => void
     onhover: (key: string | null) => void
     onpick: (e: PointerEvent, source: DragSource, label: string) => void
-    /** Right-click: clears, or offers a Keep ✦ move; Delete goes through the window's routeKey. */
+    /** Right-click: clears its key; Delete goes through the window's routeKey. */
     oncontext: (kv: KeyView, e: MouseEvent) => void
   } = $props()
 
-  const badge: Record<KeyStatus, string> = { Unchanged: '', Moved: '', Suggested: '✦', Edited: '✎' }
+  const badge: Record<KeyStatus, string> = { Unchanged: '', Moved: '', Edited: '✎' }
   let s = $derived(shown[0])
   let legend = $derived(keyName(cap.key))
 
@@ -60,7 +63,6 @@
   class:empty={!s}
   class:filled={s && s.status !== 'Unchanged'}
   class:inert
-  class:was-default={wasDefault}
   class:raised
   class:selected
   class:iso-enter={cap.key === 'Enter' && cap.h === 8}
@@ -71,11 +73,11 @@
   style:height="calc({cap.h} * var(--u))"
   style:--fill={s && `var(--cat-${s.category})`}
   style:--ink={s && `var(--cat-${s.category}-fg)`}
-  title={shown.map((k) => `${k.label} (${k.context})`).join('\n') || legend}
+  title={shown.map((k) => (k.context ? `${k.label} (${k.context})` : k.label)).join('\n') || legend}
   aria-label={s ? `${legend}: ${s.label}` : legend}
   aria-pressed={selected}
   role="button"
-  tabindex="0"
+  tabindex={focusable ? 0 : -1}
   onpointerenter={() => onhover(cap.key)}
   onpointerleave={() => onhover(null)}
   onfocus={() => mode !== 'profile' && onselect(cap.key)}
@@ -93,7 +95,7 @@
   }}
 >
   <span class="legend">{legend}</span>
-  {#if s}<span class="short">{s.short}</span>{/if}
+  {#if s}<span class="short" class:paired={s.swap} class:long={s.swap && s.short.length > 3}>{#if s.swap}<SwapIcon />{/if}{s.short}</span>{/if}
   {#if s?.status && badge[s.status]}<span class="badge">{badge[s.status]}</span>{/if}
 </div>
 
@@ -113,6 +115,8 @@
     user-select: none;
     touch-action: none;
     transition: transform 0.12s ease-out;
+    /* For the narrow-cap rule on paired keys below. */
+    container-type: inline-size;
   }
   .cap.empty {
     background: var(--cap);
@@ -120,7 +124,7 @@
     /* Keeps empty caps visible where --cap equals --bg (High Contrast). */
     box-shadow: inset 0 0 0 1px var(--cap-unchanged);
   }
-  /* Changed keys (moved, suggested, edited) and every key in the defaults view wear their category colour. */
+  /* Changed keys (moved, edited) and every key in the defaults view wear their category colour. */
   .cap.filled {
     background: var(--fill);
     color: var(--ink);
@@ -140,17 +144,6 @@
     outline: 2px dashed var(--outline-default);
     outline-offset: -5px;
   }
-  /* A default key whose binding moved away, now holding something else: a small inner ring. */
-  .cap.was-default::after {
-    content: '';
-    position: absolute;
-    right: 3px;
-    bottom: 3px;
-    width: 0.5rem;
-    height: 0.5rem;
-    border: 1.5px dashed var(--outline-default);
-    border-radius: 50%;
-  }
   /* ISO Enter: the 8-unit-tall cap plus a lip on the top row, 0.25u (one unit) to the left. */
   .cap.iso-enter {
     overflow: visible;
@@ -169,7 +162,7 @@
     border-radius: var(--radius) 0 0 var(--radius);
     background: inherit;
   }
-  /* Scale with the key size (--u is 9–16px), within readable bounds. */
+  /* Scale with the key size (--u is 9–22px), within readable bounds. */
   .legend {
     font-size: clamp(9px, calc(var(--u) * 0.95), 13px);
   }
@@ -180,6 +173,37 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+  .paired :global(.swap) {
+    margin-right: 0.15em;
+  }
+  /* A long partner legend ("R Shift") a size smaller; on a cap too narrow for it, without the icon. */
+  .short.paired.long {
+    font-size: clamp(9px, calc(var(--u) * 0.85), 13px);
+  }
+  @container (max-width: 44px) {
+    .short.paired.long :global(.swap) {
+      display: none;
+    }
+  }
+  /* Narrow caps (a small drawing): the partner's legend only, a size smaller, before it truncates. */
+  @container (max-width: 28px) {
+    .short.paired {
+      font-size: 9px;
+    }
+    .paired :global(.swap) {
+      display: none;
+    }
+  }
+  @container (max-width: 28px) {
+    .short.paired.long {
+      font-size: 8px;
+    }
+  }
+  @container (max-width: 20px) {
+    .short.paired {
+      font-size: 8px;
+    }
   }
   .badge {
     position: absolute;

@@ -8,9 +8,10 @@
   import type { ProfileSummary } from './bindings/ProfileSummary'
   import type { ProfileView } from './bindings/ProfileView'
   import type { ViewModel } from './bindings/ViewModel'
-  import { keyName } from './labels'
-  import { missingOnKeyboard, onLayout, problems, retarget, shift } from './profile'
+  import { sidedName } from './labels'
+  import { missingOnKeyboard, noticeText, pair, partnerOf, problems, unpair } from './profile'
   import ProfileKeyboard from './ProfileKeyboard.svelte'
+  import SwapIcon from './SwapIcon.svelte'
 
   // `onview`: the open game's new view, when a change rebuilt it.
   // `dirty`: unsaved edits, for the sidebar's "Discard unsaved profile changes?".
@@ -30,8 +31,6 @@
   let doc = $state<ProfileView | null>(null)
   let caps = $state<Cap[]>([])
   let source = $state<string | null>(null)
-  // The next key click adds a target to the selected source, or a relocation key.
-  let adding = $state<'target' | 'relocation' | null>(null)
   let error = $state<string | null>(null)
   let deleting = $state(false)
   let deleteTimer: ReturnType<typeof setTimeout> | undefined
@@ -44,10 +43,10 @@
     dirty = !!doc && !!saved && JSON.stringify(doc) !== JSON.stringify(saved)
   })
   let issues = $derived(doc ? problems(doc) : [])
-  let map = $derived(doc?.maps.find((m) => m.from === source))
-  // Mappings with a key the player's keyboard lacks: valid, but not drawn, so listed with a warning.
+  let mate = $derived(doc && source ? partnerOf(doc, source) : null)
+  // Pairs with a key the player's keyboard lacks: valid, but not drawn, so listed with a warning.
   let missing = $derived(doc ? missingOnKeyboard(doc, doc.layout) : [])
-  let offKeyboard = $derived(doc?.maps.filter((m) => [m.from, ...m.targets].some((k) => missing.includes(k))) ?? [])
+  let offKeyboard = $derived(doc?.pairs.filter((p) => p.some((k) => missing.includes(k))) ?? [])
 
   async function guard(f: () => Promise<void>) {
     try {
@@ -59,7 +58,7 @@
   }
   // Selected even when it fails to load (the error shows), so a broken profile can still be deleted.
   async function select(s: string) {
-    ;[slug, saved, doc, source, adding, deleting] = [s, null, null, null, null, false]
+    ;[slug, saved, doc, source, deleting] = [s, null, null, null, false]
     const p = await getProfile(s)
     ;[saved, doc] = [p, clone(p)]
   }
@@ -74,24 +73,13 @@
     if (layout) layoutCaps(layout).then((c) => (caps = c), (e) => (error = String(e)))
   })
 
-  // Dragging a source, or its line's end, onto a key replaces its first target, or maps it.
-  function setFirst(from: string, to: string) {
+  // A drop or Enter pairs `from` with `to`; both keys now show each other.
+  function setPair(from: string, to: string) {
     if (!doc || ro) return
-    doc = retarget(doc, from, to)
-    source = from
+    doc = pair(doc, from, to)
+    // Let go: a selection kept after pairing would make the next Enter re-pair it.
+    source = null
   }
-  function add(key: string) {
-    const what = adding
-    adding = null
-    if (!doc || ro) return
-    if (what === 'relocation') {
-      if (!doc.relocation.includes(key)) doc.relocation.push(key)
-    } else if (source) {
-      if (!map) doc.maps.push({ from: source, targets: [key], suggested: false })
-      else if (!map.targets.includes(key)) map.targets.push(key)
-    }
-  }
-  const click = (key: string) => (adding ? add(key) : (source = key))
 
   async function save() {
     if (!slug || !doc) return
@@ -99,7 +87,9 @@
     const edit = $state.snapshot(doc) as ProfileView
     await guard(async () => {
       const v = await saveProfile(s, edit)
-      saved = clone(edit)
+      // Saved in the new shape: the conversion notices no longer apply. `doc` keeps edits made meanwhile.
+      saved = clone({ ...edit, notices: [] })
+      if (doc) doc.notices = []
       list = await listProfiles()
       if (v) onview(v)
       onsetup?.()
@@ -107,7 +97,7 @@
   }
   function revert() {
     if (saved) doc = clone(saved)
-    ;[source, adding] = [null, null]
+    source = null
   }
   const duplicate = () =>
     guard(async () => {
@@ -140,23 +130,6 @@
 
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && (adding = null)} />
-
-{#snippet keyRows(keys: string[], set: (keys: string[]) => void, what: string)}
-  <ol class="keys">
-    {#each keys as k, i (k)}
-      <li><div class="row">
-        <kbd>{keyName(k)}</kbd>
-        <span class="id">{k}</span>
-        {#if doc && !onLayout(k, doc.layout)}<span class="bad">⚠ Not on your keyboard</span>{/if}
-        <button disabled={ro || i === 0} aria-label="Move {k} up" onclick={() => set(shift(keys, i, -1))}>↑</button>
-        <button disabled={ro || i === keys.length - 1} aria-label="Move {k} down" onclick={() => set(shift(keys, i, 1))}>↓</button>
-        <button disabled={ro} aria-label="Remove {k} from {what}" onclick={() => set(keys.filter((x) => x !== k))}>×</button>
-      </div></li>
-    {/each}
-  </ol>
-{/snippet}
-
 {#if onsetup}
   <div class="setup">
     {#if leaving}
@@ -169,32 +142,31 @@
   </div>
 {/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}
-<div class="profiles">
-  <aside>
-    <ul class="list">
-      {#each list as p (p.slug)}
-        <li>
-          <button aria-current={p.slug === slug ? 'true' : undefined} disabled={dirty && p.slug !== slug} onclick={() => guard(() => select(p.slug))}>
-            {p.name}
-            {#if p.builtin}<span class="tag">built-in</span>{/if}
-            {#if p.default}<span class="tag">default</span>{/if}
-          </button>
-          {#if p.error}<small class="bad">{p.error}</small>{/if}
-        </li>
-      {/each}
-    </ul>
-    {#if current}
-      <div class="actions">
-        <button disabled={dirty || !!current.error} onclick={duplicate}>Duplicate</button>
-        <button class:confirm={deleting} disabled={dirty || current.builtin || current.default || current.active} onclick={remove}>
-          {deleting ? 'Confirm delete' : 'Delete'}
+<div class="top">
+  <ul class="list" aria-label="Profiles">
+    {#each list as p (p.slug)}
+      <li>
+        <button aria-current={p.slug === slug ? 'true' : undefined} disabled={dirty && p.slug !== slug} title={p.error ?? undefined} onclick={() => guard(() => select(p.slug))}>
+          {p.name}
+          {#if p.builtin}<span class="tag">built-in</span>{/if}
+          {#if p.default}<span class="tag">default</span>{/if}
+          {#if p.error}<span class="bad">⚠</span>{/if}
         </button>
-        <button disabled={dirty || current.default || !!current.error} onclick={makeDefault}>Make default</button>
-      </div>
-      {#if dirty}<p class="hint">Save or revert first.</p>{/if}
-    {/if}
-  </aside>
-
+      </li>
+    {/each}
+  </ul>
+  {#if current}
+    <div class="actions">
+      <button disabled={dirty || !!current.error} onclick={duplicate}>Duplicate</button>
+      <button class:confirm={deleting} disabled={dirty || current.builtin || current.default || current.active} onclick={remove}>
+        {deleting ? 'Confirm delete' : 'Delete'}
+      </button>
+      <button disabled={dirty || current.default || !!current.error} onclick={makeDefault}>Make default</button>
+      {#if dirty}<span class="hint">Save or revert first.</span>{/if}
+    </div>
+  {/if}
+</div>
+{#if current?.error}<p class="bad">{current.error}</p>{/if}
   {#if doc}
     <section class="editor" aria-label="Profile editor">
       <div class="bar">
@@ -212,21 +184,22 @@
           {#each issues as m (m)}<li>{m}</li>{/each}
         </ul>
       {/if}
-      {#if adding}
-        <p class="adding" role="status">
-          Click a key to add {adding === 'target' ? `as a target of ${keyName(source ?? '')}` : 'to the relocation list'}
-          <button onclick={() => (adding = null)}>Cancel</button>
-        </p>
-      {/if}
 
-      <ProfileKeyboard {caps} maps={doc.maps} selected={source} onselect={click} ondragtarget={ro ? undefined : setFirst} />
+      {#if doc.notices.length}
+        <ul class="notices" aria-label="Changes from the older profile format" role="status">
+          {#each doc.notices.map(noticeText) as m, i (i)}
+            <li><strong>Note:</strong> {m.pair[0]} <SwapIcon /> {m.pair[1]} {m.rest}</li>
+          {/each}
+        </ul>
+      {/if}
+      <ProfileKeyboard {caps} pairs={doc.pairs} selected={source} onselect={(k) => (source = k)} onpair={ro ? undefined : setPair} />
       <p class="hint">Drawn on your keyboard ({doc.layout}). Change it on Home.</p>
       {#if offKeyboard.length}
-        <ul class="off" aria-label="Mappings not on your keyboard">
-          {#each offKeyboard as m (m.from)}
+        <ul class="off" aria-label="Pairs not on your keyboard">
+          {#each offKeyboard as p (p[0])}
             <li>
-              <button class="link" onclick={() => (source = m.from)}>{keyName(m.from)} → {m.targets.map(keyName).join(', ')}</button>
-              <span class="bad">⚠ Not on your keyboard: {[m.from, ...m.targets].filter((k) => missing.includes(k)).map(keyName).join(', ')}</span>
+              <button class="link" onclick={() => (source = p[0])}>{sidedName(p[0])} <SwapIcon /> {sidedName(p[1])}</button>
+              <span class="bad">⚠ Not on your keyboard: {p.filter((k) => missing.includes(k)).map(sidedName).join(', ')}</span>
             </li>
           {/each}
         </ul>
@@ -235,55 +208,40 @@
       <div class="panels">
         <section class="panel" aria-label="Selected key">
           {#if !source}
-            <p class="hint">Click a key to see its targets.{ro ? '' : ' Drag it, or the end of its line, onto another key to set its first target.'}</p>
-          {:else}
-            <h2>{keyName(source)} <span class="id">{source}</span></h2>
-            {#if map}
-              <p class="hint">Targets, first preferred; the rest are fallbacks.</p>
-              {@render keyRows(map.targets, (t) => map && (map.targets = t), 'targets')}
-              <label><input type="checkbox" bind:checked={map.suggested} disabled={ro} /> ✦ Suggested</label>
-            {:else}
-              <p class="hint">Not mapped: this key keeps its binding.</p>
-            {/if}
+            <p class="hint">Click a key to see its pair.{ro ? '' : ' Drag a key onto another key to pair them, or press Enter on one key, then on the other.'}</p>
+          {:else if mate}
+            <h2>{sidedName(source)} <SwapIcon /> {sidedName(mate)}</h2>
             <div class="actions">
-              <button disabled={ro} onclick={() => (adding = 'target')}>Add target</button>
-              {#if map}
-                <button disabled={ro} onclick={() => doc && (doc.maps = doc.maps.filter((m) => m.from !== source))}>Remove mapping</button>
-              {/if}
+              <button disabled={ro} onclick={() => doc && source && (doc = unpair(doc, source))}>Unpair</button>
             </div>
+          {:else}
+            <h2>{sidedName(source)}</h2>
+            <p class="hint">Not paired. Drag it onto another key to pair them.</p>
           {/if}
-        </section>
-        <section class="panel" aria-label="Relocation preference">
-          <h2>Relocation preference</h2>
-          <p class="hint">Where displaced actions go, first to last{doc.layout === 'ANSI' ? '; keys not on ANSI are skipped' : ''}.</p>
-          {@render keyRows(doc.relocation, (r) => doc && (doc.relocation = r), 'relocation')}
-          <div class="actions"><button disabled={ro} onclick={() => (adding = 'relocation')}>Add key</button></div>
         </section>
       </div>
     </section>
   {/if}
-</div>
 
 <style>
-  .profiles {
-    display: grid;
-    grid-template-columns: 14rem 1fr;
-    gap: 1.5rem;
-    align-items: start;
+  /* The profiles as a row of chips above the editor, so the keyboard gets the full width. */
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.5rem;
+    margin-bottom: 1rem;
   }
   .list {
     list-style: none;
-    margin: 0 0 0.75rem;
+    margin: 0;
     padding: 0;
     display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
+    flex-wrap: wrap;
+    gap: 0.4rem;
   }
   .list button {
-    width: 100%;
-    text-align: left;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 0.3rem;
   }
@@ -330,9 +288,6 @@
   .issues {
     margin: 0 0 0.5rem;
   }
-  .adding {
-    color: var(--accent);
-  }
   .confirm {
     background: var(--danger);
   }
@@ -345,6 +300,11 @@
   .primary:not(:disabled) {
     border-color: var(--accent);
     color: var(--accent);
+  }
+  .notices {
+    margin: 0 0 0.5rem;
+    color: var(--muted);
+    font-size: 0.85rem;
   }
   .off {
     list-style: none;
@@ -367,25 +327,5 @@
   h2 {
     font-size: 1rem;
     margin: 0 0 0.4rem;
-  }
-  .id {
-    color: var(--muted);
-    font-size: 0.8rem;
-  }
-  .keys {
-    margin: 0.25rem 0 0.5rem;
-    padding-left: 2.2rem;
-  }
-  .keys .row {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    margin-bottom: 0.2rem;
-  }
-  .keys .id {
-    margin-right: auto;
-  }
-  .keys button {
-    padding: 0 0.45rem;
   }
 </style>

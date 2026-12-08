@@ -31,13 +31,12 @@ to look at.
 - 👋 **A two-step welcome.** The first time you start it, pick your keyboard (ISO or ANSI), then see where your left-hand keys go on it. **Continue**, or **Adjust** a copy right away.
 - 🏠 **Home.** Your keyboard, your default profile and every installed game, with a line per Steam account. **Set up** a new one: pick Fresh or Keep, and you land in the editor with a note of how many binds will change. **Open** one you set up before.
 - 🎮 **A visual keyboard editor.** Your keyboard and mouse on screen, every action on its key. Drag an action onto another key to move it.
-- 🔀 **Fresh or Keep.** Start from the game's defaults moved to your layout, or keep your current binds and move only what you choose.
-- 💡 **✦ suggestions.** Keys the app would move are marked ✦. Take them one by one, or all at once with **Apply all suggestions**.
-- 🧳 **Nothing gets lost.** An action pushed off its key lands in the tray, with a one-click ✦ fix to the nearest free key.
+- 🔀 **Fresh or Keep.** Start from the game's defaults, or from your own current binds, and either way your profile moves them to the right side of the keyboard.
+- 🔁 **Keys swap, nothing gets lost.** A profile is a set of key pairs: W and its partner trade places, so every action keeps a key. An action you push off a key while editing lands in the tray.
 - ⌨️ **Keyboard only, if you like.** In the action list, select a row, press Enter, then press the key you want.
 - 🛟 **Preview & Apply, with backups.** See every change before it's written, and drop any one of them with **Keep as is**. Every apply takes a backup first, and the Backups screen puts your files back.
 - ☁️ **Notices when Steam puts the old binds back.** When you open the app it checks the game's file and offers to re-apply, or to import binds you changed in game.
-- 🪞 **Your layout, not a fixed one.** The built-in profile moves WASD, QERF and the number keys to the right side of the keyboard. Copy that profile and change any key by dragging the end of its line onto another key, set its fallbacks and where pushed-off actions go, then make it your default or pick it for one game.
+- 🪞 **Your layout, not a fixed one.** The built-in profile moves WASD, QERF and the number keys to the right side of the keyboard. Copy that profile, drag a key onto another to pair them (or press Enter on one, then on the other), then make it your default or pick it for one game. Each key shows its partner; hover it to see the pair's line.
 - 🎨 **Themes.** Neon, and a High Contrast theme with colour-blind-safe colours.
 - 🚦 **Safe by default.** It won't touch your files while the game is running, re-checks a file right before writing it, and verifies the result afterwards.
 
@@ -74,7 +73,8 @@ Everything stays in `%APPDATA%\Southpaw Binds\` on your PC:
 
 - `backups\`: a copy of the game's files from before every apply;
 - `games\`: per game, the last apply and, per Steam account, your editor
-  changes and the profile you picked for it (none: it follows your default);
+  changes, the profile you picked for it (none: it follows your default) and,
+  with Keep, a copy of your own binds from when you picked it;
 - `profiles\`: your own layout profiles;
 - `app.json`: your keyboard type (ISO or ANSI), your default profile, and
   whether you've been through the welcome.
@@ -108,11 +108,30 @@ would overwrite the file when you quit. It also warns while Steam is running.
 
 - **Fresh** takes the game's **default** binds and moves them to your layout.
   Your own custom binds are not carried over.
-- **Keep** starts from your **current** binds and changes nothing by itself.
-  Keys your layout would move are marked ✦, for you to take or leave.
+- **Keep** starts from your **current** binds, as they were when you picked
+  Keep, and swaps them with your profile's pairs. Your custom binds come along.
 
 You pick one when you set up a game and account, and can change it later on the
 game page (**change** next to "Started fresh" or "Kept my bindings").
+</details>
+
+<details>
+<summary><b>How do profiles work?</b></summary>
+
+A profile is a set of key pairs. Applying it swaps each pair: whatever was on
+one key moves to its partner, and the other way round, so no action loses its
+key and no key gets two. Keys that aren't in a pair stay as they are.
+
+Under **Profiles**, each paired key shows a swap mark and its partner's name;
+hover or click a key to see its pair's line. Drag a key onto another to pair
+them (a key that had a partner lets go of it), or select a key and use
+**Unpair**. Without a mouse: Tab to a key, press Enter, then Enter on the key
+to pair it with. The built-in profile is read-only: **Duplicate to edit**.
+
+A pair with a key your keyboard doesn't have (the extra key next to left Shift
+on ISO) is marked "Not on your keyboard" and skipped. Profiles saved by an
+older version are converted when you open them; anything that didn't fit is
+noted above the keyboard.
 </details>
 
 <details>
@@ -138,11 +157,14 @@ or build it below). Close CS2 first.
 southpaw discover                       # finds Steam, your accounts and CS2's files
 southpaw plan --start fresh             # preview: CS2's defaults on your right-hand layout
 southpaw apply --start fresh --yes      # write it (takes a backup first)
-southpaw apply --start keep --set F6=+jump --set "F7=say gg"
+southpaw apply --start keep --set F6=+jump --set "F7=say gg"   # your binds as they are, plus these
 southpaw status                         # did Steam put the old binds back?
 southpaw backups                        # list backups
 southpaw restore <backup id>
 ```
+
+Unlike the app's Keep, the command line's `--start keep` doesn't swap
+anything: it leaves your binds as they are and only adds your `--set` keys.
 
 Several Steam accounts on the PC? Writing asks you to name one with
 `--account <id>`; `discover` shows the ids. Keys use their physical position

@@ -64,6 +64,10 @@ export function setOsLabels(map: Record<string, string>) {
 /** A key's name for lists and buttons: the legend, a raw key's own name, else the KeyId. */
 export const keyName = (k: string): string => (k.startsWith('raw:') ? k.slice(4) : (capLabel(k) ?? k))
 
+/** `keyName`, with L/R on a modifier whose legend doesn't say its side (Shift, Ctrl, Win). */
+export const sidedName = (k: string): string =>
+  (/^(Control|Shift|Meta)(Left|Right)$/.test(k) ? `${k.endsWith('Left') ? 'L' : 'R'} ` : '') + keyName(k)
+
 /** The short legend for a KeyId, or undefined for keys the keyboard doesn't draw. */
 export function capLabel(key: string): string | undefined {
   if (Object.hasOwn(osLabels, key)) return osLabels[key]

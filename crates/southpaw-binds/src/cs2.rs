@@ -13,7 +13,6 @@ use crate::game::{Defaults, FileRole, GameDef};
 use crate::model::{diff, BindingSet, Change};
 use crate::platform::paths::{resolve, PathContext};
 use crate::profile::Profile;
-use crate::remap::Remap;
 use crate::safety::backup::{self, BackedUpFile};
 use crate::safety::state::{self, load_state, FileState};
 use anyhow::{anyhow, bail, Context, Result};
@@ -36,7 +35,6 @@ pub struct Plan {
     pub current: BindingSet,
     pub desired: BindingSet,
     pub changes: Vec<Change>,
-    pub remap: Option<Remap>,
 }
 
 pub fn env(
@@ -261,11 +259,17 @@ pub fn plan(
         Start::Fresh => defaults(e)?,
         Start::Keep => BindingSet::default(),
     };
+    // The CLI's Keep is the file as is plus `--set`: no swap, so a second apply changes nothing.
+    let mut profile = profile.clone();
+    if start == Start::Keep {
+        profile.pairs.clear();
+    }
     let s = Session::new(
         e.game.clone(),
-        profile.clone(),
+        profile,
         defaults,
         current.clone(),
+        None,
         Overrides::new(start),
     );
     let mut desired = s.desired().clone();
@@ -281,7 +285,6 @@ pub fn plan(
         changes: diff(&current, &desired),
         current,
         desired,
-        remap: s.remap().cloned(),
     })
 }
 

@@ -10,10 +10,10 @@ const row = (command: string, label: string, keys: string[], status = 'Unchanged
   ({ context: 'default', command, label, short: label, category, default_keys: keys, keys, status, tray_reason }) as ActionRow
 const rows = [
   row('+jump', 'Jump', ['Space'], 'Moved', 'movement'),
-  row('buy', 'Buy menu', ['KeyB'], 'InTray', 'interface', 'Displaced'),
+  row('buy', 'Buy menu', ['KeyB'], 'InTray', 'interface', 'Bumped'),
   row('shot', 'Screenshot', ['raw:F13'], 'Unchanged'),
   row('drop', 'Drop weapon', [], 'InTray', 'weapons', 'UnboundByDefault'),
-  row('use', 'Use', ['KeyE'], 'Suggested', 'combat'),
+  row('use', 'Use', ['KeyE'], 'Moved', 'combat'),
   row('next', 'Next weapon', ['BracketRight'], 'Unchanged', 'weapons'),
 ]
 const all = { text: '', category: null, only: 'all' as const }
@@ -33,7 +33,11 @@ describe('filterRows', () => {
   it('issues_are_tray_rows_not_unbound_by_default', () => {
     expect(cmds(filterRows(rows, { ...all, only: 'issues' }))).toEqual(['buy'])
     expect(cmds(filterRows(rows, { ...all, only: 'unbound' }))).toEqual(['buy', 'drop'])
-    expect(cmds(filterRows(rows, { ...all, only: 'suggested' }))).toEqual(['use'])
+  })
+
+  it('has_no_suggested_filter', () => {
+    // @ts-expect-error: the "suggested" filter is gone
+    expect(() => filterRows(rows, { ...all, only: 'suggested' })).toThrow()
   })
 
   it('raw_key_rows_are_listed', () => {

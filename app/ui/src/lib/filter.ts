@@ -4,13 +4,12 @@
 import type { ActionRow } from './bindings/ActionRow'
 import type { Category } from './bindings/Category'
 
-export type Only = 'all' | 'unbound' | 'suggested' | 'issues'
+export type Only = 'all' | 'unbound' | 'issues'
 export type Query = { text: string; category: Category | null; only: Only }
 
 const ONLY: Record<Only, (r: ActionRow) => boolean> = {
   all: () => true,
   unbound: (r) => r.status === 'InTray',
-  suggested: (r) => r.status === 'Suggested',
   // Unbound by default is the game's own choice, not a problem the remap made.
   issues: (r) => r.status === 'InTray' && r.tray_reason !== 'UnboundByDefault',
 }

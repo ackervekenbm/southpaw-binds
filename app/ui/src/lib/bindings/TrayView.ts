@@ -2,4 +2,4 @@
 import type { Category } from "./Category";
 import type { TrayReason } from "./TrayReason";
 
-export type TrayView = { context: string, command: string, label: string, category: Category, reason: TrayReason, suggestion: string | null, };
+export type TrayView = { context: string, command: string, label: string, category: Category, reason: TrayReason, };

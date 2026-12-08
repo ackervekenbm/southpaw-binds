@@ -80,11 +80,6 @@ pub enum Intent {
         context: String,
         key: String,
     },
-    Accept {
-        context: String,
-        key: String,
-    },
-    AcceptAll,
     Undo,
     Redo,
     Reset,
@@ -357,17 +352,48 @@ struct Game {
     file_state: Option<FileStateView>,
     /// Why the file couldn't be classified; shown once, with the first view.
     notice: Option<String>,
+    /// Keep's snapshot (`store::keep_base_path`), once Keep was chosen; `None` on Keep means
+    /// there is none to be had: the file is shown as is, and preview and apply refuse.
+    keep_base: Option<BindingSet>,
 }
 
 impl Game {
     fn session(&self, overrides: Overrides) -> Session {
+        let mut profile = self.profile.clone();
+        // Swapping the live file could swap an apply's result back: without a snapshot, no swap.
+        if overrides.start == Start::Keep && self.keep_base.is_none() {
+            profile.pairs.clear();
+        }
         Session::new(
             self.env.game.clone(),
-            self.profile.clone(),
+            profile,
             self.defaults.clone(),
             self.current.clone(),
+            self.keep_base.clone(),
             overrides,
         )
+    }
+
+    /// A Keep game with no snapshot: it has to be set up again before it can apply.
+    fn needs_setup_again(&self) -> bool {
+        self.keep_base.is_none()
+            && self
+                .session
+                .as_ref()
+                .is_some_and(|s| s.overrides().start == Start::Keep)
+    }
+
+    /// Loads Keep's snapshot into `keep_base`, taking it again from the target file when
+    /// `retake` and the account has no apply. Says so when there is none to be had.
+    fn load_keep_base(&mut self, retake: bool) -> Result<(), String> {
+        let (target, _, applied, broken) = target(&self.env)?;
+        // An unreadable state.json hides whether the file was applied: only read the snapshot.
+        let applied = broken.is_none().then_some(applied);
+        self.keep_base = keep_base(&self.env, &target, applied, retake)?;
+        if self.keep_base.is_none() && applied.is_some() && target.exists() {
+            self.notice = join(self.notice.take(), Some(SET_UP_AGAIN.into()));
+        }
+        Ok(())
     }
 
     /// The editor's view, with the file state and facts the app keeps beside the session.
@@ -389,8 +415,8 @@ impl Game {
         }
     }
 
-    /// Rebuilds the session on the profile and keyboard: Fresh re-translates its base, Keep
-    /// keeps it and recomputes its ✦; the ops replay unchanged. The new view, once a start was chosen.
+    /// Rebuilds the session on the profile and keyboard: Fresh re-translates the defaults, Keep
+    /// its snapshot (never the file on disk); the ops replay unchanged. The new view, once a start was chosen.
     /// Says so when the user's own edits were replayed on the new `what`.
     fn rebuild(&mut self, what: &str) -> Option<ViewModel> {
         // translate reads the profile's layout: the player's keyboard decides which keys exist.
@@ -419,6 +445,57 @@ impl Game {
         v.notice = join(a.notice, v.notice.take());
         Some(v)
     }
+}
+
+const SET_UP_AGAIN: &str = "This game was set up before profiles became swaps. Start it fresh from the game's defaults to set it up again.";
+
+/// Keep's snapshot for this account, as bindings. A new one is copied from `target` when
+/// `retake` and the account has no apply; else the stored one; else (games set up before
+/// snapshots) the oldest backup of `target` after an apply, or `target` itself before one.
+/// `applied` is `None` when state.json can't be read: then only the stored one is used.
+/// `None`: there is none, or `target` is missing.
+fn keep_base(
+    e: &Cs2Env,
+    target: &Path,
+    applied: Option<bool>,
+    retake: bool,
+) -> Result<Option<BindingSet>, String> {
+    let snap = store::keep_base_path(&e.data_dir, &e.game.id, e.ctx.account_id);
+    let source = match applied {
+        _ if snap.exists() && !(retake && applied == Some(false)) => None,
+        None => return Ok(None),
+        // Backups are newest first: the last one is from before the first apply.
+        // shortcut: trusts the oldest readable backup as the player's own file (a deleted or damaged older one makes a later, applied backup the snapshot); upgrade if backups ever get pruned.
+        Some(true) => backup::list(&e.data_dir, &e.game.id)
+            .map_err(msg)?
+            .into_iter()
+            .flatten()
+            .rev()
+            .find_map(|m| {
+                let f = m
+                    .files
+                    .into_iter()
+                    .find(|f| safety::same_file_path(&f.original, target))?;
+                // Absent then: no copy to take, and a later backup would hold an apply's result.
+                let dir = backup::backup_dir(&e.data_dir, &e.game.id, &m.backup_id).ok();
+                Some(dir.zip(f.stored).map(|(d, n)| d.join(n)))
+            })
+            .flatten(),
+        Some(false) => Some(target.to_path_buf()),
+    };
+    // A source that can't be read (a missing keys file) leaves the stored snapshot, if any.
+    if let Some(bytes) = source.and_then(|src| std::fs::read(src).ok()) {
+        store::save_keep_base(&snap, &bytes).map_err(|x| {
+            format!(
+                "cannot keep a copy of your bindings in {}: {x}",
+                snap.display()
+            )
+        })?;
+    }
+    if !snap.exists() {
+        return Ok(None);
+    }
+    cs2::current(e, &snap).map(Some).map_err(msg)
 }
 
 fn join(a: Option<String>, b: Option<String>) -> Option<String> {
@@ -658,8 +735,14 @@ impl AppCore {
         let (target, file_confirmed, applied, state_notice) = target(&e)?;
         let path = store::overrides_path(&e.data_dir, &e.game.id, e.ctx.account_id);
         // An unreadable file is reported, never replaced: it holds the user's work.
-        let saved = store::load(&path)
+        let mut saved = store::load(&path)
             .map_err(|x| format!("cannot read your saved edits in {}: {x}", path.display()))?;
+        // Keep edits from before profiles swapped were made on the unswapped file: replayed on
+        // the swap, an old Set + Clear would clear what the swap placed. Set aside once, below,
+        // after every step that can fail, so a failed open leaves them (and the notice) for the next.
+        let set_aside = saved.as_ref().is_some_and(|o| {
+            o.start == Start::Keep && !o.ops.is_empty() && store::saved_version(&path) == Some(1)
+        });
         // A missing file still opens on the defaults, so its backups stay reachable; preview and
         // apply refuse, since they read it.
         let missing = (!target.exists()).then(|| format!("The CS2 keys file for this account is missing ({}). Restore a backup, or start CS2 once to recreate it.", target.display()));
@@ -700,7 +783,26 @@ impl AppCore {
             path,
             session: None,
             dirty: false,
+            keep_base: None,
         };
+        if saved.as_ref().is_some_and(|o| o.start == Start::Keep) {
+            // Before an apply the file is still the player's own: changes made in game since
+            // Keep was chosen belong in the snapshot. After one, the stored snapshot stays.
+            g.load_keep_base(true)?;
+        }
+        if let Some(o) = saved.as_mut().filter(|_| set_aside) {
+            let copy = backup_copy_path(&g.path);
+            std::fs::copy(&g.path, &copy).map_err(|x| {
+                format!(
+                    "cannot keep a copy of your edits in {}: {x}",
+                    copy.display()
+                )
+            })?;
+            o.ops.clear();
+            store::save(&g.path, o)
+                .map_err(|x| format!("cannot save your edits to {}: {x}", g.path.display()))?;
+            g.notice = join(g.notice.take(), Some(format!("Your earlier edits for this game were set aside (saved as {}): profiles now swap keys, and they no longer fit.", copy.file_name().unwrap_or_default().to_string_lossy())));
+        }
         let opened = match saved {
             Some(o) => {
                 let s = g.session(o);
@@ -720,6 +822,9 @@ impl AppCore {
         let g = self.game.as_mut().ok_or("no game is open")?;
         if g.session.is_some() {
             return Err("edits already exist; use Reset to start over".into());
+        }
+        if start == Start::Keep {
+            g.load_keep_base(true)?;
         }
         let s = g.session(Overrides::new(start));
         let error = save(&g.path, &mut g.dirty, &s, true);
@@ -749,9 +854,13 @@ impl AppCore {
     pub fn restart(&mut self, start: Start) -> Result<IntentResult, String> {
         self.flush()?;
         let g = self.game.as_mut().ok_or("no game is open")?;
-        // Keep starts from the file as it is now: an apply or the game may have changed it.
+        // The file as it is now: an apply or the game may have changed it.
         let target = cs2::target_file(&g.env).map_err(msg)?;
         g.current = cs2::current(&g.env, &target).map_err(msg)?;
+        // Before an apply Keep takes a new snapshot; after one it keeps its own.
+        if start == Start::Keep {
+            g.load_keep_base(true)?;
+        }
         if g.path.exists() {
             let copy = backup_copy_path(&g.path);
             std::fs::copy(&g.path, &copy).map_err(|x| {
@@ -765,7 +874,8 @@ impl AppCore {
         store::save(&g.path, s.overrides())
             .map_err(|x| format!("cannot save your edits to {}: {x}", g.path.display()))?;
         g.dirty = false;
-        let v = g.view(&s);
+        let mut v = g.view(&s);
+        v.notice = g.notice.take();
         g.session = Some(s);
         Ok(IntentResult {
             view: v,
@@ -787,15 +897,24 @@ impl AppCore {
         g.file_role = role(&g.env, &target);
         g.file_confirmed = confirmed;
         g.current = cs2::current(&g.env, &target).map_err(msg)?;
+        // The confirmed file may be another one: before an apply, Keep snapshots it again.
+        if g.session
+            .as_ref()
+            .is_some_and(|s| s.overrides().start == Start::Keep)
+        {
+            g.load_keep_base(true)?;
+        }
         // shortcut: rebuilding drops undo history; fine while this only runs right after a start.
         let rebuilt = g.session.as_ref().map(|s| g.session(s.overrides().clone()));
         g.session = rebuilt;
         // The recorded file may have changed, so compare it with the last apply again.
         g.file_state = file_state(&g.env).unwrap_or(None);
-        Ok(WhichFileDone {
-            result,
-            view: g.session.as_ref().map(|s| g.view(s)),
-        })
+        let notice = g.notice.take();
+        let view = g.session.as_ref().map(|s| ViewModel {
+            notice,
+            ..g.view(s)
+        });
+        Ok(WhichFileDone { result, view })
     }
 
     /// Applies one user action and saves the overrides if it changed anything.
@@ -821,8 +940,6 @@ impl AppCore {
                 moved
             }
             Intent::Clear { context, key: k } => s.clear(&context, key(&k)?),
-            Intent::Accept { context, key: k } => s.accept(&context, key(&k)?),
-            Intent::AcceptAll => s.accept_all(),
             Intent::Undo => s.undo(),
             Intent::Redo => s.redo(),
             Intent::Reset => s.reset(),
@@ -863,6 +980,9 @@ impl AppCore {
         let g = self.game.as_ref().ok_or("no game is open")?;
         let s = g.session.as_ref().ok_or("choose a start first")?;
         let p = cs2::preview(&g.env, s.desired()).map_err(msg)?;
+        if g.needs_setup_again() {
+            return Err(SET_UP_AGAIN.into());
+        }
         Ok((g, p))
     }
 
@@ -1127,7 +1247,7 @@ impl AppCore {
     /// The profile, with the player's keyboard as its layout.
     pub fn get_profile(&self, slug: String) -> Result<ProfileView, String> {
         let data = self.data()?;
-        let mut v = profile_view(profile_store::load(&data, &slug).map_err(msg)?);
+        let mut v = profile_view(profile_store::load_with_notices(&data, &slug).map_err(msg)?);
         v.layout = settings::load(&data).keyboard;
         Ok(v)
     }
@@ -1351,20 +1471,15 @@ mod tests {
             .duplicate_profile(profile_store::BUILTIN.into(), "Arrows".into())
             .unwrap();
         let mut p = c.get_profile(slug.clone()).unwrap();
-        p.maps
-            .iter_mut()
-            .find(|m| m.from == "KeyW")
-            .unwrap()
-            .targets = vec!["ArrowUp".into()];
+        pair_w_with(&mut p, "ArrowUp");
         assert!(c.save_profile(slug.clone(), p).unwrap().is_none());
         slug
     }
 
-    fn suggestion_on(v: &ViewModel, key: &str) -> Option<String> {
-        v.keys
-            .iter()
-            .find(|k| k.key == key)
-            .and_then(|k| k.suggestion.clone())
+    /// Pairs W with `k` in place of its old partner.
+    fn pair_w_with(p: &mut ProfileView, k: &str) {
+        p.pairs.retain(|[a, b]| a != "KeyW" && b != "KeyW");
+        p.pairs.push(["KeyW".into(), k.into()]);
     }
 
     #[test]
@@ -1390,11 +1505,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(txt).unwrap(), slug);
         // Saving the active profile rebuilds too, and survives a reopen.
         let mut p = c.get_profile(slug.clone()).unwrap();
-        p.maps
-            .iter_mut()
-            .find(|m| m.from == "KeyW")
-            .unwrap()
-            .targets = vec!["ArrowDown".into()];
+        pair_w_with(&mut p, "ArrowDown");
         let v = c.save_profile(slug, p).unwrap().unwrap();
         assert_eq!(command_on(&v, "ArrowDown").as_deref(), Some("+forward"));
         let v = ready(core(&e).open("cs2".into(), 42).unwrap());
@@ -1412,25 +1523,26 @@ mod tests {
     }
 
     #[test]
-    fn keep_game_ignores_profile_change() {
+    fn profile_change_retranslates_keep_from_snapshot() {
         let e = Env::new();
         let mut c = core(&e);
+        c.guard = no_game;
         c.open("cs2".into(), 42).unwrap();
-        let before = c.start(Start::Keep).unwrap().view;
-        assert_ne!(suggestion_on(&before, "KeyW").as_deref(), Some("ArrowUp"));
+        // The author's file: O holds +forward, W holds messagemode; the built-in swaps W ⇄ O.
+        let v = c.start(Start::Keep).unwrap().view;
+        assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+forward"));
+        assert_eq!(command_on(&v, "KeyO").as_deref(), Some("messagemode"));
+        let p = c.preview().unwrap();
+        c.apply(p.token).unwrap();
+        // The file now holds the swap; a new profile still swaps the snapshot, not the file.
         let slug = w_on_arrow_up(&mut c);
         let v = c.set_active_profile(slug).unwrap().unwrap();
-        // The base is the file as it was; only the ✦ follows the new profile.
-        let bound = |v: &ViewModel| {
-            v.keys
-                .iter()
-                .map(|k| (k.context.clone(), k.key.clone(), k.command.clone()))
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(bound(&v), bound(&before));
-        assert_eq!(suggestion_on(&v, "KeyW").as_deref(), Some("ArrowUp"));
-        // No edits of its own, so nothing to say.
+        assert_eq!(command_on(&v, "ArrowUp").as_deref(), Some("messagemode"));
+        assert_eq!(command_on(&v, "KeyO").as_deref(), Some("+forward"));
         assert_eq!(v.notice, None);
+        let v = reopen(&e).1;
+        assert_eq!(command_on(&v, "ArrowUp").as_deref(), Some("messagemode"));
+        assert_eq!(command_on(&v, "KeyO").as_deref(), Some("+forward"));
     }
 
     #[test]
@@ -1508,8 +1620,11 @@ mod tests {
             "{:?}",
             r.result
         );
-        // Keep starts from the file as it is now, so the in-game change is not undone.
-        assert!(c.preview().unwrap().rows.is_empty());
+        // No apply yet: Keep takes its snapshot again from the confirmed file, so the in-game
+        // change is the player's own.
+        assert_eq!(read(&keep_base(&e)), read(&e.primary()));
+        let v = r.view.unwrap();
+        assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+back"));
         let st = load_state(e.data.path(), "cs2").unwrap();
         assert_eq!(st.authoritative_files[&42], e.primary());
     }
@@ -1547,7 +1662,7 @@ mod tests {
         let copies: Vec<String> = std::fs::read_dir(saved(&e).parent().unwrap())
             .unwrap()
             .map(|f| f.unwrap().file_name().into_string().unwrap())
-            .filter(|n| n != "overrides.json")
+            .filter(|n| n.starts_with("overrides.") && n != "overrides.json")
             .collect();
         assert_eq!(copies.len(), 2, "{copies:?}");
         assert!(copies
@@ -1585,14 +1700,15 @@ mod tests {
         let copy = std::fs::read_dir(&dir)
             .unwrap()
             .map(|f| f.unwrap().path())
-            .find(|p| *p != saved(&e))
+            .find(|p| *p != saved(&e) && *p != keep_base(&e))
             .unwrap();
         assert!(!store::load(&copy).unwrap().unwrap().ops.is_empty());
     }
 
     #[test]
-    fn restart_keep_after_apply_starts_from_written_file() {
+    fn restart_keep_after_apply_keeps_snapshot() {
         let e = Env::new();
+        let original = read(&e.primary());
         let mut c = edited(&e);
         let p = c.preview().unwrap();
         assert!(p
@@ -1602,7 +1718,15 @@ mod tests {
                 && w.text.contains("Settings → Check which file counts")));
         c.apply(p.token).unwrap();
         let v = c.restart(Start::Keep).unwrap().view;
-        assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
+        // Only the edits go: the base is still the swapped snapshot, not the written file.
+        assert_eq!(read(&keep_base(&e)), original);
+        assert_eq!(command_on(&v, "F6"), None);
+        assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+forward"));
+        let rows = c.preview().unwrap().rows;
+        assert_eq!(
+            rows.iter().map(|r| r.command.as_str()).collect::<Vec<_>>(),
+            ["+jump"]
+        );
         // A file that can't be read refuses the restart, and the edits stay.
         std::fs::remove_file(e.primary()).unwrap();
         let ops = read(&saved(&e));
@@ -1649,7 +1773,12 @@ mod tests {
         c.open("cs2".into(), 42).unwrap();
         c.restart(Start::Keep).unwrap();
         let dir = saved(&e).parent().unwrap().to_path_buf();
-        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        let mut names: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|f| f.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["keep-base.vcfg", "overrides.json"]);
         assert_eq!(store::load(&saved(&e)).unwrap().unwrap().start, Start::Keep);
     }
 
@@ -1810,7 +1939,12 @@ mod tests {
             .unwrap();
         assert_eq!(r.error, None);
         assert_eq!(command_on(&r.view, "Space").as_deref(), Some("+jump"));
-        assert!(c.preview().unwrap().rows.is_empty());
+        assert!(!c
+            .preview()
+            .unwrap()
+            .rows
+            .iter()
+            .any(|r| r.command == "+jump"));
         assert!(c.intent(Intent::Undo).is_ok());
         assert!(c
             .preview()
@@ -2015,8 +2149,15 @@ mod tests {
         let before = read(&e.primary());
         drop(applied(&e));
         e.w(&e.primary(), &before);
-        // +jump went from Space to F6: two slots.
-        assert_eq!(state(&reopen(&e).1), Some((FileState::Reverted, 2)));
+        // The built-in's swaps of the file, plus +jump's move from Space (unpaired) to F6: two slots.
+        let (c, v) = reopen(&e);
+        let g = c.game.as_ref().unwrap();
+        let file = cs2::current(&g.env, &e.primary()).unwrap();
+        let builtin = profile_store::load(e.data.path(), profile_store::BUILTIN).unwrap();
+        let swapped = southpaw_binds::remap::translate(&file, &builtin, &g.env.game);
+        let n = southpaw_binds::model::diff(&file, &swapped).len() + 2;
+        assert!(n > 2);
+        assert_eq!(state(&v), Some((FileState::Reverted, n as u32)));
         assert!(reopen(&e).0.intent(Intent::ImportExternal).is_err());
     }
 
@@ -2543,21 +2684,17 @@ mod tests {
             .duplicate_profile(profile_store::BUILTIN.into(), "Wide".into())
             .unwrap();
         let mut p = c.get_profile(slug.clone()).unwrap();
-        p.maps
-            .iter_mut()
-            .find(|m| m.from == "KeyW")
-            .unwrap()
-            .targets = vec!["IntlBackslash".into(), "ArrowUp".into()];
+        pair_w_with(&mut p, "IntlBackslash");
         c.save_profile(slug.clone(), p).unwrap();
         c.set_default_profile(slug).unwrap();
         c.set_keyboard(Layout::Ansi).unwrap();
         c.open("cs2".into(), 42).unwrap();
         // CS2 can't name IntlBackslash on any keyboard, so this guards the ANSI path rather
-        // than telling ISO and ANSI apart.
+        // than telling ISO and ANSI apart. The pair is skipped whole: W keeps its action.
         let none = |v: &ViewModel| !v.keys.iter().any(|k| k.key == "IntlBackslash");
         let v = c.start(Start::Fresh).unwrap().view;
         assert!(none(&v));
-        assert_eq!(command_on(&v, "ArrowUp").as_deref(), Some("+forward"));
+        assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+forward"));
         assert!(none(&reopen(&e).1));
     }
 
@@ -2698,5 +2835,327 @@ mod tests {
         c.set_keyboard(Layout::Ansi).unwrap();
         let p = c.get_profile(profile_store::BUILTIN.into()).unwrap();
         assert_eq!(p.layout, Layout::Ansi);
+    }
+
+    fn keep_base(e: &Env) -> PathBuf {
+        store::keep_base_path(e.data.path(), "cs2", 42)
+    }
+
+    const SET_UP_AGAIN: &str = "This game was set up before profiles became swaps. Start it fresh from the game's defaults to set it up again.";
+
+    #[test]
+    fn keep_start_snapshots_file() {
+        let e = Env::new();
+        let original = read(&e.primary());
+        let mut c = core(&e);
+        c.open("cs2".into(), 42).unwrap();
+        assert!(!keep_base(&e).exists());
+        let v = c.start(Start::Keep).unwrap().view;
+        assert_eq!(read(&keep_base(&e)), original);
+        // The player's own bindings, swapped: W ⇄ O.
+        assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+forward"));
+        assert_eq!(command_on(&v, "KeyO").as_deref(), Some("messagemode"));
+    }
+
+    #[test]
+    fn fresh_start_takes_no_snapshot() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::Fresh).unwrap();
+        assert!(!keep_base(&e).exists());
+    }
+
+    #[test]
+    fn keep_after_apply_does_not_double_swap() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.guard = no_game;
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::Keep).unwrap();
+        let p = c.preview().unwrap();
+        assert!(p.rows.iter().any(|r| r.command == "+forward"));
+        c.apply(p.token).unwrap();
+        assert!(c.preview().unwrap().rows.is_empty());
+        let (c, v) = reopen(&e);
+        assert!(c.preview().unwrap().rows.is_empty());
+        assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+forward"));
+        assert_eq!(v.notice, None);
+    }
+
+    #[test]
+    fn restart_keep_without_apply_takes_a_new_snapshot() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::Keep).unwrap();
+        play(&e);
+        let v = c.restart(Start::Keep).unwrap().view;
+        assert_eq!(read(&keep_base(&e)), read(&e.primary()));
+        // play put +use on O; the swap moves it to W.
+        assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+use"));
+    }
+
+    #[test]
+    fn restart_fresh_then_keep_after_apply_uses_the_first_backup() {
+        let e = Env::new();
+        let original = read(&e.primary());
+        let mut c = core(&e);
+        c.guard = no_game;
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::Fresh).unwrap();
+        let p = c.preview().unwrap();
+        c.apply(p.token).unwrap();
+        c.restart(Start::Keep).unwrap();
+        // The file before the first apply is the player's own, not the Fresh result.
+        assert_eq!(read(&keep_base(&e)), original);
+    }
+
+    /// Account 42 started on Keep before snapshots existed: overrides of `version` with `ops`.
+    fn old_overrides(e: &Env, start: Start, ops: Vec<southpaw_binds::editor::Op>) -> String {
+        let mut o = Overrides::new(start);
+        o.ops = ops;
+        let text = serde_json::to_string(&o)
+            .unwrap()
+            .replace("\"version\":2", "\"version\":1");
+        e.w(&saved(e), &text);
+        text
+    }
+
+    fn jump_on_f6_op() -> Vec<southpaw_binds::editor::Op> {
+        vec![southpaw_binds::editor::Op::Set {
+            context: "default".into(),
+            key: key("F6").unwrap(),
+            command: "+jump".into(),
+        }]
+    }
+
+    #[test]
+    fn old_keep_game_migrates_from_backup() {
+        let e = Env::new();
+        let original = read(&e.primary());
+        let mut c = core(&e);
+        c.guard = no_game;
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::Keep).unwrap();
+        let p = c.preview().unwrap();
+        c.apply(p.token).unwrap();
+        // A second apply makes a newer backup that holds the swapped file.
+        c.intent(jump_to_f6()).unwrap();
+        let p = c.preview().unwrap();
+        c.apply(p.token).unwrap();
+        c.intent(Intent::Undo).unwrap();
+        drop(c);
+        std::fs::remove_file(keep_base(&e)).unwrap();
+        old_overrides(&e, Start::Keep, vec![]);
+        let (c, v) = reopen(&e);
+        // The oldest backup is the file before the first apply.
+        assert_eq!(read(&keep_base(&e)), original);
+        assert_eq!(v.notice, None);
+        assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+forward"));
+        // Only the +jump edit, undone, differs from the file: no double swap.
+        assert_eq!(
+            c.preview()
+                .unwrap()
+                .rows
+                .iter()
+                .map(|r| r.command.as_str())
+                .collect::<Vec<_>>(),
+            ["+jump"]
+        );
+    }
+
+    #[test]
+    fn old_keep_game_without_apply_migrates_from_the_file() {
+        let e = Env::new();
+        old_overrides(&e, Start::Keep, vec![]);
+        let (_, v) = reopen(&e);
+        assert_eq!(read(&keep_base(&e)), read(&e.primary()));
+        assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+forward"));
+        assert_eq!(v.notice, None);
+    }
+
+    #[test]
+    fn old_keep_game_without_backup_asks_to_set_up_again() {
+        let e = Env::new();
+        drop(applied(&e));
+        std::fs::remove_file(keep_base(&e)).unwrap();
+        std::fs::remove_dir_all(backup::game_dir(e.data.path(), "cs2")).unwrap();
+        let written = read(&e.primary());
+        let (mut c, v) = reopen(&e);
+        assert!(!keep_base(&e).exists());
+        let n = v.notice.clone().unwrap();
+        assert!(n.contains(SET_UP_AGAIN), "{n}");
+        // The file as it is, never swapped again.
+        assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+forward"));
+        assert_eq!(c.preview().unwrap_err(), SET_UP_AGAIN);
+        assert_eq!(read(&e.primary()), written);
+        // Changing the starting point sets it up again.
+        c.restart(Start::Fresh).unwrap();
+        assert!(c.preview().is_ok());
+    }
+
+    #[test]
+    fn old_keep_edits_set_aside_with_notice() {
+        let e = Env::new();
+        let old = old_overrides(&e, Start::Keep, jump_on_f6_op());
+        let (_, v) = reopen(&e);
+        let o = store::load(&saved(&e)).unwrap().unwrap();
+        assert!(o.ops.is_empty() && o.start == Start::Keep);
+        assert_eq!(store::saved_version(&saved(&e)), Some(2));
+        let dir = saved(&e).parent().unwrap().to_path_buf();
+        let copy = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|f| f.unwrap().file_name().into_string().unwrap())
+            .find(|n| n.starts_with("overrides.") && n != "overrides.json")
+            .unwrap();
+        assert_eq!(read(&dir.join(&copy)), old);
+        assert_eq!(
+            v.notice.as_deref(),
+            Some(format!("Your earlier edits for this game were set aside (saved as {copy}): profiles now swap keys, and they no longer fit.").as_str())
+        );
+        assert_eq!(command_on(&v, "F6"), None);
+        // Once only.
+        assert_eq!(reopen(&e).1.notice, None);
+    }
+
+    #[test]
+    fn failed_open_keeps_old_keep_edits_for_the_next() {
+        let e = Env::new();
+        let old = old_overrides(&e, Start::Keep, jump_on_f6_op());
+        let defaults = read(&e.defaults_file());
+        std::fs::remove_file(e.defaults_file()).unwrap();
+        assert!(core(&e).open("cs2".into(), 42).is_err());
+        // Nothing set aside yet: the file is as it was, with no copy beside it.
+        assert_eq!(read(&saved(&e)), old);
+        let dir = saved(&e).parent().unwrap().to_path_buf();
+        assert!(!has_copy(&dir));
+        e.w(&e.defaults_file(), &defaults);
+        let n = reopen(&e).1.notice.unwrap();
+        assert!(n.contains("were set aside"), "{n}");
+    }
+
+    fn has_copy(dir: &Path) -> bool {
+        std::fs::read_dir(dir).unwrap().any(|f| {
+            let n = f.unwrap().file_name().into_string().unwrap();
+            n.starts_with("overrides.") && n != "overrides.json"
+        })
+    }
+
+    #[test]
+    fn keep_snapshot_follows_the_file_until_the_first_apply() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.guard = no_game;
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::Keep).unwrap();
+        drop(c);
+        // Changed in game before the first apply: the reopened base swaps the new file.
+        let mut v = Vcfg::parse(read(&e.primary())).unwrap();
+        v.set("w", "+use").unwrap();
+        e.w(&e.primary(), v.text());
+        let (mut c, view) = reopen(&e);
+        assert_eq!(read(&keep_base(&e)), read(&e.primary()));
+        assert_eq!(command_on(&view, "KeyO").as_deref(), Some("+use"));
+        let p = c.preview().unwrap();
+        c.apply(p.token).unwrap();
+        let snap = read(&keep_base(&e));
+        // After the apply a change in game no longer reaches the base.
+        let mut v = Vcfg::parse(read(&e.primary())).unwrap();
+        v.set("o", "+reload").unwrap();
+        e.w(&e.primary(), v.text());
+        let view = reopen(&e).1;
+        assert_eq!(read(&keep_base(&e)), snap);
+        assert_eq!(command_on(&view, "KeyO").as_deref(), Some("+use"));
+    }
+
+    #[test]
+    fn old_fresh_edits_kept() {
+        let e = Env::new();
+        old_overrides(&e, Start::Fresh, jump_on_f6_op());
+        let (_, v) = reopen(&e);
+        assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
+        assert_eq!(v.notice, None);
+        assert_eq!(store::load(&saved(&e)).unwrap().unwrap().ops.len(), 1);
+        assert!(!keep_base(&e).exists());
+    }
+
+    #[test]
+    fn old_keep_without_ops_keeps_its_file() {
+        let e = Env::new();
+        let old = old_overrides(&e, Start::Keep, vec![]);
+        reopen(&e);
+        assert_eq!(read(&saved(&e)), old);
+    }
+
+    #[test]
+    fn profile_save_round_trips_pairs() {
+        let e = Env::new();
+        let mut c = core(&e);
+        let slug = c
+            .duplicate_profile(profile_store::BUILTIN.into(), "Mine".into())
+            .unwrap();
+        let mut p = c.get_profile(slug.clone()).unwrap();
+        assert_eq!(
+            p.pairs,
+            profile_store::profile_view(
+                profile_store::load_with_notices(e.data.path(), profile_store::BUILTIN).unwrap()
+            )
+            .pairs
+        );
+        p.pairs = vec![
+            ["KeyW".into(), "ArrowUp".into()],
+            ["KeyA".into(), "KeyK".into()],
+        ];
+        c.save_profile(
+            slug.clone(),
+            ProfileView {
+                notices: vec![profile_store::ProfileNotice {
+                    left_out: ["KeyQ".into(), "KeyO".into()],
+                    key: "KeyO".into(),
+                    paired_with: "KeyW".into(),
+                }],
+                ..p
+            },
+        )
+        .unwrap();
+        let back = c.get_profile(slug.clone()).unwrap();
+        assert_eq!(
+            back.pairs,
+            [
+                ["KeyW".to_string(), "ArrowUp".to_string()],
+                ["KeyA".to_string(), "KeyK".to_string()]
+            ]
+        );
+        assert!(back.notices.is_empty());
+        let file = read(&e.data.path().join("profiles").join(format!("{slug}.toml")));
+        assert!(
+            file.contains("pairs") && !file.contains("mappings"),
+            "{file}"
+        );
+        // A key in two pairs is refused, and the file stays.
+        let mut bad = back;
+        bad.pairs.push(["KeyW".into(), "KeyO".into()]);
+        assert!(c.save_profile(slug.clone(), bad).is_err());
+        assert!(read(&e.data.path().join("profiles").join(format!("{slug}.toml"))) == file);
+    }
+
+    #[test]
+    fn converted_profile_notice_shown() {
+        let e = Env::new();
+        e.w(
+            &e.data.path().join("profiles/old.toml"),
+            "name='Old'\nphysical_layout='ISO'\nrelocation_preference=[]\n\
+             mappings=[{from='KeyW',to=['KeyO']},{from='KeyQ',to=['KeyO']}]",
+        );
+        let c = core(&e);
+        let p = c.get_profile("old".into()).unwrap();
+        assert_eq!(p.pairs, [["KeyW".to_string(), "KeyO".to_string()]]);
+        assert_eq!(
+            p.notices.iter().map(|n| n.to_string()).collect::<Vec<_>>(),
+            ["KeyQ ⇄ KeyO left out: KeyO is already paired with KeyW"]
+        );
+        // Loading never rewrites the file.
+        assert!(read(&e.data.path().join("profiles/old.toml")).contains("mappings"));
     }
 }

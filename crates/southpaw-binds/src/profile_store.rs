@@ -5,7 +5,8 @@
 //! `<data>/games/<game>/<account>/profile.txt` (a slug, or [`BUILTIN`]).
 
 use crate::keys::{KeyId, Layout};
-use crate::profile::{Mapping, Profile, ProfileError};
+pub use crate::profile::ProfileNotice;
+use crate::profile::{Loaded, Profile, ProfileError};
 use crate::safety::write::write_atomic;
 use crate::settings;
 use serde::{Deserialize, Serialize};
@@ -36,7 +37,9 @@ pub enum ProfileStoreError {
 type Result<T> = std::result::Result<T, ProfileStoreError>;
 
 pub fn builtin() -> Profile {
-    Profile::from_toml(crate::PRESET_OKL).expect("the embedded preset is valid")
+    Profile::from_toml(crate::PRESET_OKL)
+        .expect("the embedded preset is valid")
+        .profile
 }
 
 fn dir(data_dir: &Path) -> PathBuf {
@@ -103,8 +106,16 @@ pub fn unique_slug(data_dir: &Path, name: &str) -> String {
 }
 
 pub fn load(data_dir: &Path, slug: &str) -> Result<Profile> {
+    Ok(load_with_notices(data_dir, slug)?.profile)
+}
+
+/// `load`, plus what converting an older file left out (shown with the profile, see [`ProfileView`]).
+pub fn load_with_notices(data_dir: &Path, slug: &str) -> Result<Loaded> {
     if slug == BUILTIN {
-        return Ok(builtin());
+        return Ok(Loaded {
+            profile: builtin(),
+            notices: vec![],
+        });
     }
     Ok(Profile::from_toml(&std::fs::read_to_string(path(
         data_dir, slug,
@@ -281,65 +292,41 @@ pub fn set_active(data_dir: &Path, game_id: &str, account_id: u32, slug: &str) -
     Ok(p)
 }
 
-/// One source key's targets, first preferred; `suggested` is the ✦ flag.
-#[derive(Debug, Serialize, Deserialize, TS)]
-#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
-pub struct ProfileMap {
-    pub from: String,
-    pub targets: Vec<String>,
-    pub suggested: bool,
-}
-
-/// A profile as the editor shows and saves it.
+/// A profile as the editor shows and saves it: its swap pairs, and what converting an older
+/// file left out (`notices`, ignored on save).
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
 pub struct ProfileView {
     pub name: String,
     pub layout: Layout,
-    pub maps: Vec<ProfileMap>,
-    pub relocation: Vec<String>,
+    pub pairs: Vec<[String; 2]>,
+    pub notices: Vec<ProfileNotice>,
 }
 
 /// What `save_profile` takes: the edited view.
 pub type ProfileEdit = ProfileView;
 
-pub fn profile_view(p: Profile) -> ProfileView {
+pub fn profile_view(l: Loaded) -> ProfileView {
     let s = |k: &KeyId| k.as_str().to_string();
     ProfileView {
-        name: p.name,
-        layout: p.physical_layout,
-        maps: p
-            .mappings
-            .iter()
-            .map(|m| ProfileMap {
-                from: s(&m.from),
-                targets: m.to.iter().map(s).collect(),
-                suggested: m.suggested,
-            })
-            .collect(),
-        relocation: p.relocation_preference.iter().map(s).collect(),
+        name: l.profile.name,
+        layout: l.profile.physical_layout,
+        pairs: l.profile.pairs.iter().map(|(a, b)| [s(a), s(b)]).collect(),
+        notices: l.notices,
     }
 }
 
 /// The edited view as a profile; unknown key names are errors. `save` validates the rest.
 pub fn profile_of(v: ProfileEdit) -> std::result::Result<Profile, String> {
     let k = |s: &String| KeyId::parse(s).map_err(|_| format!("unknown key '{s}'"));
-    let keys = |l: &[String]| l.iter().map(k).collect::<std::result::Result<Vec<_>, _>>();
     Ok(Profile {
         name: v.name,
         physical_layout: v.layout,
-        mappings: v
-            .maps
+        pairs: v
+            .pairs
             .iter()
-            .map(|m| {
-                Ok(Mapping {
-                    from: k(&m.from)?,
-                    to: keys(&m.targets)?,
-                    suggested: m.suggested,
-                })
-            })
+            .map(|[a, b]| Ok((k(a)?, k(b)?)))
             .collect::<std::result::Result<_, String>>()?,
-        relocation_preference: keys(&v.relocation)?,
     })
 }
 
@@ -354,11 +341,13 @@ mod tests {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../app/ui/src/lib/fixtures/profile.json");
         let v = serde_json::json!({
-            "okl": profile_view(builtin()),
+            "okl": profile_view(load_with_notices(Path::new(""), BUILTIN).unwrap()),
             "ansi_caps": crate::keyboard::geometry(Layout::Ansi),
         });
         std::fs::write(path, serde_json::to_string(&v).unwrap() + "\n").unwrap();
-        assert_eq!(profile_of(profile_view(builtin())).unwrap(), builtin());
+        let view = profile_view(load_with_notices(Path::new(""), BUILTIN).unwrap());
+        assert!(view.notices.is_empty());
+        assert_eq!(profile_of(view).unwrap(), builtin());
     }
 
     #[test]
@@ -443,10 +432,10 @@ mod tests {
         let s = duplicate(d.path(), BUILTIN, "x").unwrap();
         let before = std::fs::read_to_string(dir(d.path()).join("x.toml")).unwrap();
         let k = |s: &str| KeyId::parse(s).unwrap();
-        let mut empty = builtin();
-        empty.mappings[0].to.clear();
-        let mut dup = builtin();
-        dup.mappings[1].from = k("KeyW");
+        let mut same = builtin();
+        same.pairs[0] = (k("KeyW"), k("KeyW"));
+        let mut twice = builtin();
+        twice.pairs[1].0 = k("KeyW");
         let mut unnamed = builtin();
         unnamed.name = "  ".into();
         assert!(duplicate(d.path(), BUILTIN, " ")
@@ -454,8 +443,8 @@ mod tests {
             .to_string()
             .contains("Give the profile a name"));
         for (p, want) in [
-            (empty, "no targets"),
-            (dup, "duplicate"),
+            (same, "paired with itself"),
+            (twice, "in two pairs"),
             (unnamed, "Give the profile a name"),
         ] {
             let e = save(d.path(), &s, &p).unwrap_err();
@@ -564,5 +553,49 @@ mod tests {
             delete(d.path(), &a),
             Err(ProfileStoreError::IsDefault)
         ));
+    }
+
+    #[test]
+    fn old_shape_profile_converts_with_notices() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir(d.path())).unwrap();
+        std::fs::write(
+            dir(d.path()).join("old.toml"),
+            "name='Old'\nphysical_layout='ISO'\nrelocation_preference=['Quote']\n\
+             mappings=[{from='KeyW',to=['KeyO']},{from='KeyQ',to=['KeyO'],suggested=true}]",
+        )
+        .unwrap();
+        let l = load_with_notices(d.path(), "old").unwrap();
+        assert_eq!(l.notices.len(), 1);
+        let v = profile_view(l);
+        assert_eq!(v.pairs, [["KeyW".to_string(), "KeyO".to_string()]]);
+        assert_eq!(
+            v.notices.iter().map(|n| n.to_string()).collect::<Vec<_>>(),
+            ["KeyQ ⇄ KeyO left out: KeyO is already paired with KeyW"]
+        );
+        // Loading leaves the file alone; saving writes the new shape, which loads without notices.
+        let text = std::fs::read_to_string(dir(d.path()).join("old.toml")).unwrap();
+        assert!(text.contains("mappings"));
+        save(d.path(), "old", &profile_of(v).unwrap()).unwrap();
+        let text = std::fs::read_to_string(dir(d.path()).join("old.toml")).unwrap();
+        assert!(
+            text.contains("pairs") && !text.contains("mappings"),
+            "{text}"
+        );
+        assert!(load_with_notices(d.path(), "old")
+            .unwrap()
+            .notices
+            .is_empty());
+    }
+
+    #[test]
+    fn profile_of_refuses_unknown_key() {
+        let v = ProfileView {
+            name: "x".into(),
+            layout: Layout::Iso,
+            pairs: vec![["KeyW".into(), "Nope".into()]],
+            notices: vec![],
+        };
+        assert_eq!(profile_of(v).unwrap_err(), "unknown key 'Nope'");
     }
 }

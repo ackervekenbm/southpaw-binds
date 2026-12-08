@@ -4,38 +4,47 @@
 // Profile editor helpers. Rust validates on save; this only keeps Save off and says why.
 
 import type { Layout } from './bindings/Layout'
+import type { ProfileNotice } from './bindings/ProfileNotice'
 import type { ProfileView } from './bindings/ProfileView'
-import { keyName } from './labels'
+import { sidedName } from './labels'
 
 /** Whether a key exists on the layout (only ISO has IntlBackslash), as in keys.rs `exists_on`. */
 export const onLayout = (key: string, layout: Layout) => !(key === 'IntlBackslash' && layout === 'ANSI')
 
-/** Why Save would be refused, the rules of Rust's `Profile::from_toml` (targets are checked against ISO there). */
+/** Why Save would be refused (Rust's `Profile::from_toml` checks the pairs again). */
 export function problems(p: ProfileView): string[] {
-  const out: string[] = p.name.trim() ? [] : ['Give the profile a name']
-  for (const m of p.maps) if (!m.targets.length) out.push(`${keyName(m.from)} has no targets`)
-  return out
+  return p.name.trim() ? [] : ['Give the profile a name']
 }
 
-/** A copy of `p` with `source`'s first target set to `to` (dropped from its fallbacks), mapping it if needed. */
-export function retarget(p: ProfileView, source: string, to: string): ProfileView {
-  const m = p.maps.find((m) => m.from === source)
-  const maps = m
-    ? p.maps.map((x) => (x === m ? { ...m, targets: [to, ...m.targets.slice(1).filter((t) => t !== to)] } : x))
-    : [...p.maps, { from: source, targets: [to], suggested: false }]
-  return { ...p, maps }
+/** The key `key` is paired with, if any. */
+export const partnerOf = (p: ProfileView, key: string): string | null =>
+  p.pairs.find((x) => x.includes(key))?.find((k) => k !== key) ?? null
+
+/** A copy of `p` with `a` and `b` paired; their old partners are unpaired. Pairing a key with itself or its partner changes nothing. */
+export function pair(p: ProfileView, a: string, b: string): ProfileView {
+  if (a === b || partnerOf(p, a) === b) return p
+  return { ...p, pairs: [...p.pairs.filter((x) => !x.includes(a) && !x.includes(b)), [a, b]] }
 }
 
-/** Mapped keys (sources and targets) the player's keyboard doesn't have: still valid, only warned about. */
+/** A copy of `p` without `key`'s pair. */
+export const unpair = (p: ProfileView, key: string): ProfileView => ({ ...p, pairs: p.pairs.filter((x) => !x.includes(key)) })
+
+/**
+ * Enter or Space on `key` (keyboard use): with nothing selected, selects it; on the selected key, lets go;
+ * with another key selected, pairs the two when `canPair`, else selects `key`.
+ */
+export function press(selected: string | null, key: string, canPair: boolean): { select: string | null } | { pair: [string, string] } {
+  if (key === selected) return { select: null }
+  return selected && canPair ? { pair: [selected, key] } : { select: key }
+}
+
+/** Paired keys the player's keyboard doesn't have: still valid, only warned about. */
 export const missingOnKeyboard = (p: ProfileView, layout: Layout): string[] => [
-  ...new Set(p.maps.flatMap((m) => [m.from, ...m.targets]).filter((k) => !onLayout(k, layout))),
+  ...new Set(p.pairs.flat().filter((k) => !onLayout(k, layout))),
 ]
 
-/** A copy of `list` with item `i` moved by `by` (-1 up, +1 down); unchanged at either end. */
-export function shift<T>(list: T[], i: number, by: number): T[] {
-  const j = i + by
-  if (j < 0 || j >= list.length) return list
-  const out = [...list]
-  ;[out[i], out[j]] = [out[j], out[i]]
-  return out
-}
+/** A conversion notice in legends: the left-out pair (drawn with the swap icon between) and the rest of the sentence. */
+export const noticeText = (n: ProfileNotice): { pair: [string, string]; rest: string } => ({
+  pair: [sidedName(n.left_out[0]), sidedName(n.left_out[1])],
+  rest: `was left out: ${sidedName(n.key)} is already paired with ${sidedName(n.paired_with)}`,
+})

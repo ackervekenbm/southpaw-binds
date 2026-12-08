@@ -3,7 +3,6 @@
 // The words for Home's lines and the game page's facts strip.
 import type { GameFacts } from './bindings/GameFacts'
 import type { HomeLine } from './bindings/HomeLine'
-import type { Start } from './bindings/Start'
 
 const ROLES: Record<string, string> = { primary: 'local', cloud: 'cloud' }
 
@@ -17,8 +16,8 @@ export function factsText(f: GameFacts, gameName: string) {
 }
 
 /** The editor's banner until the first apply. */
-export function setupBanner(n: number, start: Start): string {
-  if (n === 0) return start === 'keep' ? 'Nothing changes yet. Move keys, or use the ✦ suggestions.' : 'Nothing changes yet. Move keys to change them.'
+export function setupBanner(n: number): string {
+  if (n === 0) return 'Nothing changes yet. Move keys to change them.'
   return `${n} ${n === 1 ? 'binding' : 'bindings'} will change. Look them over, then Preview & Apply.`
 }
 

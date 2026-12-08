@@ -20,7 +20,7 @@ describe('selection', () => {
   })
 
   it('keyless_row_lights_default_keys', () => {
-    expect(selectedKeys(vm, 'edit', sel('buyammo1'))).toEqual(['Comma'])
+    expect(selectedKeys(vm, 'edit', sel('buymenu'))).toEqual(['KeyB'])
   })
 
   it('unknown_or_none_lights_nothing', () => {

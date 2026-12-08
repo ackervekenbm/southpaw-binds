@@ -104,12 +104,16 @@ fn run_plan(e: &Cs2Env, a: &PlanArgs) -> Result<(Plan, PathBuf)> {
             ))
         })
         .collect::<Result<Vec<_>>>()?;
-    let profile = match &a.profile {
+    let loaded = match &a.profile {
         Some(p) => Profile::from_toml(
             &std::fs::read_to_string(p).with_context(|| format!("cannot read {}", p.display()))?,
         )?,
         None => Profile::from_toml(southpaw_binds::PRESET_OKL)?,
     };
+    for n in &loaded.notices {
+        eprintln!("note: {n}");
+    }
+    let profile = loaded.profile;
     let file = match &a.file {
         Some(f) => f.clone(),
         None => cs2::target_file(e)?,
@@ -133,28 +137,7 @@ fn print_plan(e: &Cs2Env, p: &Plan, file: &std::path::Path) {
             c.after.as_deref().unwrap_or("<none>")
         );
     }
-    let (mut d, mut t) = (0, 0);
-    if let Some(r) = &p.remap {
-        for x in &r.displaced {
-            println!(
-                "displaced: {} {} → {}",
-                x.command,
-                key_name(&x.from),
-                x.to.as_ref()
-                    .map_or("tray".into(), |k| k.as_str().to_string())
-            );
-        }
-        for x in &r.tray {
-            println!("tray: {} ({:?})", x.command, x.reason);
-        }
-        (d, t) = (r.displaced.len(), r.tray.len());
-    }
-    println!(
-        "{} changed, {} displaced, {} in tray",
-        p.changes.len(),
-        d,
-        t
-    );
+    println!("{} changed", p.changes.len());
 }
 
 fn load(p: &std::path::Path) -> Result<Vcfg> {

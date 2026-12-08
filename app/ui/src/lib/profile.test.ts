@@ -3,55 +3,93 @@
 
 import { describe, expect, it } from 'vitest'
 import type { ProfileView } from './bindings/ProfileView'
-import { missingOnKeyboard, problems, retarget, shift } from './profile'
+import { missingOnKeyboard, noticeText, pair, partnerOf, press, problems, unpair } from './profile'
 
-const p = (layout: ProfileView['layout'], targets: string[][]): ProfileView => ({
-  name: 'x',
-  layout,
-  maps: targets.map((t, i) => ({
-    from: ['KeyW', 'KeyZ'][i],
-    targets: t,
-    suggested: false,
-  })),
-  relocation: ['IntlBackslash'],
-})
+const p = (pairs: [string, string][], layout: ProfileView['layout'] = 'ISO'): ProfileView => ({ name: 'x', layout, pairs, notices: [] })
 
 describe('problems', () => {
-  it('passes a valid profile; relocation keys off the layout are only filtered', () => {
-    expect(problems(p('ANSI', [['KeyO'], ['Comma']]))).toEqual([])
+  it('passes a named profile', () => {
+    expect(problems(p([['KeyW', 'KeyO']]))).toEqual([])
   })
-  it('flags empty targets; keys off the keyboard are only warned about', () => {
-    expect(problems(p('ANSI', [[], ['IntlBackslash', 'Comma']]))).toEqual(['W has no targets'])
-    expect(problems({ ...p('ISO', [['KeyO']]), name: '  ' })).toEqual(['Give the profile a name'])
+  it('wants a name', () => {
+    expect(problems({ ...p([]), name: '  ' })).toEqual(['Give the profile a name'])
   })
 })
 
-describe('retarget', () => {
-  it('replaces the first target and drops it from the fallbacks', () => {
-    expect(retarget(p('ISO', [['KeyO', 'KeyL']]), 'KeyW', 'KeyP').maps[0].targets).toEqual(['KeyP', 'KeyL'])
-    expect(retarget(p('ISO', [['KeyO', 'KeyL']]), 'KeyW', 'KeyL').maps[0].targets).toEqual(['KeyL'])
+describe('pair', () => {
+  it('pairs two free keys and leaves the input alone', () => {
+    const before = p([['KeyW', 'KeyO']])
+    expect(pair(before, 'KeyA', 'KeyK').pairs).toEqual([['KeyW', 'KeyO'], ['KeyA', 'KeyK']])
+    expect(before.pairs).toHaveLength(1)
   })
-  it('maps an unmapped source and leaves the input alone', () => {
-    const before = p('ISO', [['KeyO']])
-    expect(retarget(before, 'KeyQ', 'KeyU').maps[1]).toEqual({ from: 'KeyQ', targets: ['KeyU'], suggested: false })
-    expect(before.maps).toHaveLength(1)
+  it('unpairs the old partners of both keys', () => {
+    expect(pair(p([['KeyW', 'KeyO'], ['KeyA', 'KeyK']]), 'KeyW', 'KeyK').pairs).toEqual([['KeyW', 'KeyK']])
+  })
+  it('re-pairs an already-paired key with a free one', () => {
+    expect(pair(p([['KeyW', 'KeyO']]), 'KeyW', 'KeyK').pairs).toEqual([['KeyW', 'KeyK']])
+  })
+  it('changes nothing for a key and itself or its own partner', () => {
+    const q = p([['KeyW', 'KeyO']])
+    expect(pair(q, 'KeyW', 'KeyW')).toBe(q)
+    expect(pair(q, 'KeyO', 'KeyW')).toBe(q)
+  })
+})
+
+describe('partner and unpair', () => {
+  it('finds either side and removes the pair', () => {
+    const q = p([['KeyW', 'KeyO']])
+    expect(partnerOf(q, 'KeyO')).toBe('KeyW')
+    expect(partnerOf(q, 'KeyW')).toBe('KeyO')
+    expect(partnerOf(q, 'KeyA')).toBeNull()
+    expect(unpair(q, 'KeyO').pairs).toEqual([])
+  })
+})
+
+describe('unpair', () => {
+  it('leaves other pairs and ignores an unpaired key', () => {
+    const q = p([['KeyW', 'KeyO'], ['KeyA', 'KeyK']])
+    expect(unpair(q, 'KeyW').pairs).toEqual([['KeyA', 'KeyK']])
+    expect(unpair(q, 'KeyQ').pairs).toEqual(q.pairs)
+  })
+})
+
+describe('press', () => {
+  it('selects a key when none is', () => {
+    expect(press(null, 'KeyW', true)).toEqual({ select: 'KeyW' })
+  })
+  it('lets go of the selected key', () => {
+    expect(press('KeyW', 'KeyW', true)).toEqual({ select: null })
+  })
+  it('pairs the selected key with another', () => {
+    expect(press('KeyW', 'KeyO', true)).toEqual({ pair: ['KeyW', 'KeyO'] })
+  })
+  it('selects again after a pair (the editor lets go of the selection once it pairs)', () => {
+    expect(press(null, 'KeyQ', true)).toEqual({ select: 'KeyQ' })
+  })
+  it('only selects when pairing is off (read-only)', () => {
+    expect(press('KeyW', 'KeyO', false)).toEqual({ select: 'KeyO' })
   })
 })
 
 describe('missingOnKeyboard', () => {
-  it('reports sources and targets the keyboard lacks', () => {
-    const q = p('ISO', [['IntlBackslash'], ['KeyO']])
+  it('reports paired keys the keyboard lacks', () => {
+    const q = p([['IntlBackslash', 'KeyO']])
     expect(missingOnKeyboard(q, 'ANSI')).toEqual(['IntlBackslash'])
-    expect(missingOnKeyboard({ ...q, maps: [{ from: 'IntlBackslash', targets: ['KeyO'], suggested: false }] }, 'ANSI')).toEqual(['IntlBackslash'])
     expect(missingOnKeyboard(q, 'ISO')).toEqual([])
   })
 })
 
-describe('shift', () => {
-  it('swaps with a neighbour and stops at the ends', () => {
-    expect(shift(['a', 'b', 'c'], 1, -1)).toEqual(['b', 'a', 'c'])
-    expect(shift(['a', 'b', 'c'], 1, 1)).toEqual(['a', 'c', 'b'])
-    expect(shift(['a', 'b'], 0, -1)).toEqual(['a', 'b'])
-    expect(shift(['a', 'b'], 1, 1)).toEqual(['a', 'b'])
+describe('noticeText', () => {
+  it('words a left-out pair with legends', () => {
+    expect(noticeText({ left_out: ['KeyD', 'KeyL'], key: 'KeyL', paired_with: 'KeyS' })).toEqual({
+      pair: ['D', 'L'],
+      rest: 'was left out: L is already paired with S',
+    })
+  })
+  it('names the side of a modifier', () => {
+    expect(noticeText({ left_out: ['ShiftLeft', 'KeyO'], key: 'ShiftLeft', paired_with: 'ShiftRight' })).toEqual({
+      pair: ['L Shift', 'O'],
+      rest: 'was left out: L Shift is already paired with R Shift',
+    })
   })
 })
