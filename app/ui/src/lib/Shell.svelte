@@ -5,9 +5,6 @@
   import type { ViewModel } from './bindings/ViewModel'
 
   export type Mode = 'edit' | 'defaults'
-  // Something for "Apply all suggestions" to accept.
-  export const hasSuggestions = (vm: ViewModel) =>
-    vm.keys.some((k) => k.status === 'Suggested') || vm.tray.some((t) => t.reason === 'Displaced' && t.suggestion)
 </script>
 
 <script lang="ts">
@@ -110,17 +107,11 @@
     {#if place.kind === 'game' && vm}
       <h1>{vm.game_name}</h1>
       <span class="summary">
-        {vm.summary.changed} changed · {vm.summary.displaced} displaced · {vm.summary.in_tray} in tray
+        {vm.summary.changed} changed · {vm.summary.in_tray} in tray
       </span>
       <!-- The defaults view is read-only: every edit button is off there. -->
       <button disabled={ro || !vm.can_undo} onclick={() => act({ kind: 'Undo' })} title="Ctrl+Z">Undo</button>
       <button disabled={ro || !vm.can_redo} onclick={() => act({ kind: 'Redo' })} title="Ctrl+Y">Redo</button>
-      <button
-        disabled={ro || !hasSuggestions(vm)}
-        onclick={() => act({ kind: 'AcceptAll' })}
-      >
-        Apply all suggestions
-      </button>
       <button
         aria-pressed={mode === 'defaults'}
         disabled={away}

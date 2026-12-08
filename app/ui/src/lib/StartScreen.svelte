@@ -16,7 +16,7 @@
     </button>
     <button class="card" onclick={() => onstart('keep')}>
       <strong>Keep my current bindings</strong>
-      <span class="muted">Only keys you move change; ✦ marks suggested moves.</span>
+      <span class="muted">Your current CS2 bindings, moved to the right side of the keyboard by your profile.</span>
     </button>
   </div>
 </section>

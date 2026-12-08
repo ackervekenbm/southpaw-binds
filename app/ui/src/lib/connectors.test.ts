@@ -44,11 +44,11 @@ describe('connectors', () => {
       { key: 'Space', x: 15, y: 20, w: 25, h: 4 },
     ]
     const maps = [
-      { from: 'KeyW', targets: ['KeyO', 'KeyK'], suggested: false },
-      { from: 'KeyA', targets: ['KeyK'], suggested: true },
-      { from: 'Space', targets: ['Space'], suggested: false },
-      { from: 'KeyW', targets: [], suggested: false },
-      { from: 'KeyA', targets: ['IntlBackslash'], suggested: false },
+      { from: 'KeyW', targets: ['KeyO', 'KeyK'] },
+      { from: 'KeyA', targets: ['KeyK'] },
+      { from: 'Space', targets: ['Space'] },
+      { from: 'KeyW', targets: [] },
+      { from: 'KeyA', targets: ['IntlBackslash'] },
     ]
     expect(profileLines(caps, maps)).toEqual([
       { from: { x: 12, y: 12 }, to: { x: 40, y: 12 }, source: 'KeyW', target: 'KeyO' },

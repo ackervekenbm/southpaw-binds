@@ -8,6 +8,7 @@
   import type { ProfileSummary } from './bindings/ProfileSummary'
   import type { ProfileView } from './bindings/ProfileView'
   import ProfileKeyboard from './ProfileKeyboard.svelte'
+  import { mapsOf } from './profile'
 
   // Before Home, once: the player's keyboard, then the default profile drawn on it.
   // `keyboard`: the stored one, marked, so a reopen after closing mid-way shows it.
@@ -88,7 +89,7 @@
     <h2 id="fl-title">Your profile{def ? `: ${def.name}` : ''}</h2>
     <p class="hint">This is where your left-hand keys go. You can change it now or any time under Profiles.</p>
     {#if profile}
-      <ProfileKeyboard caps={profileCaps} maps={profile.maps} />
+      <ProfileKeyboard caps={profileCaps} maps={mapsOf(profile)} />
     {/if}
     <div class="actions">
       <button class="primary" disabled={busy} onclick={done}>Continue</button>

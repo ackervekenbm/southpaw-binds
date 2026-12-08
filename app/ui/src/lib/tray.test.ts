@@ -7,31 +7,15 @@ import fresh from './fixtures/fresh.json'
 import { trayChips } from './tray'
 
 const vm = (tray: object[]) => ({ ...fresh, tray }) as unknown as ViewModel
-const item = (reason: string, suggestion: string | null) => ({
-  context: 'default',
-  command: 'x',
-  label: 'X',
-  category: 'Other',
-  reason,
-  suggestion,
-})
+const item = (reason: string) => ({ context: 'default', command: 'x', label: 'X', category: 'Other', reason })
 
 describe('trayChips', () => {
-  it('displaced_with_suggestion_offers_fix', () => {
-    expect(trayChips(vm([item('Displaced', 'Quote')]))).toEqual([
-      { context: 'default', command: 'x', label: 'X', reason: 'displaced', warn: true, fix: 'Quote' },
-    ])
-  })
-
-  it('unbound_has_no_fix', () => {
-    const c = trayChips(vm([item('UnboundByDefault', null)]))[0]
-    expect(c.reason).toBe('unbound')
-    expect(c.warn).toBe(false)
-    expect(c.fix).toBeUndefined()
+  it('chip_is_the_action_and_its_reason_only', () => {
+    expect(trayChips(vm([item('Bumped')]))).toEqual([{ context: 'default', command: 'x', label: 'X', reason: 'bumped' }])
   })
 
   it('reason_tags', () => {
-    const tags = ['Bumped', 'Cleared', 'NoAllowedTarget'].map((r) => trayChips(vm([item(r, null)]))[0].reason)
-    expect(tags).toEqual(['bumped', 'cleared', 'no target'])
+    const tags = ['Bumped', 'Cleared', 'UnboundByDefault'].map((r) => trayChips(vm([item(r)]))[0].reason)
+    expect(tags).toEqual(['bumped', 'cleared', 'unbound'])
   })
 })

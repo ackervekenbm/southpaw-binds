@@ -4,7 +4,6 @@
 <script lang="ts">
   import type { ViewModel } from './bindings/ViewModel'
   import type { DragSource } from './drag'
-  import { keyName } from './labels'
   import type { Selection } from './selection'
   import type { Mode } from './Shell.svelte'
   import { trayChips } from './tray'
@@ -14,14 +13,12 @@
     mode,
     onpick,
     onselect,
-    onfix,
   }: {
     vm: ViewModel
     mode: Mode
     onpick: (e: PointerEvent, source: DragSource, label: string) => void
     /** Enter on a chip (a click selects through the drag's onClick). */
     onselect: (s: Selection) => void
-    onfix: (context: string, command: string, to: string) => void
   } = $props()
 </script>
 
@@ -29,7 +26,7 @@
   <h2>Tray</h2>
   <div class="strip">
     {#each trayChips(vm) as c (c.context + c.command)}
-      <span class="chip" class:warn={c.warn}>
+      <span class="chip">
         <button
           class="grab"
           onpointerdown={(e) => {
@@ -39,21 +36,9 @@
           }}
           onkeydown={(e) => e.key === 'Enter' && onselect({ context: c.context, command: c.command })}
         >
-          {#if c.warn}<span class="badge" title="Displaced from its default key">⚠</span>{/if}
           {c.label}
           <small>{c.reason}</small>
         </button>
-        {#if c.fix}
-          {@const fix = c.fix}
-          <button
-            class="fix"
-            disabled={mode !== 'edit'}
-            aria-label="Fix {c.label}: move to {keyName(fix)}"
-            onclick={() => onfix(c.context, c.command, fix)}
-          >
-            → {keyName(fix)} ✦ fix
-          </button>
-        {/if}
       </span>
     {:else}
       <p class="empty">Every action has a key</p>
@@ -89,9 +74,6 @@
     border-radius: 999px;
     overflow: hidden;
   }
-  .chip.warn {
-    border-color: var(--danger);
-  }
   button {
     font: inherit;
     font-size: 0.8rem;
@@ -112,11 +94,6 @@
   small {
     color: var(--muted);
     margin-left: 0.3rem;
-  }
-  .fix {
-    cursor: pointer;
-    color: var(--accent);
-    border-left: 1px solid var(--muted);
   }
   .empty {
     margin: 0;

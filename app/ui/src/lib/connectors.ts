@@ -6,7 +6,7 @@
 
 import type { Cap } from './bindings/Cap'
 import type { KeyView } from './bindings/KeyView'
-import type { ProfileMap } from './bindings/ProfileMap'
+import type { ProfileMap } from './profile'
 import type { ViewModel } from './bindings/ViewModel'
 import type { Mode } from './Shell.svelte'
 

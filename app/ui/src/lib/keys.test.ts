@@ -150,7 +150,7 @@ describe('routeKey', () => {
 
   it('delete_without_keys_or_selection_does_nothing', () => {
     expect(routeKey(ed, ev('Delete', 'Delete'))).toEqual({ prevent: false })
-    expect(routeKey({ ...ed, selection: sel('buyammo1') }, ev('Delete', 'Delete'))).toEqual({ prevent: false })
+    expect(routeKey({ ...ed, selection: sel('buymenu') }, ev('Delete', 'Delete'))).toEqual({ prevent: false })
     const input = { closest: (s: string) => (s.includes('input') ? {} : null) }
     expect(routeKey({ ...ed, selection: sel('+jump') }, ev('Delete', 'Delete', false, input))).toEqual({ prevent: false })
   })

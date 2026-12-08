@@ -4,7 +4,7 @@
 <script lang="ts">
   import type { Cap } from './bindings/Cap'
   import type { KeyStatus } from './bindings/KeyStatus'
-  import type { ProfileMap } from './bindings/ProfileMap'
+  import type { ProfileMap } from './profile'
   import CapView from './Cap.svelte'
   import { profileLines } from './connectors'
   import { createDrag, keyAt } from './drag'
@@ -41,10 +41,9 @@
   function shown(key: string) {
     const m = maps.find((m) => m.from === key)
     if (!m?.targets.length) return []
-    const [first, ...rest] = m.targets.map(keyName)
-    const status: KeyStatus = m.suggested ? 'Suggested' : 'Moved'
-    const then = rest.length ? `then ${rest.join(', ')}` : 'no fallback'
-    return [{ label: `${keyName(key)} → ${first}`, context: then, short: `→${first}`, category: 'movement', status }]
+    const first = keyName(m.targets[0])
+    const status: KeyStatus = 'Moved'
+    return [{ label: `${keyName(key)} → ${first}`, context: 'swapped', short: `→${first}`, category: 'movement', status }]
   }
 
   const drag = createDrag({

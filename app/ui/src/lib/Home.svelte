@@ -6,7 +6,7 @@
   import type { Cap } from './bindings/Cap'
   import type { HomeView } from './bindings/HomeView'
   import type { Layout } from './bindings/Layout'
-  import type { ProfileMap } from './bindings/ProfileMap'
+  import { mapsOf, type ProfileMap } from './profile'
   import { lineStatusText } from './facts'
   import ProfileKeyboard from './ProfileKeyboard.svelte'
 
@@ -29,7 +29,7 @@
     layoutCaps(home.keyboard).then((c) => (caps = c), () => (caps = []))
   })
   $effect(() => {
-    getProfile(home.default_profile.slug).then((p) => (maps = p.maps), () => (maps = []))
+    getProfile(home.default_profile.slug).then((p) => (maps = mapsOf(p)), () => (maps = []))
   })
 
   let games = $derived(home.games.filter((g) => g.installed))

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Browser preview (`npm run dev` outside Tauri): the fresh CS2 view model with the built-in profile, read-only;
-// `?fixture=edited` shows a session with edits; `?fixture=keep` a Keep start with ✦ moves; Home lists two made-up accounts: "Lefty" (applied) opens
+// `?fixture=edited` shows a session with edits; `?fixture=keep` a Keep start; Home lists two made-up accounts: "Lefty" (applied) opens
 // the editor, "Southpaw Alt" (not set up) walks Set up (start, "Which file counts?", the editor with its banner), as every
 // account does with `?flow=first-run`; `?state=reverted` or `?state=changed` shows the revert banner; the facts strip's
 // profile and start changes stay in memory; Backups lists three made-up backups, or none with `?backups=none`; Profiles
@@ -95,7 +95,7 @@ export async function chooseStart(start: Start): Promise<IntentResult> {
 }
 export async function send(intent: Intent): Promise<IntentResult> {
   if (intent.kind === 'ImportExternal') return { view: { ...view(), file_state: null }, error: null }
-  if (intent.kind === 'Undo' || intent.kind === 'Redo' || intent.kind === 'AcceptAll') return { view: view(), error: null }
+  if (intent.kind === 'Undo' || intent.kind === 'Redo') return { view: view(), error: null }
   // Rejects with a plain string, like Tauri's invoke, so the banner shows it as-is.
   return Promise.reject('preview mode: edits need the app')
 }
@@ -141,9 +141,9 @@ export const restoreBackup = (): Promise<Restored> => Promise.reject('preview mo
 export const revealBackup = (): Promise<void> => Promise.reject('preview mode: opening folders needs the app')
 
 const BUILTIN = 'builtin:right-hand-okl'
-const okl = profile.okl as ProfileView
+const okl = profile.okl as unknown as ProfileView
 // A made-up user profile: the built-in with movement on the arrow keys.
-const arrows: Record<string, string[]> = { KeyW: ['ArrowUp'], KeyA: ['ArrowLeft'], KeyS: ['ArrowDown'], KeyD: ['ArrowRight'] }
+const arrows: Record<string, string> = { KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: 'ArrowRight' }
 const profiles = new Map<string, ProfileView>([
   [BUILTIN, okl],
   [
@@ -151,7 +151,7 @@ const profiles = new Map<string, ProfileView>([
     {
       ...okl,
       name: 'Arrows',
-      maps: okl.maps.map((m) => ({ ...m, targets: arrows[m.from] ?? m.targets })),
+      pairs: okl.pairs.map(([a, b]) => [a, arrows[a] ?? b]),
     },
   ],
 ])

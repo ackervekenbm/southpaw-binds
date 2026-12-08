@@ -45,12 +45,11 @@ describe('factsText', () => {
 
 describe('setupBanner', () => {
   it('counts the bindings that will change', () => {
-    expect(setupBanner(12, 'fresh')).toBe('12 bindings will change. Look them over, then Preview & Apply.')
-    expect(setupBanner(1, 'keep')).toBe('1 binding will change. Look them over, then Preview & Apply.')
+    expect(setupBanner(12)).toBe('12 bindings will change. Look them over, then Preview & Apply.')
+    expect(setupBanner(1)).toBe('1 binding will change. Look them over, then Preview & Apply.')
   })
-  it('says nothing changes yet on a Keep start with nothing moved', () => {
-    expect(setupBanner(0, 'keep')).toBe('Nothing changes yet. Move keys, or use the ✦ suggestions.')
-    expect(setupBanner(0, 'fresh')).toBe('Nothing changes yet. Move keys to change them.')
+  it('says nothing changes yet with nothing moved, whatever the start', () => {
+    expect(setupBanner(0)).toBe('Nothing changes yet. Move keys to change them.')
   })
 })
 

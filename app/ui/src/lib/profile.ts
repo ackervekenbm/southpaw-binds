@@ -5,37 +5,37 @@
 
 import type { Layout } from './bindings/Layout'
 import type { ProfileView } from './bindings/ProfileView'
-import { keyName } from './labels'
 
 /** Whether a key exists on the layout (only ISO has IntlBackslash), as in keys.rs `exists_on`. */
 export const onLayout = (key: string, layout: Layout) => !(key === 'IntlBackslash' && layout === 'ANSI')
 
-/** Why Save would be refused, the rules of Rust's `Profile::from_toml` (targets are checked against ISO there). */
+/** Why Save would be refused (Rust's `Profile::from_toml` checks the pairs again). */
 export function problems(p: ProfileView): string[] {
-  const out: string[] = p.name.trim() ? [] : ['Give the profile a name']
-  for (const m of p.maps) if (!m.targets.length) out.push(`${keyName(m.from)} has no targets`)
-  return out
+  return p.name.trim() ? [] : ['Give the profile a name']
 }
 
-/** A copy of `p` with `source`'s first target set to `to` (dropped from its fallbacks), mapping it if needed. */
-export function retarget(p: ProfileView, source: string, to: string): ProfileView {
-  const m = p.maps.find((m) => m.from === source)
-  const maps = m
-    ? p.maps.map((x) => (x === m ? { ...m, targets: [to, ...m.targets.slice(1).filter((t) => t !== to)] } : x))
-    : [...p.maps, { from: source, targets: [to], suggested: false }]
-  return { ...p, maps }
+// shortcut: pairs drawn as two one-way maps until the profile editor is redesigned for pairs (Task 6).
+export type ProfileMap = { from: string; targets: string[] }
+export const mapsOf = (p: ProfileView): ProfileMap[] =>
+  p.pairs.flatMap(([a, b]) => [
+    { from: a, targets: [b] },
+    { from: b, targets: [a] },
+  ])
+
+/** The key `key` is paired with, if any. */
+export const partner = (p: ProfileView, key: string): string | undefined =>
+  p.pairs.find((x) => x.includes(key))?.find((k) => k !== key)
+
+/** A copy of `p` with `a` and `b` paired; their old partners are unpaired. Pairing a key with itself or its partner changes nothing. */
+export function pair(p: ProfileView, a: string, b: string): ProfileView {
+  if (a === b || partner(p, a) === b) return p
+  return { ...p, pairs: [...p.pairs.filter((x) => !x.includes(a) && !x.includes(b)), [a, b]] }
 }
 
-/** Mapped keys (sources and targets) the player's keyboard doesn't have: still valid, only warned about. */
+/** A copy of `p` without `key`'s pair. */
+export const unpair = (p: ProfileView, key: string): ProfileView => ({ ...p, pairs: p.pairs.filter((x) => !x.includes(key)) })
+
+/** Paired keys the player's keyboard doesn't have: still valid, only warned about. */
 export const missingOnKeyboard = (p: ProfileView, layout: Layout): string[] => [
-  ...new Set(p.maps.flatMap((m) => [m.from, ...m.targets]).filter((k) => !onLayout(k, layout))),
+  ...new Set(p.pairs.flat().filter((k) => !onLayout(k, layout))),
 ]
-
-/** A copy of `list` with item `i` moved by `by` (-1 up, +1 down); unchanged at either end. */
-export function shift<T>(list: T[], i: number, by: number): T[] {
-  const j = i + by
-  if (j < 0 || j >= list.length) return list
-  const out = [...list]
-  ;[out[i], out[j]] = [out[j], out[i]]
-  return out
-}

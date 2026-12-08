@@ -40,11 +40,11 @@
     onselect: (key: string) => void
     onhover: (key: string | null) => void
     onpick: (e: PointerEvent, source: DragSource, label: string) => void
-    /** Right-click: clears, or offers a Keep ✦ move; Delete goes through the window's routeKey. */
+    /** Right-click: clears its key; Delete goes through the window's routeKey. */
     oncontext: (kv: KeyView, e: MouseEvent) => void
   } = $props()
 
-  const badge: Record<KeyStatus, string> = { Unchanged: '', Moved: '', Suggested: '✦', Edited: '✎' }
+  const badge: Record<KeyStatus, string> = { Unchanged: '', Moved: '', Edited: '✎' }
   let s = $derived(shown[0])
   let legend = $derived(keyName(cap.key))
 
@@ -120,7 +120,7 @@
     /* Keeps empty caps visible where --cap equals --bg (High Contrast). */
     box-shadow: inset 0 0 0 1px var(--cap-unchanged);
   }
-  /* Changed keys (moved, suggested, edited) and every key in the defaults view wear their category colour. */
+  /* Changed keys (moved, edited) and every key in the defaults view wear their category colour. */
   .cap.filled {
     background: var(--fill);
     color: var(--ink);
