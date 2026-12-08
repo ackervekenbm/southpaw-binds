@@ -4,7 +4,9 @@
 // Profile editor helpers. Rust validates on save; this only keeps Save off and says why.
 
 import type { Layout } from './bindings/Layout'
+import type { ProfileNotice } from './bindings/ProfileNotice'
 import type { ProfileView } from './bindings/ProfileView'
+import { keyName } from './labels'
 
 /** Whether a key exists on the layout (only ISO has IntlBackslash), as in keys.rs `exists_on`. */
 export const onLayout = (key: string, layout: Layout) => !(key === 'IntlBackslash' && layout === 'ANSI')
@@ -40,3 +42,9 @@ export function press(selected: string | null, key: string, canPair: boolean): {
 export const missingOnKeyboard = (p: ProfileView, layout: Layout): string[] => [
   ...new Set(p.pairs.flat().filter((k) => !onLayout(k, layout))),
 ]
+
+/** A conversion notice in legends: the left-out pair (drawn with the swap icon between) and the rest of the sentence. */
+export const noticeText = (n: ProfileNotice): { pair: [string, string]; rest: string } => ({
+  pair: [keyName(n.left_out[0]), keyName(n.left_out[1])],
+  rest: `was left out: ${keyName(n.key)} is already paired with ${keyName(n.paired_with)}`,
+})

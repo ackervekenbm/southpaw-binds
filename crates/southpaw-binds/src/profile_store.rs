@@ -5,6 +5,7 @@
 //! `<data>/games/<game>/<account>/profile.txt` (a slug, or [`BUILTIN`]).
 
 use crate::keys::{KeyId, Layout};
+pub use crate::profile::ProfileNotice;
 use crate::profile::{Loaded, Profile, ProfileError};
 use crate::safety::write::write_atomic;
 use crate::settings;
@@ -299,7 +300,7 @@ pub struct ProfileView {
     pub name: String,
     pub layout: Layout,
     pub pairs: Vec<[String; 2]>,
-    pub notices: Vec<String>,
+    pub notices: Vec<ProfileNotice>,
 }
 
 /// What `save_profile` takes: the edited view.
@@ -569,7 +570,7 @@ mod tests {
         let v = profile_view(l);
         assert_eq!(v.pairs, [["KeyW".to_string(), "KeyO".to_string()]]);
         assert_eq!(
-            v.notices,
+            v.notices.iter().map(|n| n.to_string()).collect::<Vec<_>>(),
             ["KeyQ ⇄ KeyO left out: KeyO is already paired with KeyW"]
         );
         // Loading leaves the file alone; saving writes the new shape, which loads without notices.

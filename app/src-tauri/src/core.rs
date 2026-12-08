@@ -3052,7 +3052,11 @@ mod tests {
         c.save_profile(
             slug.clone(),
             ProfileView {
-                notices: vec!["ignored".into()],
+                notices: vec![profile_store::ProfileNotice {
+                    left_out: ["KeyQ".into(), "KeyO".into()],
+                    key: "KeyO".into(),
+                    paired_with: "KeyW".into(),
+                }],
                 ..p
             },
         )
@@ -3090,7 +3094,7 @@ mod tests {
         let p = c.get_profile("old".into()).unwrap();
         assert_eq!(p.pairs, [["KeyW".to_string(), "KeyO".to_string()]]);
         assert_eq!(
-            p.notices,
+            p.notices.iter().map(|n| n.to_string()).collect::<Vec<_>>(),
             ["KeyQ ⇄ KeyO left out: KeyO is already paired with KeyW"]
         );
         // Loading never rewrites the file.

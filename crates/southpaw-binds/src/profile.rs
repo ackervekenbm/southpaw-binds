@@ -4,6 +4,7 @@
 use crate::keys::{KeyId, Layout};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
+use ts_rs::TS;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ProfileError {
@@ -29,7 +30,28 @@ pub struct Profile {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Loaded {
     pub profile: Profile,
-    pub notices: Vec<String>,
+    pub notices: Vec<ProfileNotice>,
+}
+
+/// A pair an old-shape file's conversion left out: its `key` was already paired with `paired_with`.
+/// Key ids, so the UI can show its own legends; `Display` is the CLI's wording.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
+pub struct ProfileNotice {
+    pub left_out: [String; 2],
+    pub key: String,
+    pub paired_with: String,
+}
+
+impl std::fmt::Display for ProfileNotice {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let [a, b] = &self.left_out;
+        write!(
+            f,
+            "{a} ⇄ {b} left out: {} is already paired with {}",
+            self.key, self.paired_with
+        )
+    }
 }
 
 /// The file as written: the new shape (`pairs`) or the old one (`mappings`, `relocation_preference`).
@@ -117,7 +139,7 @@ impl Profile {
 
 /// Old one-way mappings as pairs: each first target with its source, in file order. A self-map is
 /// dropped; a pair touching an already-paired key is dropped with a notice.
-fn convert(mappings: Vec<OldMapping>) -> (Vec<(KeyId, KeyId)>, Vec<String>) {
+fn convert(mappings: Vec<OldMapping>) -> (Vec<(KeyId, KeyId)>, Vec<ProfileNotice>) {
     let mut paired: HashMap<KeyId, KeyId> = HashMap::new();
     let mut pairs = vec![];
     let mut notices = vec![];
@@ -133,13 +155,11 @@ fn convert(mappings: Vec<OldMapping>) -> (Vec<(KeyId, KeyId)>, Vec<String>) {
             .into_iter()
             .find_map(|k| paired.get(k).map(|o| (k, o)))
         {
-            notices.push(format!(
-                "{} ⇄ {} left out: {} is already paired with {}",
-                from.as_str(),
-                to.as_str(),
-                k.as_str(),
-                other.as_str()
-            ));
+            notices.push(ProfileNotice {
+                left_out: [from.as_str().into(), to.as_str().into()],
+                key: k.as_str().into(),
+                paired_with: other.as_str().into(),
+            });
             continue;
         }
         paired.insert(from.clone(), to.clone());
@@ -266,7 +286,15 @@ mappings = [
         let l = load(s).unwrap();
         assert_eq!(l.profile.pairs, [pair("KeyW", "KeyO")]);
         assert_eq!(
-            l.notices,
+            l.notices[0],
+            ProfileNotice {
+                left_out: ["KeyO".into(), "KeyI".into()],
+                key: "KeyO".into(),
+                paired_with: "KeyW".into(),
+            }
+        );
+        assert_eq!(
+            l.notices.iter().map(|n| n.to_string()).collect::<Vec<_>>(),
             [
                 "KeyO ⇄ KeyI left out: KeyO is already paired with KeyW",
                 "KeyQ ⇄ KeyO left out: KeyO is already paired with KeyW",

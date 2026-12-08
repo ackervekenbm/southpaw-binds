@@ -162,7 +162,7 @@ const profiles = new Map<string, ProfileView>([
       ...okl,
       name: 'Older',
       pairs: [...okl.pairs, ['IntlBackslash', 'Backquote']],
-      notices: ['KeyD ⇄ KeyL left out: KeyL is already paired with KeyS'],
+      notices: [{ left_out: ['KeyD', 'KeyL'], key: 'KeyL', paired_with: 'KeyS' }],
     },
   ],
 ])

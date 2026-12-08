@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { ProfileView } from './bindings/ProfileView'
-import { missingOnKeyboard, pair, partnerOf, press, problems, unpair } from './profile'
+import { missingOnKeyboard, noticeText, pair, partnerOf, press, problems, unpair } from './profile'
 
 const p = (pairs: [string, string][], layout: ProfileView['layout'] = 'ISO'): ProfileView => ({ name: 'x', layout, pairs, notices: [] })
 
@@ -73,5 +73,14 @@ describe('missingOnKeyboard', () => {
     const q = p([['IntlBackslash', 'KeyO']])
     expect(missingOnKeyboard(q, 'ANSI')).toEqual(['IntlBackslash'])
     expect(missingOnKeyboard(q, 'ISO')).toEqual([])
+  })
+})
+
+describe('noticeText', () => {
+  it('words a left-out pair with legends', () => {
+    expect(noticeText({ left_out: ['KeyD', 'KeyL'], key: 'KeyL', paired_with: 'KeyS' })).toEqual({
+      pair: ['D', 'L'],
+      rest: 'was left out: L is already paired with S',
+    })
   })
 })

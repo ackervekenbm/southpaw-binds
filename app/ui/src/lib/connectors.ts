@@ -23,11 +23,34 @@ export function connector(vm: ViewModel, context: string, command: string): { fr
   return from.flatMap((f) => to.flatMap((t) => (f && t ? [{ from: capCentre(f), to: capCentre(t) }] : [])))
 }
 
-/** The one line drawn on a profile: from `key` to its partner, when both are on the keyboard. */
-export function pairLine(caps: Cap[], pairs: [string, string][], key: string | null): { from: Point; to: Point } | null {
+/**
+ * The one line drawn on a profile, from `key` to its partner when both are drawn. It runs between the
+ * caps' edges; a pair in one row arcs over it from the caps' top edges, through the gap above it (a
+ * straight line would cross every key between them), a little higher the further apart they are.
+ */
+export function pairPath(caps: Cap[], pairs: [string, string][], key: string | null): { d: string; from: Point; to: Point } | null {
   const mate = pairs.find((x) => key && x.includes(key))?.find((k) => k !== key)
-  const [f, t] = [caps.find((c) => c.key === key), caps.find((c) => c.key === mate)]
-  return f && t ? { from: capCentre(f), to: capCentre(t) } : null
+  const [a, b] = [caps.find((c) => c.key === key), caps.find((c) => c.key === mate)]
+  if (!a || !b) return null
+  const [ca, cb] = [capCentre(a), capCentre(b)]
+  if (a.y === b.y) {
+    const dir = Math.sign(cb.x - ca.x)
+    const from = { x: ca.x + (dir * a.w) / 4, y: a.y }
+    const to = { x: cb.x - (dir * b.w) / 4, y: b.y }
+    // Low, so it runs in the gap between the rows rather than over the labels of the row above.
+    const lift = Math.min(1, 0.6 + Math.abs(to.x - from.x) * 0.01)
+    return { d: `M${from.x} ${from.y} Q${(from.x + to.x) / 2} ${a.y - lift} ${to.x} ${to.y}`, from, to }
+  }
+  const [from, to] = [edge(a, cb), edge(b, ca)]
+  return { d: `M${from.x} ${from.y} L${to.x} ${to.y}`, from, to }
+}
+
+/** Where the line from a cap's centre toward `p` leaves the cap. */
+function edge(c: Cap, p: Point): Point {
+  const o = capCentre(c)
+  const [dx, dy] = [p.x - o.x, p.y - o.y]
+  const t = Math.min(dx ? c.w / 2 / Math.abs(dx) : Infinity, dy ? c.h / 2 / Math.abs(dy) : Infinity)
+  return { x: o.x + dx * t, y: o.y + dy * t }
 }
 
 /** Whether a cap accepts drag, clear and Delete. */

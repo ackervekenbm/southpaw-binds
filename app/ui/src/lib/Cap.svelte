@@ -9,8 +9,10 @@
   import type { DragSource } from './drag'
   import { keyName } from './labels'
   import type { Mode } from './Shell.svelte'
+  import SwapIcon from './SwapIcon.svelte'
 
-  type Shown = { label: string; context: string; short: string; category: string; status?: KeyStatus }
+  // `swap`: a profile's paired key; `short` is its partner's legend, after the swap icon.
+  type Shown = { label: string; context: string; short: string; category: string; status?: KeyStatus; swap?: boolean }
 
   let {
     cap,
@@ -71,7 +73,7 @@
   style:height="calc({cap.h} * var(--u))"
   style:--fill={s && `var(--cat-${s.category})`}
   style:--ink={s && `var(--cat-${s.category}-fg)`}
-  title={shown.map((k) => `${k.label} (${k.context})`).join('\n') || legend}
+  title={shown.map((k) => (k.context ? `${k.label} (${k.context})` : k.label)).join('\n') || legend}
   aria-label={s ? `${legend}: ${s.label}` : legend}
   aria-pressed={selected}
   role="button"
@@ -93,7 +95,7 @@
   }}
 >
   <span class="legend">{legend}</span>
-  {#if s}<span class="short">{s.short}</span>{/if}
+  {#if s}<span class="short" class:paired={s.swap}>{#if s.swap}<SwapIcon />{/if}{s.short}</span>{/if}
   {#if s?.status && badge[s.status]}<span class="badge">{badge[s.status]}</span>{/if}
 </div>
 
@@ -113,6 +115,8 @@
     user-select: none;
     touch-action: none;
     transition: transform 0.12s ease-out;
+    /* For the narrow-cap rule on paired keys below. */
+    container-type: inline-size;
   }
   .cap.empty {
     background: var(--cap);
@@ -158,7 +162,7 @@
     border-radius: var(--radius) 0 0 var(--radius);
     background: inherit;
   }
-  /* Scale with the key size (--u is 9–16px), within readable bounds. */
+  /* Scale with the key size (--u is 9–22px), within readable bounds. */
   .legend {
     font-size: clamp(9px, calc(var(--u) * 0.95), 13px);
   }
@@ -169,6 +173,23 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+  .paired :global(.swap) {
+    margin-right: 0.15em;
+  }
+  /* Narrow caps (a small drawing): the partner's legend only, a size smaller, before it truncates. */
+  @container (max-width: 28px) {
+    .short.paired {
+      font-size: 9px;
+    }
+    .paired :global(.swap) {
+      display: none;
+    }
+  }
+  @container (max-width: 20px) {
+    .short.paired {
+      font-size: 8px;
+    }
   }
   .badge {
     position: absolute;

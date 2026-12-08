@@ -5,12 +5,12 @@
   import type { Cap } from './bindings/Cap'
   import type { KeyStatus } from './bindings/KeyStatus'
   import CapView from './Cap.svelte'
-  import { pairLine } from './connectors'
+  import { pairPath } from './connectors'
   import { createDrag, keyAt } from './drag'
   import { keyName } from './labels'
   import { press } from './profile'
 
-  // A profile drawn on a keyboard: each paired key shows "⇄ <partner>"; only the hovered, else the
+  // A profile drawn on a keyboard: each paired key shows the swap icon and its partner; only the hovered, else the
   // selected, key's pair gets a line. `scale` fixes the quarter-key size in px; without it the drawing
   // fits its width. Read-only (no focus, no drag; hover still draws the line) when neither handler is
   // given. With `onpair`, dragging a key onto another, or Enter/Space on a key while another is
@@ -36,16 +36,16 @@
   let box = $state(0)
   let width = $derived(Math.max(1, ...caps.map((c) => c.x + c.w)))
   let height = $derived(Math.max(1, ...caps.map((c) => c.y + c.h)))
-  let u = $derived(scale ?? Math.max(9, Math.min(16, (box - 16) / width)))
+  let u = $derived(scale ?? Math.max(9, Math.min(22, (box - 16) / width)))
   let partners = $derived(new Map(pairs.flatMap(([a, b]) => [[a, b], [b, a]] as const)))
   let lit = $derived(hovered && partners.has(hovered) ? hovered : selected)
-  let line = $derived(pairLine(caps, pairs, lit))
+  let line = $derived(pairPath(caps, pairs, lit))
 
   function shown(key: string) {
     const mate = partners.get(key)
     if (!mate) return []
     const status: KeyStatus = 'Moved'
-    return [{ label: `${keyName(key)} ⇄ ${keyName(mate)}`, context: 'pair', short: `⇄ ${keyName(mate)}`, category: 'movement', status }]
+    return [{ label: `${keyName(key)} swaps with ${keyName(mate)}`, context: '', short: keyName(mate), category: 'movement', status, swap: true }]
   }
   function onkey(key: string) {
     const r = press(selected, key, !!onpair)
@@ -83,7 +83,7 @@
     {/each}
     {#if line}
       <svg class="overlay" viewBox="0 0 {width} {height}" aria-hidden="true">
-        <line x1={line.from.x} y1={line.from.y} x2={line.to.x} y2={line.to.y} />
+        <path d={line.d} />
         <circle cx={line.from.x} cy={line.from.y} r="0.6" />
         <circle cx={line.to.x} cy={line.to.y} r="0.6" />
       </svg>
@@ -112,7 +112,8 @@
     z-index: 2;
     filter: drop-shadow(var(--glow));
   }
-  .overlay line {
+  .overlay path {
+    fill: none;
     stroke: var(--accent);
     stroke-width: 0.45;
     stroke-linecap: round;

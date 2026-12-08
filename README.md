@@ -122,7 +122,7 @@ A profile is a set of key pairs. Applying it swaps each pair: whatever was on
 one key moves to its partner, and the other way round, so no action loses its
 key and no key gets two. Keys that aren't in a pair stay as they are.
 
-Under **Profiles**, each paired key shows ⇄ and its partner;
+Under **Profiles**, each paired key shows a swap mark and its partner's name;
 hover or click a key to see its pair's line. Drag a key onto another to pair
 them (a key that had a partner lets go of it), or select a key and use
 **Unpair**. Without a mouse: Tab to a key, press Enter, then Enter on the key
