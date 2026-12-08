@@ -340,8 +340,7 @@ mod tests {
             &defaults,
             &Profile::from_toml(crate::PRESET_OKL).unwrap().profile,
             &g,
-        )
-        .bindings;
+        );
         let outside = v.outside_bindings();
         write_bindings(&mut v, &g, &desired).unwrap();
         assert_eq!(read_bindings(&v, &g), desired);

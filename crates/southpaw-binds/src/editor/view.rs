@@ -282,7 +282,7 @@ pub fn view(session: &Session, layout: Layout) -> ViewModel {
                 label,
                 category,
                 reason: t.reason,
-                suggestion: t.suggestion.map(|k| k.as_str().to_string()),
+                suggestion: None,
             }
         })
         .collect();
@@ -469,7 +469,7 @@ mod tests {
         assert!(row(&v, "+attack2").keys.len() > 1);
         assert_eq!(key(&v, "F7").status, KeyStatus::Edited);
         let t = v.tray.iter().find(|t| t.command == "buyammo1").unwrap();
-        assert_eq!(t.reason, TrayReason::Displaced);
+        assert_eq!(t.reason, TrayReason::Cleared);
         assert_eq!(t.suggestion.as_deref(), Some("Quote"));
         assert!(v.can_undo);
         write_fixture("edited.json", &v);

@@ -137,28 +137,7 @@ fn print_plan(e: &Cs2Env, p: &Plan, file: &std::path::Path) {
             c.after.as_deref().unwrap_or("<none>")
         );
     }
-    let (mut d, mut t) = (0, 0);
-    if let Some(r) = &p.remap {
-        for x in &r.displaced {
-            println!(
-                "displaced: {} {} → {}",
-                x.command,
-                key_name(&x.from),
-                x.to.as_ref()
-                    .map_or("tray".into(), |k| k.as_str().to_string())
-            );
-        }
-        for x in &r.tray {
-            println!("tray: {} ({:?})", x.command, x.reason);
-        }
-        (d, t) = (r.displaced.len(), r.tray.len());
-    }
-    println!(
-        "{} changed, {} displaced, {} in tray",
-        p.changes.len(),
-        d,
-        t
-    );
+    println!("{} changed", p.changes.len());
 }
 
 fn load(p: &std::path::Path) -> Result<Vcfg> {

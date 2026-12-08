@@ -13,7 +13,6 @@ use crate::game::{Defaults, FileRole, GameDef};
 use crate::model::{diff, BindingSet, Change};
 use crate::platform::paths::{resolve, PathContext};
 use crate::profile::Profile;
-use crate::remap::Remap;
 use crate::safety::backup::{self, BackedUpFile};
 use crate::safety::state::{self, load_state, FileState};
 use anyhow::{anyhow, bail, Context, Result};
@@ -36,7 +35,6 @@ pub struct Plan {
     pub current: BindingSet,
     pub desired: BindingSet,
     pub changes: Vec<Change>,
-    pub remap: Option<Remap>,
 }
 
 pub fn env(
@@ -281,7 +279,6 @@ pub fn plan(
         changes: diff(&current, &desired),
         current,
         desired,
-        remap: s.remap().cloned(),
     })
 }
 

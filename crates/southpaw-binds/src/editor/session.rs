@@ -6,7 +6,7 @@ use crate::game::GameDef;
 use crate::keys::KeyId;
 use crate::model::{BindKey, BindingSet, Slot};
 use crate::profile::Profile;
-use crate::remap::{translate, Remap, TrayItem, TrayReason};
+use crate::remap::{translate, TrayItem, TrayReason};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// (context, command)
@@ -19,8 +19,8 @@ pub struct Session {
     defaults: BindingSet,
     current: BindingSet,
     base: BindingSet,
-    /// Fresh start only; Keep has nothing displaced and computes its ✦ from `desired`.
-    remap: Option<Remap>,
+    /// Fresh start (base is the translated defaults); Keep computes its ✦ from `desired`.
+    fresh: bool,
     overrides: Overrides,
     undo: Vec<Vec<Op>>,
     redo: Vec<Vec<Op>>,
@@ -38,20 +38,19 @@ impl Session {
         current: BindingSet,
         overrides: Overrides,
     ) -> Session {
-        let remap = match overrides.start {
-            Start::Fresh => Some(translate(&defaults, &profile, &game)),
-            Start::Keep => None,
+        let fresh = overrides.start == Start::Fresh;
+        let base = if fresh {
+            translate(&defaults, &profile, &game)
+        } else {
+            current.clone()
         };
-        let base = remap
-            .as_ref()
-            .map_or_else(|| current.clone(), |r| r.bindings.clone());
         let mut s = Session {
             game,
             profile,
             defaults,
             current,
             base,
-            remap,
+            fresh,
             overrides,
             undo: vec![],
             redo: vec![],
@@ -224,13 +223,9 @@ impl Session {
     /// as one undoable edit.
     /// In Keep mode each ✦ is moved to its target instead (Set + Clear).
     pub fn accept_all(&mut self) -> bool {
-        let mut ops: Vec<Op> = match self.remap {
-            Some(_) => self
-                .suggested()
-                .into_iter()
-                .map(|(context, key)| Op::Accept { context, key })
-                .collect(),
-            None => self
+        let ops: Vec<Op> = match self.fresh {
+            true => vec![],
+            false => self
                 .keep_suggestions()
                 .into_iter()
                 .flat_map(|((context, from), to)| {
@@ -250,20 +245,6 @@ impl Session {
                 })
                 .collect(),
         };
-        let mut taken = BTreeSet::new();
-        for t in self.tray() {
-            if let (TrayReason::Displaced, Some(k)) = (t.reason, t.suggestion) {
-                let key = BindKey::Known(k);
-                // Two displaced actions may suggest the same free key: the first one gets it.
-                if taken.insert((t.context.clone(), key.clone())) {
-                    ops.push(Op::Set {
-                        context: t.context,
-                        key,
-                        command: t.command,
-                    });
-                }
-            }
-        }
         self.edit(ops)
     }
 
@@ -357,21 +338,17 @@ impl Session {
     /// ✦: remap's suggested slots (Fresh) or the sources of `keep_suggestions` (Keep), minus
     /// slots an op has touched (moved, cleared or accepted).
     pub fn suggested(&self) -> BTreeSet<Slot> {
-        let Some(r) = &self.remap else {
-            return self
-                .keep_suggestions()
-                .into_iter()
-                .map(|(s, _)| s)
-                .collect();
-        };
-        r.suggested.difference(&self.touched()).cloned().collect()
+        self.keep_suggestions()
+            .into_iter()
+            .map(|(s, _)| s)
+            .collect()
     }
 
     /// Keep mode's ✦ (spec 5.5): each untouched binding on a key the profile maps elsewhere, with
     /// the first target that is allowed and free. In KeyId order, so of two sources wanting one
     /// free key the first gets it. Empty in Fresh mode.
     pub fn keep_suggestions(&self) -> Vec<(Slot, KeyId)> {
-        if self.remap.is_some() {
+        if self.fresh {
             return vec![];
         }
         let touched = self.touched();
@@ -442,7 +419,7 @@ impl Session {
             .iter()
             .map(|((c, _), v)| (c.as_str(), v.as_str()))
             .collect();
-        let mut candidates: BTreeSet<Action> = self
+        let candidates: BTreeSet<Action> = self
             .game
             .actions
             .iter()
@@ -450,63 +427,24 @@ impl Session {
             .chain(self.base.iter().map(|((c, _), v)| (c.clone(), v.clone())))
             .chain(self.removed.keys().cloned())
             .collect();
-        if let Some(r) = &self.remap {
-            candidates.extend(
-                r.displaced
-                    .iter()
-                    .map(|d| (d.context.clone(), d.command.clone())),
-            );
-            candidates.extend(
-                r.tray
-                    .iter()
-                    .map(|t| (t.context.clone(), t.command.clone())),
-            );
-        }
         let mut items: Vec<TrayItem> = candidates
             .into_iter()
             .filter(|(c, v)| !bound.contains(&(c.as_str(), v.as_str())))
             .map(|(context, command)| {
-                let r = self.remap.as_ref();
-                let displaced: Vec<_> = r
-                    .map(|r| r.displaced.iter())
-                    .into_iter()
-                    .flatten()
-                    .filter(|d| d.context == context && d.command == command)
-                    .collect();
-                let (reason, suggestion) = if !displaced.is_empty() {
-                    // A command displaced from several keys may have a stale first target.
-                    let free = displaced.iter().filter_map(|d| d.to.as_ref()).find(|k| {
-                        !self
-                            .desired
-                            .0
-                            .contains_key(&(context.clone(), BindKey::Known((*k).clone())))
-                    });
-                    (TrayReason::Displaced, free.cloned())
-                } else if let Some(why) = self.removed.get(&(context.clone(), command.clone())) {
-                    (*why, None)
-                } else if r.is_some_and(|r| {
-                    r.tray.iter().any(|t| {
-                        t.context == context
-                            && t.command == command
-                            && t.reason == TrayReason::NoAllowedTarget
-                    })
-                }) {
-                    (TrayReason::NoAllowedTarget, None)
-                } else {
-                    (TrayReason::UnboundByDefault, None)
+                let reason = match self.removed.get(&(context.clone(), command.clone())) {
+                    Some(why) => *why,
+                    None => TrayReason::UnboundByDefault,
                 };
                 TrayItem {
                     context,
                     command,
                     reason,
-                    suggestion,
                 }
             })
             .collect();
         items.sort_by_key(|t| match t.reason {
-            TrayReason::Displaced => 0,
-            TrayReason::UnboundByDefault => 2,
-            _ => 1,
+            TrayReason::UnboundByDefault => 1,
+            _ => 0,
         });
         items
     }
@@ -523,14 +461,9 @@ impl Session {
         &self.defaults
     }
 
-    /// Actions remap moved off their default key; 0 in Keep mode.
+    /// Always 0: swapping pairs displaces nothing (Task 3 drops this).
     pub fn displaced_count(&self) -> usize {
-        self.remap.as_ref().map_or(0, |r| r.displaced.len())
-    }
-
-    /// The Fresh start's translation; None for Keep.
-    pub fn remap(&self) -> Option<&Remap> {
-        self.remap.as_ref()
+        0
     }
 
     pub fn overrides(&self) -> &Overrides {
@@ -591,8 +524,8 @@ mod tests {
         let (g, p, d) = parts();
         let r = translate(&d, &p, &g);
         let s = fresh();
-        assert_eq!(s.desired(), &r.bindings);
-        assert_eq!(s.suggested(), r.suggested);
+        assert_eq!(s.desired(), &r);
+        assert!(s.suggested().is_empty());
         assert!(!s.can_undo() && !s.can_redo());
     }
 
@@ -645,8 +578,7 @@ mod tests {
         assert!(s.clear(D, k("Quote")));
         let t = s.tray();
         assert_eq!(t[0].command, "buyammo1");
-        assert_eq!(t[0].reason, TrayReason::Displaced);
-        assert_eq!(t[0].suggestion, Some(KeyId::parse("Quote").unwrap()));
+        assert_eq!(t[0].reason, TrayReason::Cleared);
     }
 
     #[test]
@@ -659,12 +591,11 @@ mod tests {
                 .iter()
                 .find(|t| t.command == "buyammo1")
                 .unwrap()
-                .suggestion
-                .clone()
+                .reason
         };
-        assert_eq!(sug(&s), Some(KeyId::parse("Quote").unwrap()));
+        assert_eq!(sug(&s), TrayReason::Cleared);
         assert!(s.move_command(D, "+jump", None, k("Quote"), false));
-        assert_eq!(sug(&s), None);
+        assert_eq!(sug(&s), TrayReason::Cleared);
     }
 
     #[test]
@@ -878,17 +809,15 @@ mod tests {
         assert!(s.clear(D, k("KeyO"))); // +forward: Cleared
         let t = s.tray();
         let rank = |r: TrayReason| match r {
-            TrayReason::Displaced => 0,
-            TrayReason::Bumped | TrayReason::Cleared | TrayReason::NoAllowedTarget => 1,
-            TrayReason::UnboundByDefault => 2,
+            TrayReason::Bumped | TrayReason::Cleared => 0,
+            TrayReason::UnboundByDefault => 1,
         };
         let ranks: Vec<_> = t.iter().map(|i| rank(i.reason)).collect();
         assert!(ranks.windows(2).all(|w| w[0] <= w[1]), "{t:?}");
         for (cmd, r) in [
-            ("buyammo1", TrayReason::Displaced),
+            ("buyammo1", TrayReason::Cleared),
             ("drop", TrayReason::Bumped),
             ("+forward", TrayReason::Cleared),
-            ("+duck", TrayReason::NoAllowedTarget),
         ] {
             assert_eq!(reason(&s, cmd), Some(r), "{cmd}");
         }
@@ -997,11 +926,7 @@ mod tests {
         assert!(s.accept_all());
         for ((ctx, from), to) in &sugs {
             let to = BindKey::Known(to.clone());
-            assert_eq!(
-                s.desired().get(ctx, &to),
-                r.bindings.get(ctx, &to),
-                "{to:?}"
-            );
+            assert_eq!(s.desired().get(ctx, &to), r.get(ctx, &to), "{to:?}");
             assert_eq!(s.desired().get(ctx, from), None, "{from:?}");
         }
         assert!(!s.suggested().contains(&slot("KeyW")));

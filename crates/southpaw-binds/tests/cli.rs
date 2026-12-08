@@ -61,17 +61,13 @@ fn roundtrip_ok() {
         .contains("identical"));
 }
 #[test]
-#[ignore = "Task 2 rewrites this: translate as swaps"]
 fn plan_fresh_summarises() {
     let out = Env::new().ok(&["plan"]);
     assert!(
         out.lines().next().unwrap().starts_with("account: 42 ("),
         "{out}"
     );
-    assert!(
-        out.contains("11 displaced") && out.contains("0 in tray"),
-        "{out}"
-    );
+    assert!(out.contains(" changed"), "{out}");
 }
 #[test]
 fn plan_keep_has_no_changes() {
