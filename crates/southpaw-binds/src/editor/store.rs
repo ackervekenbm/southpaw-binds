@@ -24,6 +24,27 @@ pub fn overrides_path(data_dir: &Path, game_id: &str, account_id: u32) -> PathBu
         .join("overrides.json")
 }
 
+/// Keep's snapshot: a byte copy of the keys file as it was when Keep was chosen (read with
+/// `cs2::parse_user_file`), so a profile always swaps the player's own bindings, never an apply's.
+pub fn keep_base_path(data_dir: &Path, game_id: &str, account_id: u32) -> PathBuf {
+    overrides_path(data_dir, game_id, account_id).with_file_name("keep-base.vcfg")
+}
+
+/// Writes Keep's snapshot (atomically, creating the folder).
+pub fn save_keep_base(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
+    Ok(crate::safety::write::write_atomic(path, bytes)?)
+}
+
+/// The `version` the file was written with (`load` reports 2 for any it reads); `None` if it
+/// is missing or unreadable.
+pub fn saved_version(path: &Path) -> Option<u64> {
+    let text = std::fs::read_to_string(path).ok()?;
+    serde_json::from_str::<serde_json::Value>(&text)
+        .ok()?
+        .get("version")?
+        .as_u64()
+}
+
 /// `None` when the file is missing; malformed or future-version files are errors.
 pub fn load(path: &Path) -> Result<Option<Overrides>, StoreError> {
     let text = match std::fs::read_to_string(path) {
@@ -111,6 +132,30 @@ mod tests {
             }]
         );
         assert_eq!(o.version, 2);
+    }
+
+    #[test]
+    fn keep_base_sits_beside_the_overrides() {
+        let d = Path::new("/d");
+        assert!(keep_base_path(d, "g", 1).ends_with("games/g/1/keep-base.vcfg"));
+        assert_ne!(keep_base_path(d, "g", 1), keep_base_path(d, "g", 2));
+        let t = tempfile::tempdir().unwrap();
+        let p = keep_base_path(t.path(), "g", 1);
+        save_keep_base(&p, b"\"config\" { }").unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), b"\"config\" { }");
+    }
+
+    #[test]
+    fn saved_version_reads_the_file_as_written() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("o.json");
+        assert_eq!(saved_version(&p), None);
+        std::fs::write(&p, r#"{"version":1,"start":"keep","ops":[]}"#).unwrap();
+        assert_eq!(saved_version(&p), Some(1));
+        // load normalises, saved_version does not.
+        assert_eq!(load(&p).unwrap().unwrap().version, 2);
+        std::fs::write(&p, "{nope").unwrap();
+        assert_eq!(saved_version(&p), None);
     }
 
     #[test]

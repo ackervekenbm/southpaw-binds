@@ -7,4 +7,4 @@ export type Intent = { "kind": "Move", context: string, command: string,
 /**
  * The key the drag started on; `None` when it came from the tray.
  */
-from: string | null, to: string, swap: boolean, } | { "kind": "Clear", context: string, key: string, } | { "kind": "Accept", context: string, key: string, } | { "kind": "AcceptAll" } | { "kind": "Undo" } | { "kind": "Redo" } | { "kind": "Reset" } | { "kind": "ImportExternal" } | { "kind": "KeepAsIs", context: string, command: string, };
+from: string | null, to: string, swap: boolean, } | { "kind": "Clear", context: string, key: string, } | { "kind": "Undo" } | { "kind": "Redo" } | { "kind": "Reset" } | { "kind": "ImportExternal" } | { "kind": "KeepAsIs", context: string, command: string, };
