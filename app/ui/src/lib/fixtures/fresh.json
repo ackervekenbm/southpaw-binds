@@ -742,58 +742,6 @@
   "keys": [
     {
       "context": "default",
-      "key": "ArrowDown",
-      "command": "teammenu",
-      "label": "Team menu",
-      "short": "Team",
-      "category": "interface",
-      "default_keys": [
-        "KeyM"
-      ],
-      "status": "Suggested",
-      "suggestion": null
-    },
-    {
-      "context": "default",
-      "key": "ArrowLeft",
-      "command": "messagemode2",
-      "label": "Chat (team)",
-      "short": "TeamChat",
-      "category": "comms",
-      "default_keys": [
-        "KeyU"
-      ],
-      "status": "Suggested",
-      "suggestion": null
-    },
-    {
-      "context": "default",
-      "key": "ArrowRight",
-      "command": "messagemode",
-      "label": "Chat (all)",
-      "short": "Chat",
-      "category": "comms",
-      "default_keys": [
-        "KeyY"
-      ],
-      "status": "Suggested",
-      "suggestion": null
-    },
-    {
-      "context": "default",
-      "key": "ArrowUp",
-      "command": "show_loadout_toggle",
-      "label": "Show loadout",
-      "short": "Loadout",
-      "category": "interface",
-      "default_keys": [
-        "KeyI"
-      ],
-      "status": "Suggested",
-      "suggestion": null
-    },
-    {
-      "context": "default",
       "key": "Backquote",
       "command": "toggleconsole",
       "label": "Console",
@@ -807,58 +755,6 @@
     },
     {
       "context": "default",
-      "key": "Backslash",
-      "command": "slot8",
-      "label": "Smoke",
-      "short": "Smoke",
-      "category": "equipment",
-      "default_keys": [
-        "Digit8"
-      ],
-      "status": "Suggested",
-      "suggestion": null
-    },
-    {
-      "context": "default",
-      "key": "Backspace",
-      "command": "switchhands",
-      "label": "Switch hands",
-      "short": "Hands",
-      "category": "other",
-      "default_keys": [
-        "KeyH"
-      ],
-      "status": "Suggested",
-      "suggestion": null
-    },
-    {
-      "context": "default",
-      "key": "BracketLeft",
-      "command": "slot10",
-      "label": "Molotov",
-      "short": "Molly",
-      "category": "equipment",
-      "default_keys": [
-        "Digit0"
-      ],
-      "status": "Suggested",
-      "suggestion": null
-    },
-    {
-      "context": "default",
-      "key": "BracketRight",
-      "command": "slot7",
-      "label": "Flashbang",
-      "short": "Flash",
-      "category": "equipment",
-      "default_keys": [
-        "Digit7"
-      ],
-      "status": "Suggested",
-      "suggestion": null
-    },
-    {
-      "context": "default",
       "key": "Comma",
       "command": "radio",
       "label": "Radio",
@@ -867,7 +763,7 @@
       "default_keys": [
         "KeyZ"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "suggestion": null
     },
     {
@@ -905,6 +801,58 @@
       "category": "equipment",
       "default_keys": [
         "Digit4"
+      ],
+      "status": "Moved",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Digit1",
+      "command": "slot7",
+      "label": "Flashbang",
+      "short": "Flash",
+      "category": "equipment",
+      "default_keys": [
+        "Digit7"
+      ],
+      "status": "Moved",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Digit2",
+      "command": "slot8",
+      "label": "Smoke",
+      "short": "Smoke",
+      "category": "equipment",
+      "default_keys": [
+        "Digit8"
+      ],
+      "status": "Moved",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Digit3",
+      "command": "slot9",
+      "label": "Decoy",
+      "short": "Decoy",
+      "category": "equipment",
+      "default_keys": [
+        "Digit9"
+      ],
+      "status": "Moved",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "Digit4",
+      "command": "slot10",
+      "label": "Molotov",
+      "short": "Molly",
+      "category": "equipment",
+      "default_keys": [
+        "Digit0"
       ],
       "status": "Moved",
       "suggestion": null
@@ -950,19 +898,6 @@
     },
     {
       "context": "default",
-      "key": "Enter",
-      "command": "slot9",
-      "label": "Decoy",
-      "short": "Decoy",
-      "category": "equipment",
-      "default_keys": [
-        "Digit9"
-      ],
-      "status": "Suggested",
-      "suggestion": null
-    },
-    {
-      "context": "default",
       "key": "Equal",
       "command": "slot6",
       "label": "HE grenade",
@@ -971,7 +906,7 @@
       "default_keys": [
         "Digit6"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "suggestion": null
     },
     {
@@ -1067,15 +1002,15 @@
     },
     {
       "context": "default",
-      "key": "Insert",
-      "command": "buyammo2",
-      "label": "Buy secondary ammo",
-      "short": "Ammo 2",
-      "category": "interface",
+      "key": "KeyG",
+      "command": "switchhands",
+      "label": "Switch hands",
+      "short": "Hands",
+      "category": "other",
       "default_keys": [
-        "Period"
+        "KeyH"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "suggestion": null
     },
     {
@@ -1088,7 +1023,7 @@
       "default_keys": [
         "KeyG"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "suggestion": null
     },
     {
@@ -1153,7 +1088,7 @@
       "default_keys": [
         "KeyV"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "suggestion": null
     },
     {
@@ -1166,7 +1101,7 @@
       "default_keys": [
         "KeyB"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "suggestion": null
     },
     {
@@ -1197,6 +1132,45 @@
     },
     {
       "context": "default",
+      "key": "KeyQ",
+      "command": "show_loadout_toggle",
+      "label": "Show loadout",
+      "short": "Loadout",
+      "category": "interface",
+      "default_keys": [
+        "KeyI"
+      ],
+      "status": "Moved",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "KeyR",
+      "command": "messagemode2",
+      "label": "Chat (team)",
+      "short": "TeamChat",
+      "category": "comms",
+      "default_keys": [
+        "KeyU"
+      ],
+      "status": "Moved",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "KeyT",
+      "command": "messagemode",
+      "label": "Chat (all)",
+      "short": "Chat",
+      "category": "comms",
+      "default_keys": [
+        "KeyY"
+      ],
+      "status": "Moved",
+      "suggestion": null
+    },
+    {
+      "context": "default",
       "key": "KeyU",
       "command": "+reload",
       "label": "Reload",
@@ -1204,6 +1178,32 @@
       "category": "combat",
       "default_keys": [
         "KeyR"
+      ],
+      "status": "Moved",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "KeyV",
+      "command": "teammenu",
+      "label": "Team menu",
+      "short": "Team",
+      "category": "interface",
+      "default_keys": [
+        "KeyM"
+      ],
+      "status": "Moved",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "KeyX",
+      "command": "buyammo2",
+      "label": "Buy secondary ammo",
+      "short": "Ammo 2",
+      "category": "interface",
+      "default_keys": [
+        "Period"
       ],
       "status": "Moved",
       "suggestion": null
@@ -1218,7 +1218,20 @@
       "default_keys": [
         "KeyT"
       ],
-      "status": "Suggested",
+      "status": "Moved",
+      "suggestion": null
+    },
+    {
+      "context": "default",
+      "key": "KeyZ",
+      "command": "buyammo1",
+      "label": "Buy primary ammo",
+      "short": "Ammo 1",
+      "category": "interface",
+      "default_keys": [
+        "Comma"
+      ],
+      "status": "Moved",
       "suggestion": null
     },
     {
@@ -1296,20 +1309,7 @@
       "default_keys": [
         "KeyX"
       ],
-      "status": "Suggested",
-      "suggestion": null
-    },
-    {
-      "context": "default",
-      "key": "Quote",
-      "command": "buyammo1",
-      "label": "Buy primary ammo",
-      "short": "Ammo 1",
-      "category": "interface",
-      "default_keys": [
-        "Comma"
-      ],
-      "status": "Suggested",
+      "status": "Moved",
       "suggestion": null
     },
     {
@@ -1348,7 +1348,7 @@
       "default_keys": [
         "KeyC"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "suggestion": null
     },
     {
@@ -1585,7 +1585,7 @@
       "keys": [
         "KeyH"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -1718,9 +1718,9 @@
         "Digit9"
       ],
       "keys": [
-        "Enter"
+        "Digit3"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -1733,9 +1733,9 @@
         "Digit7"
       ],
       "keys": [
-        "BracketRight"
+        "Digit1"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -1765,7 +1765,7 @@
       "keys": [
         "Equal"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -1780,7 +1780,7 @@
       "keys": [
         "Period"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -1793,9 +1793,9 @@
         "Digit0"
       ],
       "keys": [
-        "BracketLeft"
+        "Digit4"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -1808,9 +1808,9 @@
         "Digit8"
       ],
       "keys": [
-        "Backslash"
+        "Digit2"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -1834,9 +1834,9 @@
         "KeyY"
       ],
       "keys": [
-        "ArrowRight"
+        "KeyT"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -1849,9 +1849,9 @@
         "KeyU"
       ],
       "keys": [
-        "ArrowLeft"
+        "KeyR"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -1881,7 +1881,7 @@
       "keys": [
         "Slash"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -1896,7 +1896,7 @@
       "keys": [
         "KeyM"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -1911,7 +1911,7 @@
       "keys": [
         "Comma"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -1926,7 +1926,7 @@
       "keys": [
         "KeyY"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -1971,7 +1971,7 @@
       "keys": [
         "KeyN"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -1984,9 +1984,9 @@
         "Comma"
       ],
       "keys": [
-        "Quote"
+        "KeyZ"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -1999,9 +1999,9 @@
         "Period"
       ],
       "keys": [
-        "Insert"
+        "KeyX"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -2130,9 +2130,9 @@
         "KeyI"
       ],
       "keys": [
-        "ArrowUp"
+        "KeyQ"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -2145,9 +2145,9 @@
         "KeyM"
       ],
       "keys": [
-        "ArrowDown"
+        "KeyV"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -2175,9 +2175,9 @@
         "KeyH"
       ],
       "keys": [
-        "Backspace"
+        "KeyG"
       ],
-      "status": "Suggested",
+      "status": "Moved",
       "tray_reason": null
     },
     {
@@ -2212,8 +2212,8 @@
     }
   ],
   "summary": {
-    "changed": 57,
-    "displaced": 11,
+    "changed": 46,
+    "displaced": 0,
     "in_tray": 2
   },
   "can_undo": false,

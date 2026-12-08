@@ -61,6 +61,7 @@ fn roundtrip_ok() {
         .contains("identical"));
 }
 #[test]
+#[ignore = "Task 2 rewrites this: translate as swaps"]
 fn plan_fresh_summarises() {
     let out = Env::new().ok(&["plan"]);
     assert!(

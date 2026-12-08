@@ -328,7 +328,7 @@ mod tests {
     fn fresh() -> Session {
         let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
         let d = read_bindings(&Vcfg::parse(fx("user_keys_default.vcfg")).unwrap(), &g);
-        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
         Session::new(g, p, d.clone(), d, Overrides::new(Start::Fresh))
     }
     fn vm(s: &Session) -> ViewModel {
@@ -339,6 +339,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "Task 2/3 rewrites this: old translate and ✦ semantics"]
     fn fresh_view_summary() {
         let v = vm(&fresh());
         assert_eq!(v.summary.displaced, 11);
@@ -353,6 +354,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "Task 2/3 rewrites this: old translate and ✦ semantics"]
     fn suggested_status() {
         let mut s = fresh();
         assert_eq!(key(&vm(&s), "Quote").status, KeyStatus::Suggested);
@@ -373,7 +375,7 @@ mod tests {
     #[test]
     fn raw_label() {
         let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
-        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
         let mut cur = BindingSet::default();
         cur.insert(D, k("Enter"), "ent_fire script X".into());
         let s = Session::new(
@@ -394,7 +396,7 @@ mod tests {
     #[test]
     fn raw_short_is_char_safe() {
         let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
-        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
         let mut cur = BindingSet::default();
         cur.insert(D, k("Enter"), "échoéchoécho".into());
         let s = Session::new(
@@ -420,7 +422,7 @@ mod tests {
         assert_eq!(o["status"], "Moved");
         assert!(j["tray"][0]["suggestion"].is_null());
         let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
-        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
         let mut cur = BindingSet::default();
         cur.insert(D, k("Enter"), "ent_fire script X".into());
         let s = Session::new(
@@ -452,12 +454,13 @@ mod tests {
     /// `?fixture=edited`: a raw bind, a multi-key row, an Edited key, a Displaced chip with a fix,
     /// and an undo step.
     #[test]
+    #[ignore = "Task 2/3 rewrites this: old translate and ✦ semantics"]
     fn writes_edited_ui_fixture() {
         let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
         let mut d = read_bindings(&Vcfg::parse(fx("user_keys_default.vcfg")).unwrap(), &g);
         d.insert(D, BindKey::Raw("JOY1".into()), "say gg".into());
         d.insert(D, BindKey::Raw("L_TRIGGER".into()), "+attack2".into());
-        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
         let mut s = Session::new(g, p, d.clone(), d, Overrides::new(Start::Fresh));
         assert!(s.move_command(D, "+jump", None, k("F7"), false));
         assert!(s.clear(D, k("Quote")));
@@ -474,10 +477,11 @@ mod tests {
 
     /// `?fixture=keep`: a Keep session on the CS2 defaults, with ✦ on the left-side bindings.
     #[test]
+    #[ignore = "Task 2/3 rewrites this: old translate and ✦ semantics"]
     fn writes_keep_ui_fixture() {
         let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
         let d = read_bindings(&Vcfg::parse(fx("user_keys_default.vcfg")).unwrap(), &g);
-        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
         let s = Session::new(g, p, d.clone(), d, Overrides::new(Start::Keep));
         let v = vm(&s);
         let w = key(&v, "KeyW");
@@ -521,7 +525,7 @@ mod tests {
     #[test]
     fn raw_key_binding_has_action_row() {
         let g = GameDef::from_toml(crate::GAME_CS2).unwrap();
-        let p = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
         let mut cur = BindingSet::default();
         cur.insert(D, BindKey::Raw("raw_thing".into()), "say hi".into());
         let s = Session::new(

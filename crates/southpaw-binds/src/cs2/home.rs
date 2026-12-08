@@ -188,7 +188,7 @@ mod tests {
             Some(t.data.path().into()),
         )
         .unwrap();
-        let okl = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let okl = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
         let desired = crate::cs2::plan(&e, &okl, Start::Fresh, &t.primary(), &[])
             .unwrap()
             .desired;
@@ -243,7 +243,7 @@ mod tests {
             Some(t.data.path().into()),
         )
         .unwrap();
-        let okl = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let okl = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
         let desired = crate::cs2::plan(&e, &okl, Start::Fresh, &t.primary(), &[])
             .unwrap()
             .desired;

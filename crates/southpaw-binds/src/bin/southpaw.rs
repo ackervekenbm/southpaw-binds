@@ -104,12 +104,16 @@ fn run_plan(e: &Cs2Env, a: &PlanArgs) -> Result<(Plan, PathBuf)> {
             ))
         })
         .collect::<Result<Vec<_>>>()?;
-    let profile = match &a.profile {
+    let loaded = match &a.profile {
         Some(p) => Profile::from_toml(
             &std::fs::read_to_string(p).with_context(|| format!("cannot read {}", p.display()))?,
         )?,
         None => Profile::from_toml(southpaw_binds::PRESET_OKL)?,
     };
+    for n in &loaded.notices {
+        eprintln!("note: {n}");
+    }
+    let profile = loaded.profile;
     let file = match &a.file {
         Some(f) => f.clone(),
         None => cs2::target_file(e)?,

@@ -311,7 +311,7 @@ mod tests {
         .unwrap()
     }
     fn fresh(e: &Cs2Env) -> BindingSet {
-        let okl = Profile::from_toml(crate::PRESET_OKL).unwrap();
+        let okl = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
         plan(e, &okl, Start::Fresh, &target_file(e).unwrap(), &[])
             .unwrap()
             .desired

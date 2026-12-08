@@ -338,7 +338,7 @@ mod tests {
         let defaults = read_bindings(&Vcfg::parse(fx("user_keys_default.vcfg")).unwrap(), &g);
         let desired = translate(
             &defaults,
-            &Profile::from_toml(crate::PRESET_OKL).unwrap(),
+            &Profile::from_toml(crate::PRESET_OKL).unwrap().profile,
             &g,
         )
         .bindings;
