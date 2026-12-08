@@ -449,7 +449,8 @@ mod tests {
         assert_eq!(key(&v, "F7").status, KeyStatus::Edited);
         let bumped = v.tray.iter().find(|t| t.command == "load quick").unwrap();
         assert_eq!(bumped.reason, TrayReason::Bumped);
-        assert!(v.tray.iter().any(|t| t.reason == TrayReason::Cleared));
+        let cleared = v.tray.iter().find(|t| t.command == "buymenu").unwrap();
+        assert_eq!(cleared.reason, TrayReason::Cleared);
         assert!(v.can_undo);
         write_fixture("edited.json", &v);
     }

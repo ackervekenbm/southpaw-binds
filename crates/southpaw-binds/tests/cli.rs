@@ -70,44 +70,38 @@ fn plan_fresh_summarises() {
     assert!(out.contains(" changed"), "{out}");
 }
 #[test]
-fn plan_keep_swaps_the_file() {
-    let e = Env::new();
-    assert!(!e.ok(&["plan", "--start", "keep"]).contains("\n0 changed"));
-    let none = no_pairs(&e);
-    assert!(e
-        .ok(&["plan", "--start", "keep", "--profile", &none])
+fn plan_keep_has_no_changes() {
+    assert!(Env::new()
+        .ok(&["plan", "--start", "keep"])
         .contains("\n0 changed"));
-}
-/// A profile without pairs, so Keep leaves the file as it is.
-fn no_pairs(e: &Env) -> String {
-    let p = e.data.path().join("none.toml");
-    std::fs::write(
-        &p,
-        "name = \"None\"\nphysical_layout = \"ISO\"\npairs = []\n",
-    )
-    .unwrap();
-    p.to_str().unwrap().to_string()
 }
 #[test]
 fn plan_keep_with_set() {
     let e = Env::new();
-    let none = no_pairs(&e);
     assert!(e
-        .ok(&[
-            "plan",
-            "--start",
-            "keep",
-            "--profile",
-            &none,
-            "--set",
-            "F6=+jump"
-        ])
+        .ok(&["plan", "--start", "keep", "--set", "F6=+jump"])
         .contains("\n1 changed"));
     for bad in ["F6", "NotAKey=x"] {
         let o = e.run(&["plan", "--set", bad]);
         assert!(!o.status.success());
         assert!(String::from_utf8_lossy(&o.stderr).contains("error:"));
     }
+}
+#[test]
+fn cli_keep_twice_is_stable() {
+    let e = Env::new();
+    let args = ["apply", "--start", "keep", "--set", "F6=+jump", "--yes"];
+    if apply_or_skip(&e, &args).is_none() {
+        return;
+    }
+    let once = read(&e.primary());
+    assert!(e
+        .ok(&["plan", "--start", "keep", "--set", "F6=+jump"])
+        .contains("\n0 changed"));
+    if apply_or_skip(&e, &args).is_none() {
+        return;
+    }
+    assert_eq!(read(&e.primary()), once);
 }
 #[test]
 fn apply_without_yes_writes_nothing() {

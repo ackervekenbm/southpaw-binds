@@ -259,9 +259,14 @@ pub fn plan(
         Start::Fresh => defaults(e)?,
         Start::Keep => BindingSet::default(),
     };
+    // The CLI's Keep is the file as is plus `--set`: no swap, so a second apply changes nothing.
+    let mut profile = profile.clone();
+    if start == Start::Keep {
+        profile.pairs.clear();
+    }
     let s = Session::new(
         e.game.clone(),
-        profile.clone(),
+        profile,
         defaults,
         current.clone(),
         None,

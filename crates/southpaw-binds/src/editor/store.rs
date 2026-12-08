@@ -45,6 +45,7 @@ pub fn load(path: &Path) -> Result<Option<Overrides>, StoreError> {
         ops.retain(|op| op.get("op").and_then(|o| o.as_str()) != Some("accept"));
     }
     let mut o: Overrides = serde_json::from_value(value)?;
+    // Normalised on read: whatever loads is version 2 from here on.
     o.version = 2;
     Ok(Some(o))
 }
