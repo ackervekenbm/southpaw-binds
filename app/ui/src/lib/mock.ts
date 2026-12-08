@@ -6,7 +6,7 @@
 // the editor, "Southpaw Alt" (not set up) walks Set up (start, "Which file counts?", the editor with its banner), as every
 // account does with `?flow=first-run`; `?state=reverted` or `?state=changed` shows the revert banner; the facts strip's
 // profile and start changes stay in memory; Backups lists three made-up backups, or none with `?backups=none`; Profiles
-// holds the built-in and one made-up profile, and saves stay in memory. The fixtures are written by Rust tests in
+// holds the built-in and two made-up profiles ("Older" shows a conversion notice), and saves stay in memory. The fixtures are written by Rust tests in
 // view.rs and profile_store.rs. `?flow=first-launch` starts on the first launch (keyboard, then profile) until it is finished.
 
 import type { Applied } from './bindings/Applied'
@@ -154,6 +154,17 @@ const profiles = new Map<string, ProfileView>([
       pairs: okl.pairs.map(([a, b]) => [a, arrows[a] ?? b]),
     },
   ],
+  // As an older profile file would load (one of its keys was in two pairs, so one was left out), with a
+  // pair on the ISO-only key, which ANSI warns about.
+  [
+    'older',
+    {
+      ...okl,
+      name: 'Older',
+      pairs: [...okl.pairs, ['IntlBackslash', 'Backquote']],
+      notices: ['KeyD ⇄ KeyL left out: KeyL is already paired with KeyS'],
+    },
+  ],
 ])
 let defaultSlug = BUILTIN
 // The open game's own pick; null follows the default.
@@ -171,7 +182,7 @@ export async function getProfile(slug: string): Promise<ProfileView> {
 }
 export async function saveProfile(slug: string, edit: ProfileView): Promise<ViewModel | null> {
   if (slug === BUILTIN) return Promise.reject('the built-in profile is read-only; duplicate it to edit')
-  profiles.set(slug, copy(edit))
+  profiles.set(slug, { ...copy(edit), notices: [] })
   return null
 }
 export async function duplicateProfile(slug: string, name: string): Promise<string> {

@@ -6,7 +6,6 @@
   import type { Cap } from './bindings/Cap'
   import type { HomeView } from './bindings/HomeView'
   import type { Layout } from './bindings/Layout'
-  import { mapsOf, type ProfileMap } from './profile'
   import { lineStatusText } from './facts'
   import ProfileKeyboard from './ProfileKeyboard.svelte'
 
@@ -24,12 +23,12 @@
 
   // The small drawing: the default profile on the player's keyboard. A failure just leaves it out.
   let caps = $state<Cap[]>([])
-  let maps = $state<ProfileMap[]>([])
+  let pairs = $state<[string, string][]>([])
   $effect(() => {
     layoutCaps(home.keyboard).then((c) => (caps = c), () => (caps = []))
   })
   $effect(() => {
-    getProfile(home.default_profile.slug).then((p) => (maps = mapsOf(p)), () => (maps = []))
+    getProfile(home.default_profile.slug).then((p) => (pairs = p.pairs), () => (pairs = []))
   })
 
   let games = $derived(home.games.filter((g) => g.installed))
@@ -50,7 +49,7 @@
   </div>
   {#if home.default_profile.error}<p class="bad">{home.default_profile.error}</p>{/if}
   <div class="small">
-    <ProfileKeyboard {caps} {maps} scale={6} />
+    <ProfileKeyboard {caps} {pairs} scale={8} />
   </div>
 </section>
 

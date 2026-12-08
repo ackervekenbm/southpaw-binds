@@ -18,7 +18,7 @@
     mode,
     kv,
     inert,
-    wasDefault,
+    focusable = true,
     raised,
     selected,
     onselect,
@@ -33,10 +33,11 @@
     /** The KeyView for edit intents; undefined in the defaults view or when empty. */
     kv: KeyView | undefined
     inert: boolean
-    wasDefault: boolean
+    /** False in a read-only drawing: no tab stop. */
+    focusable?: boolean
     raised: boolean
     selected: boolean
-    /** Click, focus, Enter or Space: select this cap's action (not focus in `profile` mode, where a click may add a key). */
+    /** Click, focus, Enter or Space: select this cap's action; in `profile` mode only Enter or Space (clicks go through the drag). */
     onselect: (key: string) => void
     onhover: (key: string | null) => void
     onpick: (e: PointerEvent, source: DragSource, label: string) => void
@@ -60,7 +61,6 @@
   class:empty={!s}
   class:filled={s && s.status !== 'Unchanged'}
   class:inert
-  class:was-default={wasDefault}
   class:raised
   class:selected
   class:iso-enter={cap.key === 'Enter' && cap.h === 8}
@@ -75,7 +75,7 @@
   aria-label={s ? `${legend}: ${s.label}` : legend}
   aria-pressed={selected}
   role="button"
-  tabindex="0"
+  tabindex={focusable ? 0 : -1}
   onpointerenter={() => onhover(cap.key)}
   onpointerleave={() => onhover(null)}
   onfocus={() => mode !== 'profile' && onselect(cap.key)}
@@ -139,17 +139,6 @@
   .cap.inert {
     outline: 2px dashed var(--outline-default);
     outline-offset: -5px;
-  }
-  /* A default key whose binding moved away, now holding something else: a small inner ring. */
-  .cap.was-default::after {
-    content: '';
-    position: absolute;
-    right: 3px;
-    bottom: 3px;
-    width: 0.5rem;
-    height: 0.5rem;
-    border: 1.5px dashed var(--outline-default);
-    border-radius: 50%;
   }
   /* ISO Enter: the 8-unit-tall cap plus a lip on the top row, 0.25u (one unit) to the left. */
   .cap.iso-enter {

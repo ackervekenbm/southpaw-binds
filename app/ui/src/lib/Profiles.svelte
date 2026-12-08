@@ -9,7 +9,7 @@
   import type { ProfileView } from './bindings/ProfileView'
   import type { ViewModel } from './bindings/ViewModel'
   import { keyName } from './labels'
-  import { mapsOf, missingOnKeyboard, pair, partner, problems, unpair } from './profile'
+  import { missingOnKeyboard, pair, partnerOf, problems, unpair } from './profile'
   import ProfileKeyboard from './ProfileKeyboard.svelte'
 
   // `onview`: the open game's new view, when a change rebuilt it.
@@ -42,7 +42,7 @@
     dirty = !!doc && !!saved && JSON.stringify(doc) !== JSON.stringify(saved)
   })
   let issues = $derived(doc ? problems(doc) : [])
-  let mate = $derived(doc && source ? partner(doc, source) : undefined)
+  let mate = $derived(doc && source ? partnerOf(doc, source) : null)
   // Pairs with a key the player's keyboard lacks: valid, but not drawn, so listed with a warning.
   let missing = $derived(doc ? missingOnKeyboard(doc, doc.layout) : [])
   let offKeyboard = $derived(doc?.pairs.filter((p) => p.some((k) => missing.includes(k))) ?? [])
@@ -72,7 +72,7 @@
     if (layout) layoutCaps(layout).then((c) => (caps = c), (e) => (error = String(e)))
   })
 
-  // shortcut: the interim pair editor (drag pairs, Unpair); Task 6 redesigns it.
+  // A drop or Enter pairs `from` with `to`; `from` stays selected, so its new pair shows.
   function setPair(from: string, to: string) {
     if (!doc || ro) return
     doc = pair(doc, from, to)
@@ -85,7 +85,8 @@
     const edit = $state.snapshot(doc) as ProfileView
     await guard(async () => {
       const v = await saveProfile(s, edit)
-      saved = clone(edit)
+      // Saved in the new shape: the conversion notices no longer apply.
+      ;[saved, doc] = [clone({ ...edit, notices: [] }), clone({ ...edit, notices: [] })]
       list = await listProfiles()
       if (v) onview(v)
       onsetup?.()
@@ -182,7 +183,12 @@
         </ul>
       {/if}
 
-      <ProfileKeyboard {caps} maps={mapsOf(doc)} selected={source} onselect={(k) => (source = k)} ondragtarget={ro ? undefined : setPair} />
+      {#if doc.notices.length}
+        <ul class="notices" aria-label="Changes from the older profile format" role="status">
+          {#each doc.notices as m (m)}<li><strong>Note:</strong> {m}</li>{/each}
+        </ul>
+      {/if}
+      <ProfileKeyboard {caps} pairs={doc.pairs} selected={source} onselect={(k) => (source = k)} onpair={ro ? undefined : setPair} />
       <p class="hint">Drawn on your keyboard ({doc.layout}). Change it on Home.</p>
       {#if offKeyboard.length}
         <ul class="off" aria-label="Pairs not on your keyboard">
@@ -198,7 +204,7 @@
       <div class="panels">
         <section class="panel" aria-label="Selected key">
           {#if !source}
-            <p class="hint">Click a key to see its pair.{ro ? '' : ' Drag a key onto another key to pair them.'}</p>
+            <p class="hint">Click a key to see its pair.{ro ? '' : ' Drag a key onto another key to pair them, or press Enter on one key, then on the other.'}</p>
           {:else if mate}
             <h2>{keyName(source)} ⇄ {keyName(mate)}</h2>
             <div class="actions">
@@ -292,6 +298,11 @@
   .primary:not(:disabled) {
     border-color: var(--accent);
     color: var(--accent);
+  }
+  .notices {
+    margin: 0 0 0.5rem;
+    color: var(--muted);
+    font-size: 0.85rem;
   }
   .off {
     list-style: none;

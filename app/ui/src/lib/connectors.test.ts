@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import type { KeyView } from './bindings/KeyView'
 import type { ViewModel } from './bindings/ViewModel'
-import { capCentre, connector, editable, profileLines } from './connectors'
+import { capCentre, connector, editable, pairLine } from './connectors'
 import fresh from './fixtures/fresh.json'
 
 const vm = fresh as unknown as ViewModel
@@ -35,24 +35,21 @@ describe('connectors', () => {
     expect(editable('edit', kv)).toBe(true)
   })
 
-  it('profile_lines_go_from_source_to_first_target', () => {
+  it('pair_line_joins_a_key_and_its_partner', () => {
     const caps = [
       { key: 'KeyW', x: 10, y: 10, w: 4, h: 4 },
       { key: 'KeyA', x: 11, y: 14, w: 4, h: 4 },
       { key: 'KeyO', x: 38, y: 10, w: 4, h: 4 },
-      { key: 'KeyK', x: 39, y: 14, w: 4, h: 4 },
-      { key: 'Space', x: 15, y: 20, w: 25, h: 4 },
     ]
-    const maps = [
-      { from: 'KeyW', targets: ['KeyO', 'KeyK'] },
-      { from: 'KeyA', targets: ['KeyK'] },
-      { from: 'Space', targets: ['Space'] },
-      { from: 'KeyW', targets: [] },
-      { from: 'KeyA', targets: ['IntlBackslash'] },
+    const pairs: [string, string][] = [
+      ['KeyW', 'KeyO'],
+      ['KeyA', 'IntlBackslash'],
     ]
-    expect(profileLines(caps, maps)).toEqual([
-      { from: { x: 12, y: 12 }, to: { x: 40, y: 12 }, source: 'KeyW', target: 'KeyO' },
-      { from: { x: 13, y: 16 }, to: { x: 41, y: 16 }, source: 'KeyA', target: 'KeyK' },
-    ])
+    expect(pairLine(caps, pairs, 'KeyW')).toEqual({ from: { x: 12, y: 12 }, to: { x: 40, y: 12 } })
+    expect(pairLine(caps, pairs, 'KeyO')).toEqual({ from: { x: 40, y: 12 }, to: { x: 12, y: 12 } })
+    // Unpaired, nothing hovered, or the partner isn't drawn (ANSI has no IntlBackslash).
+    expect(pairLine(caps, pairs, 'KeyQ')).toBeNull()
+    expect(pairLine(caps, pairs, null)).toBeNull()
+    expect(pairLine(caps, pairs, 'KeyA')).toBeNull()
   })
 })

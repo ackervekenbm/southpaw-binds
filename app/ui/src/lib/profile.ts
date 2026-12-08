@@ -14,26 +14,27 @@ export function problems(p: ProfileView): string[] {
   return p.name.trim() ? [] : ['Give the profile a name']
 }
 
-// shortcut: pairs drawn as two one-way maps until the profile editor is redesigned for pairs (Task 6).
-export type ProfileMap = { from: string; targets: string[] }
-export const mapsOf = (p: ProfileView): ProfileMap[] =>
-  p.pairs.flatMap(([a, b]) => [
-    { from: a, targets: [b] },
-    { from: b, targets: [a] },
-  ])
-
 /** The key `key` is paired with, if any. */
-export const partner = (p: ProfileView, key: string): string | undefined =>
-  p.pairs.find((x) => x.includes(key))?.find((k) => k !== key)
+export const partnerOf = (p: ProfileView, key: string): string | null =>
+  p.pairs.find((x) => x.includes(key))?.find((k) => k !== key) ?? null
 
 /** A copy of `p` with `a` and `b` paired; their old partners are unpaired. Pairing a key with itself or its partner changes nothing. */
 export function pair(p: ProfileView, a: string, b: string): ProfileView {
-  if (a === b || partner(p, a) === b) return p
+  if (a === b || partnerOf(p, a) === b) return p
   return { ...p, pairs: [...p.pairs.filter((x) => !x.includes(a) && !x.includes(b)), [a, b]] }
 }
 
 /** A copy of `p` without `key`'s pair. */
 export const unpair = (p: ProfileView, key: string): ProfileView => ({ ...p, pairs: p.pairs.filter((x) => !x.includes(key)) })
+
+/**
+ * Enter or Space on `key` (keyboard use): with nothing selected, selects it; on the selected key, lets go;
+ * with another key selected, pairs the two when `canPair`, else selects `key`.
+ */
+export function press(selected: string | null, key: string, canPair: boolean): { select: string | null } | { pair: [string, string] } {
+  if (key === selected) return { select: null }
+  return selected && canPair ? { pair: [selected, key] } : { select: key }
+}
 
 /** Paired keys the player's keyboard doesn't have: still valid, only warned about. */
 export const missingOnKeyboard = (p: ProfileView, layout: Layout): string[] => [

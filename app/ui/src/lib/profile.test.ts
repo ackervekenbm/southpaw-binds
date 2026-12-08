@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { ProfileView } from './bindings/ProfileView'
-import { mapsOf, missingOnKeyboard, pair, partner, problems, unpair } from './profile'
+import { missingOnKeyboard, pair, partnerOf, press, problems, unpair } from './profile'
 
 const p = (pairs: [string, string][], layout: ProfileView['layout'] = 'ISO'): ProfileView => ({ name: 'x', layout, pairs, notices: [] })
 
@@ -16,15 +16,6 @@ describe('problems', () => {
   })
 })
 
-describe('mapsOf', () => {
-  it('draws a pair both ways', () => {
-    expect(mapsOf(p([['KeyW', 'KeyO']]))).toEqual([
-      { from: 'KeyW', targets: ['KeyO'] },
-      { from: 'KeyO', targets: ['KeyW'] },
-    ])
-  })
-})
-
 describe('pair', () => {
   it('pairs two free keys and leaves the input alone', () => {
     const before = p([['KeyW', 'KeyO']])
@@ -33,6 +24,9 @@ describe('pair', () => {
   })
   it('unpairs the old partners of both keys', () => {
     expect(pair(p([['KeyW', 'KeyO'], ['KeyA', 'KeyK']]), 'KeyW', 'KeyK').pairs).toEqual([['KeyW', 'KeyK']])
+  })
+  it('re-pairs an already-paired key with a free one', () => {
+    expect(pair(p([['KeyW', 'KeyO']]), 'KeyW', 'KeyK').pairs).toEqual([['KeyW', 'KeyK']])
   })
   it('changes nothing for a key and itself or its own partner', () => {
     const q = p([['KeyW', 'KeyO']])
@@ -44,9 +38,33 @@ describe('pair', () => {
 describe('partner and unpair', () => {
   it('finds either side and removes the pair', () => {
     const q = p([['KeyW', 'KeyO']])
-    expect(partner(q, 'KeyO')).toBe('KeyW')
-    expect(partner(q, 'KeyA')).toBeUndefined()
+    expect(partnerOf(q, 'KeyO')).toBe('KeyW')
+    expect(partnerOf(q, 'KeyW')).toBe('KeyO')
+    expect(partnerOf(q, 'KeyA')).toBeNull()
     expect(unpair(q, 'KeyO').pairs).toEqual([])
+  })
+})
+
+describe('unpair', () => {
+  it('leaves other pairs and ignores an unpaired key', () => {
+    const q = p([['KeyW', 'KeyO'], ['KeyA', 'KeyK']])
+    expect(unpair(q, 'KeyW').pairs).toEqual([['KeyA', 'KeyK']])
+    expect(unpair(q, 'KeyQ').pairs).toEqual(q.pairs)
+  })
+})
+
+describe('press', () => {
+  it('selects a key when none is', () => {
+    expect(press(null, 'KeyW', true)).toEqual({ select: 'KeyW' })
+  })
+  it('lets go of the selected key', () => {
+    expect(press('KeyW', 'KeyW', true)).toEqual({ select: null })
+  })
+  it('pairs the selected key with another', () => {
+    expect(press('KeyW', 'KeyO', true)).toEqual({ pair: ['KeyW', 'KeyO'] })
+  })
+  it('only selects when pairing is off (read-only)', () => {
+    expect(press('KeyW', 'KeyO', false)).toEqual({ select: 'KeyO' })
   })
 })
 

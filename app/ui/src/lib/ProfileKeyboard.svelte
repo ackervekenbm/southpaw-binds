@@ -4,70 +4,66 @@
 <script lang="ts">
   import type { Cap } from './bindings/Cap'
   import type { KeyStatus } from './bindings/KeyStatus'
-  import type { ProfileMap } from './profile'
   import CapView from './Cap.svelte'
-  import { profileLines } from './connectors'
+  import { pairLine } from './connectors'
   import { createDrag, keyAt } from './drag'
   import { keyName } from './labels'
+  import { press } from './profile'
 
-  // A profile drawn on a keyboard: each source shows its first target, with a line to it.
-  // `scale` fixes the quarter-key size in px; without it the drawing fits its width.
-  // Read-only (not focusable, no drag) when neither handler is given. With `ondragtarget`, dragging a
-  // source onto a key, or a line's end onto another key, sets that source's first target.
+  // A profile drawn on a keyboard: each paired key shows "⇄ <partner>"; only the hovered, else the
+  // selected, key's pair gets a line. `scale` fixes the quarter-key size in px; without it the drawing
+  // fits its width. Read-only (no focus, no drag; hover still draws the line) when neither handler is
+  // given. With `onpair`, dragging a key onto another, or Enter/Space on a key while another is
+  // selected, pairs them.
   let {
     caps,
-    maps,
+    pairs,
     scale,
     selected = null,
     onselect,
-    ondragtarget,
+    onpair,
   }: {
     caps: Cap[]
-    maps: ProfileMap[]
+    pairs: [string, string][]
     scale?: number
     selected?: string | null
-    onselect?: (key: string) => void
-    ondragtarget?: (source: string, to: string) => void
+    onselect?: (key: string | null) => void
+    onpair?: (a: string, b: string) => void
   } = $props()
 
-  let readOnly = $derived(!onselect && !ondragtarget)
+  let readOnly = $derived(!onselect && !onpair)
+  let hovered = $state<string | null>(null)
   let box = $state(0)
   let width = $derived(Math.max(1, ...caps.map((c) => c.x + c.w)))
   let height = $derived(Math.max(1, ...caps.map((c) => c.y + c.h)))
   let u = $derived(scale ?? Math.max(9, Math.min(16, (box - 16) / width)))
-  let lines = $derived(profileLines(caps, maps))
-  let raised = $derived(new Set(maps.find((m) => m.from === selected)?.targets ?? []))
+  let partners = $derived(new Map(pairs.flatMap(([a, b]) => [[a, b], [b, a]] as const)))
+  let lit = $derived(hovered && partners.has(hovered) ? hovered : selected)
+  let line = $derived(pairLine(caps, pairs, lit))
 
   function shown(key: string) {
-    const m = maps.find((m) => m.from === key)
-    if (!m?.targets.length) return []
-    const first = keyName(m.targets[0])
+    const mate = partners.get(key)
+    if (!mate) return []
     const status: KeyStatus = 'Moved'
-    return [{ label: `${keyName(key)} → ${first}`, context: 'swapped', short: `→${first}`, category: 'movement', status }]
+    return [{ label: `${keyName(key)} ⇄ ${keyName(mate)}`, context: 'pair', short: `⇄ ${keyName(mate)}`, category: 'movement', status }]
+  }
+  function onkey(key: string) {
+    const r = press(selected, key, !!onpair)
+    if ('pair' in r) onpair?.(...r.pair)
+    else onselect?.(r.select)
   }
 
   const drag = createDrag({
     threshold: 4,
     hitTest: keyAt,
-    onDrop: (s, to) => s.kind === 'key' && ondragtarget?.(s.key, to),
+    onDrop: (s, to) => s.kind === 'key' && onpair?.(s.key, to),
     onClick: (s) => s.kind === 'key' && onselect?.(s.key),
-  })
-  // A line's end drags its source but a click on it is a click on its target key (carried in `context`).
-  const lineDrag = createDrag({
-    threshold: 4,
-    hitTest: keyAt,
-    onDrop: (s, to) => s.kind === 'key' && ondragtarget?.(s.key, to),
-    onClick: (s) => onselect?.(s.context),
   })
 </script>
 
-<svelte:window
-  onpointermove={(e) => (drag.move(e), lineDrag.move(e))}
-  onpointerup={(e) => (drag.up(e), lineDrag.up(e))}
-  onpointercancel={() => (drag.cancel(), lineDrag.cancel())}
-/>
+<svelte:window onpointermove={drag.move} onpointerup={drag.up} onpointercancel={drag.cancel} />
 
-<div class="fit" bind:clientWidth={box} inert={readOnly}>
+<div class="fit" bind:clientWidth={box} aria-hidden={readOnly || undefined}>
   <div class="keyboard" style:--u="{u}px" style:width="calc({width} * var(--u))" style:height="calc({height} * var(--u))">
     {#each caps as cap (cap.key)}
       <CapView
@@ -76,37 +72,22 @@
         mode="profile"
         kv={undefined}
         inert={false}
-        wasDefault={false}
-        raised={raised.has(cap.key)}
+        focusable={!readOnly}
+        raised={!!lit && partners.get(lit) === cap.key}
         selected={cap.key === selected}
-        onselect={(k) => onselect?.(k)}
-        onhover={() => {}}
-        onpick={drag.down}
+        onselect={onkey}
+        onhover={(k) => (hovered = k)}
+        onpick={(e, s, label) => !readOnly && drag.down(e, s, label)}
         oncontext={() => {}}
       />
     {/each}
-    <svg class="overlay" viewBox="0 0 {width} {height}" aria-hidden="true">
-      {#each lines as l (l.source)}
-        <line x1={l.from.x} y1={l.from.y} x2={l.to.x} y2={l.to.y} />
-        <circle cx={l.to.x} cy={l.to.y} r="0.6" />
-        {#if ondragtarget}
-          <!-- The line's end: drag it onto another key to change the first target. `data-key` makes a drop on it land on its key. -->
-          <circle
-            class="handle"
-            role="presentation"
-            data-key={l.target}
-            cx={l.to.x}
-            cy={l.to.y}
-            r="0.85"
-            onpointerdown={(e) => {
-              if (e.button !== 0) return
-              e.stopPropagation()
-              lineDrag.down(e, { kind: 'key', key: l.source, command: '', context: l.target }, `${keyName(l.source)} → …`)
-            }}
-          />
-        {/if}
-      {/each}
-    </svg>
+    {#if line}
+      <svg class="overlay" viewBox="0 0 {width} {height}" aria-hidden="true">
+        <line x1={line.from.x} y1={line.from.y} x2={line.to.x} y2={line.to.y} />
+        <circle cx={line.from.x} cy={line.from.y} r="0.6" />
+        <circle cx={line.to.x} cy={line.to.y} r="0.6" />
+      </svg>
+    {/if}
   </div>
 </div>
 
@@ -138,14 +119,5 @@
   }
   .overlay circle {
     fill: var(--accent);
-  }
-  .overlay .handle {
-    fill: transparent;
-    pointer-events: all;
-    cursor: grab;
-  }
-  .overlay .handle:hover {
-    stroke: var(--accent);
-    stroke-width: 0.25;
   }
 </style>
