@@ -9,9 +9,9 @@ use serde::{Deserialize, Serialize};
 #[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
 #[serde(rename_all = "lowercase")]
 pub enum Start {
-    /// translate(defaults, profile)
+    /// The game's defaults with the profile's pairs swapped.
     Fresh,
-    /// the current file, as is
+    /// The player's own bindings with the profile's pairs swapped.
     Keep,
 }
 
@@ -28,11 +28,6 @@ pub enum Op {
         context: String,
         key: BindKey,
     },
-    /// Takes the ✦ off a suggested slot.
-    Accept {
-        context: String,
-        key: BindKey,
-    },
 }
 
 /// A game's stored overrides.
@@ -46,7 +41,7 @@ pub struct Overrides {
 impl Overrides {
     pub fn new(start: Start) -> Overrides {
         Overrides {
-            version: 1,
+            version: 2,
             start,
             ops: vec![],
         }
@@ -61,7 +56,7 @@ mod tests {
     #[test]
     fn serde_shape() {
         let o = Overrides {
-            version: 1,
+            version: 2,
             start: Start::Keep,
             ops: vec![Op::Clear {
                 context: "default".into(),
@@ -71,7 +66,7 @@ mod tests {
         let j = serde_json::to_string(&o).unwrap();
         assert_eq!(
             j,
-            r#"{"version":1,"start":"keep","ops":[{"op":"clear","context":"default","key":"KeyO"}]}"#
+            r#"{"version":2,"start":"keep","ops":[{"op":"clear","context":"default","key":"KeyO"}]}"#
         );
         assert_eq!(serde_json::from_str::<Overrides>(&j).unwrap(), o);
     }

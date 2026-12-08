@@ -264,6 +264,7 @@ pub fn plan(
         profile.clone(),
         defaults,
         current.clone(),
+        None,
         Overrides::new(start),
     );
     let mut desired = s.desired().clone();

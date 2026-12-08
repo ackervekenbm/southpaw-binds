@@ -26,6 +26,7 @@ pub struct TrayItem {
 
 /// Swaps the profile's pairs: a binding on a paired key moves to its partner, per context.
 /// A pair with a key the game or the keyboard lacks is skipped whole; raw and unpaired keys stay.
+/// Pairs are disjoint (Profile guarantees it), so no two bindings land on one slot.
 pub fn translate(base: &BindingSet, profile: &Profile, game: &GameDef) -> BindingSet {
     let allowed = |k: &KeyId| game.allows(k, profile.physical_layout);
     let mut out = BindingSet::default();
@@ -39,6 +40,7 @@ pub fn translate(base: &BindingSet, profile: &Profile, game: &GameDef) -> Bindin
         };
         out.insert(ctx, to, cmd.clone());
     }
+    debug_assert_eq!(out.0.len(), base.0.len());
     out
 }
 

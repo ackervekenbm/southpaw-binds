@@ -750,8 +750,7 @@
       "default_keys": [
         "Backquote"
       ],
-      "status": "Unchanged",
-      "suggestion": null
+      "status": "Unchanged"
     },
     {
       "context": "default",
@@ -763,8 +762,7 @@
       "default_keys": [
         "KeyZ"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -776,8 +774,7 @@
       "default_keys": [
         "ControlLeft"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -789,8 +786,7 @@
       "default_keys": [
         "Delete"
       ],
-      "status": "Unchanged",
-      "suggestion": null
+      "status": "Unchanged"
     },
     {
       "context": "default",
@@ -802,8 +798,7 @@
       "default_keys": [
         "Digit4"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -815,8 +810,7 @@
       "default_keys": [
         "Digit7"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -828,8 +822,7 @@
       "default_keys": [
         "Digit8"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -841,8 +834,7 @@
       "default_keys": [
         "Digit9"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -854,8 +846,7 @@
       "default_keys": [
         "Digit0"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -867,8 +858,7 @@
       "default_keys": [
         "Digit1"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -880,8 +870,7 @@
       "default_keys": [
         "Digit2"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -893,8 +882,7 @@
       "default_keys": [
         "Digit3"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -906,8 +894,7 @@
       "default_keys": [
         "Digit6"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -919,8 +906,7 @@
       "default_keys": [
         "Escape"
       ],
-      "status": "Unchanged",
-      "suggestion": null
+      "status": "Unchanged"
     },
     {
       "context": "default",
@@ -932,8 +918,7 @@
       "default_keys": [
         "F10"
       ],
-      "status": "Unchanged",
-      "suggestion": null
+      "status": "Unchanged"
     },
     {
       "context": "default",
@@ -945,8 +930,7 @@
       "default_keys": [
         "F3"
       ],
-      "status": "Unchanged",
-      "suggestion": null
+      "status": "Unchanged"
     },
     {
       "context": "default",
@@ -958,8 +942,7 @@
       "default_keys": [
         "F4"
       ],
-      "status": "Unchanged",
-      "suggestion": null
+      "status": "Unchanged"
     },
     {
       "context": "default",
@@ -971,8 +954,7 @@
       "default_keys": [
         "F5"
       ],
-      "status": "Unchanged",
-      "suggestion": null
+      "status": "Unchanged"
     },
     {
       "context": "default",
@@ -984,8 +966,7 @@
       "default_keys": [
         "F6"
       ],
-      "status": "Unchanged",
-      "suggestion": null
+      "status": "Unchanged"
     },
     {
       "context": "default",
@@ -997,8 +978,7 @@
       "default_keys": [
         "F7"
       ],
-      "status": "Unchanged",
-      "suggestion": null
+      "status": "Unchanged"
     },
     {
       "context": "default",
@@ -1010,8 +990,7 @@
       "default_keys": [
         "KeyH"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1023,8 +1002,7 @@
       "default_keys": [
         "KeyG"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1036,8 +1014,7 @@
       "default_keys": [
         "KeyQ"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1049,8 +1026,7 @@
       "default_keys": [
         "KeyF"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1062,8 +1038,7 @@
       "default_keys": [
         "KeyA"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1075,8 +1050,7 @@
       "default_keys": [
         "KeyS"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1088,8 +1062,7 @@
       "default_keys": [
         "KeyV"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1101,8 +1074,7 @@
       "default_keys": [
         "KeyB"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1114,8 +1086,7 @@
       "default_keys": [
         "KeyW"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1127,8 +1098,7 @@
       "default_keys": [
         "KeyE"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1140,8 +1110,7 @@
       "default_keys": [
         "KeyI"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1153,8 +1122,7 @@
       "default_keys": [
         "KeyU"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1166,8 +1134,7 @@
       "default_keys": [
         "KeyY"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1179,8 +1146,7 @@
       "default_keys": [
         "KeyR"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1192,8 +1158,7 @@
       "default_keys": [
         "KeyM"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1205,8 +1170,7 @@
       "default_keys": [
         "Period"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1218,8 +1182,7 @@
       "default_keys": [
         "KeyT"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1231,8 +1194,7 @@
       "default_keys": [
         "Comma"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1244,8 +1206,7 @@
       "default_keys": [
         "Digit5"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1257,8 +1218,7 @@
       "default_keys": [
         "Mouse1"
       ],
-      "status": "Unchanged",
-      "suggestion": null
+      "status": "Unchanged"
     },
     {
       "context": "default",
@@ -1270,8 +1230,7 @@
       "default_keys": [
         "Mouse2"
       ],
-      "status": "Unchanged",
-      "suggestion": null
+      "status": "Unchanged"
     },
     {
       "context": "default",
@@ -1283,8 +1242,7 @@
       "default_keys": [
         "Mouse3"
       ],
-      "status": "Unchanged",
-      "suggestion": null
+      "status": "Unchanged"
     },
     {
       "context": "default",
@@ -1296,8 +1254,7 @@
       "default_keys": [
         "Mouse4"
       ],
-      "status": "Unchanged",
-      "suggestion": null
+      "status": "Unchanged"
     },
     {
       "context": "default",
@@ -1309,8 +1266,7 @@
       "default_keys": [
         "KeyX"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1322,8 +1278,7 @@
       "default_keys": [
         "KeyD"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1335,8 +1290,7 @@
       "default_keys": [
         "ShiftLeft"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1348,8 +1302,7 @@
       "default_keys": [
         "KeyC"
       ],
-      "status": "Moved",
-      "suggestion": null
+      "status": "Moved"
     },
     {
       "context": "default",
@@ -1361,8 +1314,7 @@
       "default_keys": [
         "Space"
       ],
-      "status": "Unchanged",
-      "suggestion": null
+      "status": "Unchanged"
     },
     {
       "context": "default",
@@ -1374,8 +1326,7 @@
       "default_keys": [
         "Tab"
       ],
-      "status": "Unchanged",
-      "suggestion": null
+      "status": "Unchanged"
     },
     {
       "context": "default",
@@ -1387,8 +1338,7 @@
       "default_keys": [
         "WheelDown"
       ],
-      "status": "Unchanged",
-      "suggestion": null
+      "status": "Unchanged"
     },
     {
       "context": "default",
@@ -1400,8 +1350,7 @@
       "default_keys": [
         "WheelUp"
       ],
-      "status": "Unchanged",
-      "suggestion": null
+      "status": "Unchanged"
     }
   ],
   "tray": [
@@ -1410,16 +1359,14 @@
       "command": "callvote",
       "label": "Call vote",
       "category": "interface",
-      "reason": "UnboundByDefault",
-      "suggestion": null
+      "reason": "UnboundByDefault"
     },
     {
       "context": "default",
       "command": "slot11",
       "label": "Zeus",
       "category": "equipment",
-      "reason": "UnboundByDefault",
-      "suggestion": null
+      "reason": "UnboundByDefault"
     }
   ],
   "actions": [
@@ -2213,7 +2160,6 @@
   ],
   "summary": {
     "changed": 46,
-    "displaced": 0,
     "in_tray": 2
   },
   "can_undo": false,

@@ -3,7 +3,6 @@
 
 use super::ops::{Op, Overrides, Start};
 use crate::game::GameDef;
-use crate::keys::KeyId;
 use crate::model::{BindKey, BindingSet, Slot};
 use crate::profile::Profile;
 use crate::remap::{translate, TrayItem, TrayReason};
@@ -18,9 +17,8 @@ pub struct Session {
     profile: Profile,
     defaults: BindingSet,
     current: BindingSet,
+    /// The translated defaults (Fresh) or the translated Keep snapshot (Keep).
     base: BindingSet,
-    /// Fresh start (base is the translated defaults); Keep computes its ✦ from `desired`.
-    fresh: bool,
     overrides: Overrides,
     undo: Vec<Vec<Op>>,
     redo: Vec<Vec<Op>>,
@@ -36,13 +34,13 @@ impl Session {
         profile: Profile,
         defaults: BindingSet,
         current: BindingSet,
+        keep_base: Option<BindingSet>,
         overrides: Overrides,
     ) -> Session {
-        let fresh = overrides.start == Start::Fresh;
-        let base = if fresh {
-            translate(&defaults, &profile, &game)
-        } else {
-            current.clone()
+        // Keep swaps the file as it was when Keep was chosen; without that snapshot, the file now.
+        let base = match overrides.start {
+            Start::Fresh => translate(&defaults, &profile, &game),
+            Start::Keep => translate(keep_base.as_ref().unwrap_or(&current), &profile, &game),
         };
         let mut s = Session {
             game,
@@ -50,7 +48,6 @@ impl Session {
             defaults,
             current,
             base,
-            fresh,
             overrides,
             undo: vec![],
             redo: vec![],
@@ -87,7 +84,6 @@ impl Session {
                         removed.insert((context.clone(), old), TrayReason::Cleared);
                     }
                 }
-                Op::Accept { .. } => {}
             }
         }
         self.desired = d;
@@ -206,48 +202,6 @@ impl Session {
         }])
     }
 
-    pub fn accept(&mut self, context: &str, key: BindKey) -> bool {
-        if !self
-            .suggested()
-            .contains(&(context.to_string(), key.clone()))
-        {
-            return false;
-        }
-        self.edit(vec![Op::Accept {
-            context: context.into(),
-            key,
-        }])
-    }
-
-    /// Accepts every ✦ and puts each Displaced tray action back on its free suggested key,
-    /// as one undoable edit.
-    /// In Keep mode each ✦ is moved to its target instead (Set + Clear).
-    pub fn accept_all(&mut self) -> bool {
-        let ops: Vec<Op> = match self.fresh {
-            true => vec![],
-            false => self
-                .keep_suggestions()
-                .into_iter()
-                .flat_map(|((context, from), to)| {
-                    let command = self
-                        .desired
-                        .get(&context, &from)
-                        .cloned()
-                        .unwrap_or_default();
-                    [
-                        Op::Set {
-                            context: context.clone(),
-                            key: BindKey::Known(to),
-                            command,
-                        },
-                        Op::Clear { context, key: from },
-                    ]
-                })
-                .collect(),
-        };
-        self.edit(ops)
-    }
-
     /// Takes over what changed in the file since the last apply (`written`), raw keys included:
     /// every slot where `current` differs gets its command, or is cleared. One undoable edit.
     pub fn import_external(&mut self, current: &BindingSet, written: &BindingSet) -> bool {
@@ -335,64 +289,6 @@ impl Session {
         &self.desired
     }
 
-    /// ✦: remap's suggested slots (Fresh) or the sources of `keep_suggestions` (Keep), minus
-    /// slots an op has touched (moved, cleared or accepted).
-    pub fn suggested(&self) -> BTreeSet<Slot> {
-        self.keep_suggestions()
-            .into_iter()
-            .map(|(s, _)| s)
-            .collect()
-    }
-
-    /// Keep mode's ✦ (spec 5.5): each untouched binding on a key the profile maps elsewhere, with
-    /// the first target that is allowed and free. In KeyId order, so of two sources wanting one
-    /// free key the first gets it. Empty in Fresh mode.
-    pub fn keep_suggestions(&self) -> Vec<(Slot, KeyId)> {
-        if self.fresh {
-            return vec![];
-        }
-        let touched = self.touched();
-        let mut claimed: BTreeSet<Slot> = BTreeSet::new();
-        let mut out = vec![];
-        for (slot, _) in self.desired.iter() {
-            let (ctx, BindKey::Known(from)) = slot else {
-                continue;
-            };
-            if touched.contains(slot) {
-                continue;
-            }
-            let at = |t: &KeyId| (ctx.clone(), BindKey::Known(t.clone()));
-            // `from` itself counts as acceptable: a binding already on its best target stays.
-            // Task 3 removes Keep suggestions; until then a pair's partner is the one target.
-            let target = self.profile.partner(from).filter(|&t| {
-                t == from
-                    || (self.game.allows(t, self.profile.physical_layout)
-                        && !self.desired.0.contains_key(&at(t))
-                        && !claimed.contains(&at(t)))
-            });
-            if let Some(t) = target.cloned() {
-                if &t != from {
-                    claimed.insert(at(&t));
-                    out.push((slot.clone(), t));
-                }
-            }
-        }
-        out
-    }
-
-    /// Slots any op touched (set, clear or accept): settled, so no ✦ even if the command comes back.
-    fn touched(&self) -> BTreeSet<Slot> {
-        self.overrides
-            .ops
-            .iter()
-            .map(|op| match op {
-                Op::Set { context, key, .. }
-                | Op::Clear { context, key }
-                | Op::Accept { context, key } => (context.clone(), key.clone()),
-            })
-            .collect()
-    }
-
     /// ✎: slots a Set op touched that still hold that op's command.
     pub fn edited(&self) -> BTreeSet<Slot> {
         self.overrides
@@ -411,8 +307,7 @@ impl Session {
             .collect()
     }
 
-    /// Actions with no key: Displaced first, then Bumped / Cleared / NoAllowedTarget,
-    /// then UnboundByDefault.
+    /// Actions with no key: Bumped / Cleared first, then UnboundByDefault.
     pub fn tray(&self) -> Vec<TrayItem> {
         let bound: BTreeSet<(&str, &str)> = self
             .desired
@@ -461,11 +356,6 @@ impl Session {
         &self.defaults
     }
 
-    /// Always 0: swapping pairs displaces nothing (Task 3 drops this).
-    pub fn displaced_count(&self) -> usize {
-        0
-    }
-
     pub fn overrides(&self) -> &Overrides {
         &self.overrides
     }
@@ -502,15 +392,13 @@ mod tests {
     }
     fn fresh() -> Session {
         let (g, p, d) = parts();
-        Session::new(g, p, d.clone(), d, Overrides::new(Start::Fresh))
+        Session::new(g, p, d.clone(), d, None, Overrides::new(Start::Fresh))
     }
+    /// Keep on a profile without pairs, so the base is `current` as is: for the editing tests.
     fn keep(current: BindingSet, ops: Vec<Op>) -> Session {
-        let (g, p, d) = parts();
-        let o = Overrides {
-            ops,
-            ..Overrides::new(Start::Keep)
-        };
-        Session::new(g, p, d, current, o)
+        let mut p = parts().1;
+        p.pairs.clear();
+        keep_on(p, current, None, ops)
     }
     fn reason(s: &Session, cmd: &str) -> Option<TrayReason> {
         s.tray().iter().find(|t| t.command == cmd).map(|t| t.reason)
@@ -519,13 +407,87 @@ mod tests {
         s.desired().get(D, &k(key)).cloned()
     }
 
+    fn keep_on(
+        profile: Profile,
+        current: BindingSet,
+        snap: Option<BindingSet>,
+        ops: Vec<Op>,
+    ) -> Session {
+        let (g, _, d) = parts();
+        let o = Overrides {
+            ops,
+            ..Overrides::new(Start::Keep)
+        };
+        Session::new(g, profile, d, current, snap, o)
+    }
+    fn only(rows: &[(&str, &str)]) -> BindingSet {
+        let mut b = BindingSet::default();
+        for (key, cmd) in rows {
+            b.insert(D, k(key), cmd.to_string());
+        }
+        b
+    }
+
+    #[test]
+    fn keep_swaps_its_base() {
+        let snap = only(&[("KeyW", "+forward")]);
+        let s = keep_on(parts().1, snap.clone(), Some(snap), vec![]);
+        assert_eq!(at(&s, "KeyO").as_deref(), Some("+forward"));
+        assert_eq!(at(&s, "KeyW"), None);
+    }
+
+    #[test]
+    fn keep_without_snapshot_swaps_current() {
+        let s = keep_on(parts().1, only(&[("KeyW", "+forward")]), None, vec![]);
+        assert_eq!(at(&s, "KeyO").as_deref(), Some("+forward"));
+    }
+
+    #[test]
+    fn keep_uses_snapshot_not_current() {
+        // After an apply the file already holds the swap; the snapshot is what gets swapped.
+        let current = only(&[("KeyO", "+forward"), ("KeyW", "+jump")]);
+        let snap = only(&[("KeyW", "+forward")]);
+        let s = keep_on(parts().1, current.clone(), Some(snap), vec![]);
+        assert_eq!(at(&s, "KeyO").as_deref(), Some("+forward"));
+        assert_eq!(at(&s, "KeyW"), None);
+        assert_eq!(s.current(), &current);
+    }
+
+    #[test]
+    fn profile_change_retranslates_keep() {
+        let snap = only(&[("KeyW", "+forward"), ("Space", "+jump")]);
+        let ops = vec![Op::Set {
+            context: D.into(),
+            key: k("F6"),
+            command: "+use".into(),
+        }];
+        let s = keep_on(parts().1, snap.clone(), Some(snap.clone()), ops.clone());
+        assert_eq!(at(&s, "KeyO").as_deref(), Some("+forward"));
+        let mut other = parts().1;
+        other.pairs = vec![(KeyId::parse("KeyW").unwrap(), KeyId::parse("KeyI").unwrap())];
+        let s = keep_on(other, snap.clone(), Some(snap), ops);
+        assert_eq!(at(&s, "KeyI").as_deref(), Some("+forward"));
+        assert_eq!(at(&s, "KeyO"), None);
+        assert_eq!(at(&s, "F6").as_deref(), Some("+use"));
+        assert!(s.edited().contains(&slot("F6")));
+    }
+
+    #[test]
+    fn tray_has_no_displaced() {
+        let s = fresh();
+        assert!(!s.tray().is_empty());
+        assert!(s
+            .tray()
+            .iter()
+            .all(|t| t.reason == TrayReason::UnboundByDefault));
+    }
+
     #[test]
     fn fresh_matches_translate() {
         let (g, p, d) = parts();
         let r = translate(&d, &p, &g);
         let s = fresh();
         assert_eq!(s.desired(), &r);
-        assert!(s.suggested().is_empty());
         assert!(!s.can_undo() && !s.can_redo());
     }
 
@@ -560,42 +522,22 @@ mod tests {
         let mut g = parts().0;
         g.forbidden_keys = vec![KeyId::parse("KeyH").unwrap()];
         let (_, p, d) = parts();
-        let mut s2 = Session::new(g, p, d.clone(), d, Overrides::new(Start::Fresh));
+        let mut s2 = Session::new(g, p, d.clone(), d, None, Overrides::new(Start::Fresh));
         assert!(!s2.move_command(D, "+jump", None, k("KeyH"), false));
         assert!(!s.can_undo() && !s2.can_undo());
         assert!(s.overrides().ops.is_empty() && s2.overrides().ops.is_empty());
     }
 
     #[test]
-    #[ignore = "Task 2/3 rewrites this: old translate and ✦ semantics"]
     fn clear_puts_command_in_tray() {
         let mut s = fresh();
         assert!(s.clear(D, k("KeyO")));
         assert_eq!(reason(&s, "+forward"), Some(TrayReason::Cleared));
         assert!(!s.desired().0.contains_key(&slot("KeyO")));
         assert!(!s.clear(D, k("KeyO")));
-        // A cleared displaced action stays Displaced, with remap's key as suggestion.
-        assert!(s.clear(D, k("Quote")));
         let t = s.tray();
-        assert_eq!(t[0].command, "buyammo1");
+        assert_eq!(t[0].command, "+forward");
         assert_eq!(t[0].reason, TrayReason::Cleared);
-    }
-
-    #[test]
-    #[ignore = "Task 2/3 rewrites this: old translate and ✦ semantics"]
-    fn tray_suggestion_skips_taken_keys() {
-        let mut s = fresh();
-        assert!(s.clear(D, k("Quote")));
-        let sug = |s: &Session| {
-            s.tray()
-                .iter()
-                .find(|t| t.command == "buyammo1")
-                .unwrap()
-                .reason
-        };
-        assert_eq!(sug(&s), TrayReason::Cleared);
-        assert!(s.move_command(D, "+jump", None, k("Quote"), false));
-        assert_eq!(sug(&s), TrayReason::Cleared);
     }
 
     #[test]
@@ -605,43 +547,6 @@ mod tests {
         assert!(s.move_command(D, "+forward", None, k("KeyO"), false));
         assert_eq!(at(&s, "KeyO").as_deref(), Some("+forward"));
         assert_eq!(reason(&s, "+forward"), None);
-    }
-
-    #[test]
-    #[ignore = "Task 2/3 rewrites this: old translate and ✦ semantics"]
-    fn accept_removes_star() {
-        let mut s = fresh();
-        assert!(!s.suggested().contains(&slot("KeyO")));
-        assert_eq!(at(&s, "Quote").as_deref(), Some("buyammo1"));
-        assert!(s.suggested().contains(&slot("Quote")));
-        assert!(s.accept(D, k("Quote")));
-        assert!(!s.suggested().contains(&slot("Quote")));
-        assert!(!s.accept(D, k("Quote")));
-        assert!(s.accept_all());
-        assert!(s.suggested().is_empty());
-        assert!(!s.accept_all());
-    }
-
-    #[test]
-    #[ignore = "Task 2/3 rewrites this: old translate and ✦ semantics"]
-    fn accept_all_applies_tray_fixes() {
-        let mut s = fresh();
-        assert!(s.clear(D, k("Quote")));
-        let before = s.desired().clone();
-        assert!(s.accept_all());
-        assert_eq!(at(&s, "Quote").as_deref(), Some("buyammo1"));
-        assert_eq!(reason(&s, "buyammo1"), None);
-        assert!(s.suggested().is_empty());
-        assert!(s.undo());
-        assert_eq!(s.desired(), &before);
-    }
-
-    #[test]
-    fn moved_suggestion_loses_star() {
-        let mut s = fresh();
-        s.move_command(D, "buyammo1", None, k("F7"), false);
-        assert!(!s.suggested().contains(&slot("Quote")));
-        assert!(!s.suggested().contains(&slot("F7")));
     }
 
     #[test]
@@ -699,7 +604,7 @@ mod tests {
             ops: vec![set.clone()],
             ..Overrides::new(Start::Keep)
         };
-        let s = Session::new(g, p, d, BindingSet::default(), o);
+        let s = Session::new(g, p, d, BindingSet::default(), None, o);
         assert!(!s.desired().0.contains_key(&slot("IntlBackslash")));
         assert_eq!(reason(&s, "+jump"), Some(TrayReason::Cleared));
         assert_eq!(s.overrides().ops, vec![set.clone()]);
@@ -710,7 +615,7 @@ mod tests {
             ops: vec![set],
             ..Overrides::new(Start::Fresh)
         };
-        let s = Session::new(g, p, d.clone(), d, o);
+        let s = Session::new(g, p, d.clone(), d, None, o);
         assert!(!s.desired().0.contains_key(&slot("IntlBackslash")));
         assert_eq!(at(&s, "Space").as_deref(), Some("+jump"));
         assert_eq!(reason(&s, "+jump"), None);
@@ -738,7 +643,6 @@ mod tests {
         assert_eq!(s.desired(), &cur);
         assert!(s.edited().contains(&slot("F6")));
         assert_eq!(s.overrides().ops, ops);
-        assert!(!s.suggested().contains(&slot("F6")));
     }
 
     #[test]
@@ -758,13 +662,12 @@ mod tests {
     }
 
     #[test]
-    fn move_away_and_back_drops_star() {
+    fn move_away_and_back_is_edited() {
         let mut s = fresh();
-        assert!(s.move_command(D, "buyammo1", None, k("F7"), false));
-        assert!(s.move_command(D, "buyammo1", None, k("Quote"), false));
-        assert_eq!(at(&s, "Quote").as_deref(), Some("buyammo1"));
-        assert!(!s.suggested().contains(&slot("Quote")));
-        assert!(s.edited().contains(&slot("Quote")));
+        assert!(s.move_command(D, "+forward", None, k("F6"), false));
+        assert!(s.move_command(D, "+forward", None, k("KeyO"), false));
+        assert_eq!(at(&s, "KeyO").as_deref(), Some("+forward"));
+        assert!(s.edited().contains(&slot("KeyO")));
     }
 
     fn two_jumps() -> Session {
@@ -795,17 +698,10 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "Task 2/3 rewrites this: old translate and ✦ semantics"]
     fn fresh_tray_groups_in_order() {
-        // Forbid both +duck targets (ControlRight, then Slash) so remap yields NoAllowedTarget.
-        let (mut g, p, d) = parts();
-        g.forbidden_keys = vec![
-            KeyId::parse("ControlRight").unwrap(),
-            KeyId::parse("Slash").unwrap(),
-        ];
-        let mut s = Session::new(g, p, d.clone(), d, Overrides::new(Start::Fresh));
-        assert!(s.clear(D, k("Quote"))); // buyammo1: Displaced
-        assert!(s.move_command(D, "+jump", None, k("KeyH"), false)); // drop: Bumped
+        let mut s = fresh();
+        let on_h = at(&s, "KeyH").unwrap();
+        assert!(s.move_command(D, "+jump", None, k("KeyH"), false)); // Bumped
         assert!(s.clear(D, k("KeyO"))); // +forward: Cleared
         let t = s.tray();
         let rank = |r: TrayReason| match r {
@@ -814,13 +710,8 @@ mod tests {
         };
         let ranks: Vec<_> = t.iter().map(|i| rank(i.reason)).collect();
         assert!(ranks.windows(2).all(|w| w[0] <= w[1]), "{t:?}");
-        for (cmd, r) in [
-            ("buyammo1", TrayReason::Cleared),
-            ("drop", TrayReason::Bumped),
-            ("+forward", TrayReason::Cleared),
-        ] {
-            assert_eq!(reason(&s, cmd), Some(r), "{cmd}");
-        }
+        assert_eq!(reason(&s, &on_h), Some(TrayReason::Bumped));
+        assert_eq!(reason(&s, "+forward"), Some(TrayReason::Cleared));
         assert_eq!(
             t.last().map(|i| i.reason),
             Some(TrayReason::UnboundByDefault),
@@ -833,7 +724,7 @@ mod tests {
         let mut g = parts().0;
         g.forbidden_keys = vec![KeyId::parse("KeyH").unwrap()];
         let (_, p, d) = parts();
-        let s = Session::new(g, p, d.clone(), d, Overrides::new(Start::Fresh));
+        let s = Session::new(g, p, d.clone(), d, None, Overrides::new(Start::Fresh));
         let msg = s.move_refusal(D, "+jump", None, &k("KeyH")).unwrap();
         assert_eq!(msg, format!("KeyH can't be bound in {}", s.game().name));
         assert_eq!(s.move_refusal(D, "+jump", None, &k("Space")), None);
@@ -892,113 +783,5 @@ mod tests {
         assert!(s.undo());
         assert_eq!(s.desired(), &before);
         assert!(!s.can_undo());
-    }
-
-    fn keep_sug(s: &Session, from: &str) -> Option<String> {
-        s.keep_suggestions()
-            .into_iter()
-            .find(|(sl, _)| *sl == slot(from))
-            .map(|(_, t)| t.as_str().to_string())
-    }
-    fn keep_defaults() -> Session {
-        keep(parts().2, vec![])
-    }
-
-    #[test]
-    fn keep_mode_marks_left_side_bindings() {
-        let s = keep_defaults();
-        assert!(s.suggested().contains(&slot("KeyW")));
-        assert_eq!(keep_sug(&s, "KeyW").as_deref(), Some("KeyO"));
-        // Already on the profile's first target, or not mapped at all.
-        assert_eq!(keep_sug(&s, "Space"), None);
-        assert_eq!(keep_sug(&s, "Tab"), None);
-        assert_eq!(keep_sug(&s, "F3"), None);
-        assert!(fresh().keep_suggestions().is_empty());
-    }
-
-    #[test]
-    fn accept_all_in_keep_moves_them() {
-        let mut s = keep_defaults();
-        let sugs = s.keep_suggestions();
-        assert!(sugs.len() > 5, "{sugs:?}");
-        let (g, p, d) = parts();
-        let r = translate(&d, &p, &g);
-        assert!(s.accept_all());
-        for ((ctx, from), to) in &sugs {
-            let to = BindKey::Known(to.clone());
-            assert_eq!(s.desired().get(ctx, &to), r.get(ctx, &to), "{to:?}");
-            assert_eq!(s.desired().get(ctx, from), None, "{from:?}");
-        }
-        assert!(!s.suggested().contains(&slot("KeyW")));
-    }
-
-    #[test]
-    #[ignore = "Task 2/3 rewrites this: old translate and ✦ semantics"]
-    fn keep_suggestion_skips_occupied_target() {
-        let s = keep_defaults();
-        // KeyQ -> KeyI, but I holds the loadout in the defaults.
-        assert_eq!(at(&s, "KeyI").as_deref(), Some("show_loadout_toggle"));
-        assert_eq!(keep_sug(&s, "KeyQ"), None);
-        assert!(!s.suggested().contains(&slot("KeyQ")));
-        // ControlLeft falls through a taken ControlRight to Slash.
-        let mut cur = BindingSet::default();
-        cur.insert(D, k("ControlLeft"), "+duck".into());
-        cur.insert(D, k("ControlRight"), "+sprint".into());
-        assert_eq!(
-            keep_sug(&keep(cur, vec![]), "ControlLeft").as_deref(),
-            Some("Slash")
-        );
-    }
-
-    #[test]
-    #[ignore = "Task 2/3 rewrites this: old translate and ✦ semantics"]
-    fn keep_suggestions_never_collide() {
-        // ControlLeft and KeyC both want the free Slash: ControlLeft comes first in KeyId order.
-        let mut cur = BindingSet::default();
-        cur.insert(D, k("ControlLeft"), "+duck".into());
-        cur.insert(D, k("ControlRight"), "+sprint".into());
-        cur.insert(D, k("KeyC"), "+use".into());
-        let mut s = keep(cur, vec![]);
-        assert_eq!(keep_sug(&s, "ControlLeft").as_deref(), Some("Slash"));
-        assert_eq!(keep_sug(&s, "KeyC"), None);
-        assert!(s.accept_all());
-        assert_eq!(at(&s, "Slash").as_deref(), Some("+duck"));
-        assert_eq!(at(&s, "KeyC").as_deref(), Some("+use"));
-        assert_eq!(at(&s, "ControlLeft"), None);
-    }
-
-    #[test]
-    fn edited_slot_has_no_suggestion() {
-        let set = Op::Set {
-            context: D.into(),
-            key: k("KeyW"),
-            command: "+forward".into(),
-        };
-        let s = keep(parts().2, vec![set]);
-        assert_eq!(keep_sug(&s, "KeyW"), None);
-        assert!(!s.suggested().contains(&slot("KeyW")));
-        assert_eq!(keep_sug(&s, "KeyS").as_deref(), Some("KeyL"));
-    }
-
-    #[test]
-    fn accept_all_in_keep_is_one_undo_step() {
-        let mut s = keep_defaults();
-        let before = s.desired().clone();
-        assert!(s.accept_all());
-        assert_ne!(s.desired(), &before);
-        assert!(s.undo());
-        assert_eq!(s.desired(), &before);
-        assert!(!s.can_undo());
-        assert!(s.suggested().contains(&slot("KeyW")));
-    }
-
-    #[test]
-    fn single_keep_suggestion_accepts_as_move() {
-        let mut s = keep_defaults();
-        assert!(s.move_command(D, "+forward", Some(k("KeyW")), k("KeyO"), false));
-        assert_eq!(at(&s, "KeyO").as_deref(), Some("+forward"));
-        assert_eq!(at(&s, "KeyW"), None);
-        assert!(!s.suggested().contains(&slot("KeyW")));
-        assert_eq!(keep_sug(&s, "KeyS").as_deref(), Some("KeyL"));
     }
 }

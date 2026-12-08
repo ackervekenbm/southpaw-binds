@@ -6,8 +6,4 @@ export type KeyView = { context: string,
 /**
  * KeyId, or `raw:<name>`.
  */
-key: string, command: string, label: string, short: string, category: Category, default_keys: Array<string>, status: KeyStatus, 
-/**
- * Keep mode's ✦: the key the profile suggests moving this binding to.
- */
-suggestion: string | null, };
+key: string, command: string, label: string, short: string, category: Category, default_keys: Array<string>, status: KeyStatus, };
