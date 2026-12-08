@@ -8,8 +8,6 @@
   import type { PreviewView } from './bindings/PreviewView'
   import { sidedName } from './labels'
 
-  // Both sides share a cap legend; the diff must still tell left Ctrl from right Ctrl.
-
   let {
     onback,
     onapplied,
