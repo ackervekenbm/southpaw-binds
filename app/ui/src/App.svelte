@@ -6,6 +6,7 @@
   import ActionList from './lib/ActionList.svelte'
   import Backups from './lib/Backups.svelte'
   import type { ActionRow } from './lib/bindings/ActionRow'
+  import type { StartHint } from './lib/bindings/StartHint'
   import type { HomeView } from './lib/bindings/HomeView'
   import type { Intent } from './lib/bindings/Intent'
   import type { Opened } from './lib/bindings/Opened'
@@ -33,6 +34,7 @@
 
   let vm = $state<ViewModel | null>(null)
   let error = $state<string | null>(null)
+  let startHint = $state<StartHint>({ suggested: 'keep', reason: null })
   // Where the user is: Home, a game's panel (setup, editor, preview, which-file), or a sidebar page.
   let place = $state<Place>({ kind: 'home' })
   // The game and account the core has open (a refused open keeps it): what Backups lists and the sidebar returns to.
@@ -95,6 +97,7 @@
   function show(game: string, account: number, opened: Opened) {
     ;[vm, selection, fileStateDismissed, setupDismissed, mode] = [null, null, false, false, 'edit']
     if (opened.kind === 'Ready') vm = opened
+    else startHint = opened.hint
     error = opened.kind === 'Ready' ? opened.notice : null
     const confirmed = opened.kind === 'NeedsStart' ? opened.file_confirmed : true
     place = next(place, { kind: 'opened', game, account, ready: opened.kind === 'Ready', confirmed })
@@ -317,7 +320,7 @@
       </p>
     {/if}
     {#if place.panel === 'setup'}
-      <StartScreen onstart={start} />
+      <StartScreen gameName={lastGame?.name ?? place.game} hint={startHint} onstart={start} />
     {:else if !vm}
       {#if !error}<p>Loading…</p>{/if}
     {:else if place.panel === 'which-file'}

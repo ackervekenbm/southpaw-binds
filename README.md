@@ -104,15 +104,22 @@ would overwrite the file when you quit. It also warns while Steam is running.
 </details>
 
 <details>
-<summary><b>Fresh or Keep?</b></summary>
+<summary><b>How are my keys set up now?</b></summary>
 
-- **Fresh** takes the game's **default** binds and moves them to your layout.
-  Your own custom binds are not carried over.
-- **Keep** starts from your **current** binds, as they were when you picked
-  Keep, and swaps them with your profile's pairs. Your custom binds come along.
+The first screen of a game asks, and suggests an answer from your file (with the
+reason, like "Forward is on O"):
 
-You pick one when you set up a game and account, and can change it later on the
-game page (**change** next to "Started fresh" or "Kept my bindings").
+- **For the left hand (WASD), maybe with my own changes** starts from your
+  **current** binds, as they were when you picked it, and swaps them with your
+  profile's pairs. Your custom binds come along.
+- **Already set up for my right hand** takes your current binds as they are and
+  swaps nothing; you fine-tune from there. Your profile isn't used.
+- **Start over from the game's defaults instead** takes the game's **default**
+  binds and moves them to your layout. Your own custom binds are not carried over.
+
+You pick when you set up a game and account, and can change it later on the
+game page (**change** next to "Your keys, swapped to the right", "Your keys, as
+they were" or "Game defaults, swapped to the right").
 </details>
 
 <details>
@@ -163,8 +170,9 @@ southpaw backups                        # list backups
 southpaw restore <backup id>
 ```
 
-Unlike the app's Keep, the command line's `--start keep` doesn't swap
-anything: it leaves your binds as they are and only adds your `--set` keys.
+The command line's `--start keep` doesn't swap anything: it leaves your binds
+as they are and only adds your `--set` keys. That is the app's "Already set up
+for my right hand".
 
 Several Steam accounts on the PC? Writing asks you to name one with
 `--account <id>`; `discover` shows the ids. Keys use their physical position

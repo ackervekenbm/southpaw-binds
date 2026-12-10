@@ -5,8 +5,9 @@
   import type { GameFacts } from './bindings/GameFacts'
   import type { ProfileSummary } from './bindings/ProfileSummary'
   import type { Start } from './bindings/Start'
-  import { factsText } from './facts'
+  import { factsText, startText } from './facts'
 
+  const STARTS: Start[] = ['keep', 'asis', 'fresh']
   // onprofile(null): follow the default profile again.
   let {
     facts,
@@ -62,8 +63,9 @@
     <div class="panel">
       <p>Start over from a new starting point? Your current edits are kept as a backup copy.</p>
       <div class="row">
-        <button onclick={() => restart('fresh')}>Start fresh from the game's defaults</button>
-        <button onclick={() => restart('keep')}>Keep my current bindings</button>
+        {#each STARTS.filter((s) => s !== facts.start) as s (s)}
+          <button onclick={() => restart(s)}>{startText(s)}</button>
+        {/each}
         <button onclick={() => (open = null)}>Cancel</button>
       </div>
     </div>

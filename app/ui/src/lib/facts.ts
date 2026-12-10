@@ -3,15 +3,24 @@
 // The words for Home's lines and the game page's facts strip.
 import type { GameFacts } from './bindings/GameFacts'
 import type { HomeLine } from './bindings/HomeLine'
+import type { Start } from './bindings/Start'
+import type { StartHint } from './bindings/StartHint'
+import { keyName } from './labels'
 
 const ROLES: Record<string, string> = { primary: 'local', cloud: 'cloud' }
+
+export const startText = (s: Start): string =>
+  ({ keep: 'Your keys, swapped to the right', asis: 'Your keys, as they were', fresh: 'Game defaults, swapped to the right' })[s]
+
+/** Why a start is suggested ("Forward is on O"), or null without a reason. */
+export const hintText = (h: StartHint): string | null => (h.reason ? `${h.reason.label} is on ${keyName(h.reason.key)}` : null)
 
 export function factsText(f: GameFacts, gameName: string) {
   return {
     title: `${gameName} · Steam account ${f.persona ?? f.account}`,
     file: `File: ${ROLES[f.file_role] ?? f.file_role} ${f.file_confirmed ? '✓ confirmed' : 'not confirmed'}`,
-    start: f.start === 'fresh' ? 'Started fresh' : 'Kept my bindings',
-    profile: `Profile: ${f.profile_name}${f.follows_default ? ' (default)' : ''}`,
+    start: startText(f.start),
+    profile: f.start === 'asis' ? 'Profile: not used (your keys are taken as they are)' : `Profile: ${f.profile_name}${f.follows_default ? ' (default)' : ''}`,
   }
 }
 
