@@ -134,6 +134,7 @@ button.link {
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  align-items: stretch;
   gap: 1rem;
 }
 .card {
@@ -147,6 +148,11 @@ button.link {
 }
 .muted {
   color: var(--muted);
+}
+.card .hint {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
 }
 .card .tag {
   font-size: 0.75rem;

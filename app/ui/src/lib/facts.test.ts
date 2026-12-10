@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GameFacts } from './bindings/GameFacts'
 import type { HomeLine } from './bindings/HomeLine'
-import { factsText, lineStatusText, setupBanner } from './facts'
+import { factsText, hintText, profileChangeable, lineStatusText, setupBanner, startText } from './facts'
 
 const facts: GameFacts = {
   account: 1001,
@@ -22,7 +22,7 @@ describe('factsText', () => {
     expect(factsText(facts, 'Counter-Strike 2')).toEqual({
       title: 'Counter-Strike 2 · Steam account Lefty',
       file: 'File: local ✓ confirmed',
-      start: 'Started fresh',
+      start: 'Game defaults, swapped to the right',
       profile: 'Profile: Right hand (default)',
     })
   })
@@ -34,12 +34,31 @@ describe('factsText', () => {
     expect(t).toEqual({
       title: 'Counter-Strike 2 · Steam account 1001',
       file: 'File: cloud not confirmed',
-      start: 'Kept my bindings',
+      start: 'Your keys, swapped to the right',
       profile: 'Profile: Arrows',
     })
   })
   it('shows an odd recorded role as it is', () => {
     expect(factsText({ ...facts, file_role: 'mirror' }, 'CS2').file).toBe('File: mirror ✓ confirmed')
+  })
+})
+
+describe('start words', () => {
+  it('words each start', () => {
+    expect(startText('keep')).toBe('Your keys, swapped to the right')
+    expect(startText('asis')).toBe('Your keys, as they were')
+    expect(startText('fresh')).toBe('Game defaults, swapped to the right')
+  })
+  it('words the hint reason, or nothing', () => {
+    expect(hintText({ suggested: 'asis', reason: { label: 'Forward', key: 'KeyO' } })).toBe('Forward is on O')
+    expect(hintText({ suggested: 'keep', reason: null })).toBeNull()
+  })
+  it('offers no profile change with asis', () => {
+    expect(profileChangeable({ ...facts, start: 'asis' })).toBe(false)
+    expect(profileChangeable({ ...facts, start: 'keep' })).toBe(true)
+  })
+  it('says the profile is not used with asis', () => {
+    expect(factsText({ ...facts, start: 'asis' }, 'CS2').profile).toBe('Profile: not used (your keys are taken as they are)')
   })
 })
 

@@ -5,8 +5,9 @@
   import type { GameFacts } from './bindings/GameFacts'
   import type { ProfileSummary } from './bindings/ProfileSummary'
   import type { Start } from './bindings/Start'
-  import { factsText } from './facts'
+  import { factsText, profileChangeable, startText } from './facts'
 
+  const STARTS: Start[] = ['keep', 'asis', 'fresh']
   // onprofile(null): follow the default profile again.
   let {
     facts,
@@ -54,7 +55,7 @@
     <span class="sep">·</span>
     <span>{t.start} <button class="link" disabled={readonly} aria-expanded={open === 'start'} onclick={() => toggle('start')}>change</button></span>
     <span class="sep">·</span>
-    <span>{t.profile} <button class="link" disabled={readonly} aria-expanded={open === 'profile'} onclick={() => toggle('profile')}>change</button></span>
+    <span>{t.profile}{#if profileChangeable(facts)} <button class="link" disabled={readonly} aria-expanded={open === 'profile'} onclick={() => toggle('profile')}>change</button>{/if}</span>
     <span class="sep">·</span>
     <button class="link" onclick={onbackups}>Backups</button>
   </p>
@@ -62,8 +63,9 @@
     <div class="panel">
       <p>Start over from a new starting point? Your current edits are kept as a backup copy.</p>
       <div class="row">
-        <button onclick={() => restart('fresh')}>Start fresh from the game's defaults</button>
-        <button onclick={() => restart('keep')}>Keep my current bindings</button>
+        {#each STARTS.filter((s) => s !== facts.start) as s (s)}
+          <button onclick={() => restart(s)}>{startText(s)}</button>
+        {/each}
         <button onclick={() => (open = null)}>Cancel</button>
       </div>
     </div>

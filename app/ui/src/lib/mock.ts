@@ -10,6 +10,7 @@
 // view.rs and profile_store.rs. `?flow=first-launch` starts on the first launch (keyboard, then profile) until it is finished.
 
 import type { Applied } from './bindings/Applied'
+import type { StartHint } from './bindings/StartHint'
 import type { BackupView } from './bindings/BackupView'
 import type { Cap } from './bindings/Cap'
 import type { Layout } from './bindings/Layout'
@@ -83,7 +84,8 @@ export async function openGame(account: number): Promise<Opened> {
   }
   pinned = null
   if (lefty) return { kind: 'Ready', ...view() }
-  return { kind: 'NeedsStart', file_confirmed: false }
+  const hint: StartHint = firstRun ? { suggested: 'asis', reason: { label: 'Forward', key: 'KeyO' } } : { suggested: 'keep', reason: null }
+  return { kind: 'NeedsStart', file_confirmed: false, hint }
 }
 export async function whichFileFinish(): Promise<WhichFileDone> {
   if (facts) facts.file_confirmed = true

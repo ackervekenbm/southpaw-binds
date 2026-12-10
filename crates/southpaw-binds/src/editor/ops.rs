@@ -13,6 +13,9 @@ pub enum Start {
     Fresh,
     /// The player's own bindings with the profile's pairs swapped.
     Keep,
+    /// The player's own bindings as they are: no swap.
+    #[serde(rename = "asis")]
+    AsIs,
 }
 
 /// One user edit (spec 5.4).
@@ -52,6 +55,19 @@ impl Overrides {
 mod tests {
     use super::*;
     use crate::keys::KeyId;
+
+    #[test]
+    fn start_serializes_asis() {
+        assert_eq!(serde_json::to_string(&Start::AsIs).unwrap(), "\"asis\"");
+        assert_eq!(
+            serde_json::from_str::<Start>("\"keep\"").unwrap(),
+            Start::Keep
+        );
+        assert_eq!(
+            serde_json::from_str::<Start>("\"fresh\"").unwrap(),
+            Start::Fresh
+        );
+    }
 
     #[test]
     fn serde_shape() {

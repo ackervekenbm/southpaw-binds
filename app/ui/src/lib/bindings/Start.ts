@@ -3,4 +3,4 @@
 /**
  * The base the ops replay on (spec 5.5).
  */
-export type Start = "fresh" | "keep";
+export type Start = "fresh" | "keep" | "asis";

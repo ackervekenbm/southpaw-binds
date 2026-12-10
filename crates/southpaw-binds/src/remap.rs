@@ -1,6 +1,7 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+use crate::editor::Start;
 use crate::game::GameDef;
 use crate::keys::KeyId;
 use crate::model::{BindKey, BindingSet};
@@ -22,6 +23,66 @@ pub struct TrayItem {
     pub context: String,
     pub command: String,
     pub reason: TrayReason,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
+pub struct HintReason {
+    pub label: String,
+    pub key: String,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
+pub struct StartHint {
+    pub suggested: Start,
+    pub reason: Option<HintReason>,
+}
+
+/// Which start fits the file now: AsIs when more of the slots the profile would move already
+/// look swapped than default (counted over the slots the file fills), else Keep. The reason is the first action (definition order) found
+/// on a swapped key.
+pub fn start_hint(
+    defaults: &BindingSet,
+    current: &BindingSet,
+    profile: &Profile,
+    game: &GameDef,
+) -> StartHint {
+    let swapped = translate(defaults, profile, game);
+    let (mut sw, mut df) = (0, 0);
+    for (slot, c) in current.iter() {
+        let (d, s) = (defaults.0.get(slot), swapped.0.get(slot));
+        if d != s {
+            sw += (Some(c) == s) as u32;
+            df += (Some(c) == d) as u32;
+        }
+    }
+    let keep = StartHint {
+        suggested: Start::Keep,
+        reason: None,
+    };
+    if sw <= df {
+        return keep;
+    }
+    let found = game.actions.iter().find_map(|a| {
+        current.iter().find_map(|((ctx, key), cmd)| match key {
+            BindKey::Known(k)
+                if *cmd == a.internal
+                    && swapped.get(ctx, key) == Some(cmd)
+                    && defaults.get(ctx, key) != Some(cmd) =>
+            {
+                Some(HintReason {
+                    label: a.label.clone(),
+                    key: k.as_str().to_string(),
+                })
+            }
+            _ => None,
+        })
+    });
+    StartHint {
+        suggested: Start::AsIs,
+        reason: found,
+    }
 }
 
 /// Swaps the profile's pairs: a binding on a paired key moves to its partner, per context.
@@ -68,6 +129,47 @@ mod tests {
             b.insert(c, k(key), cmd.to_string());
         }
         b
+    }
+    #[test]
+    fn hint_swapped_file_suggests_asis() {
+        let d = defaults();
+        let h = start_hint(&d, &translate(&d, &okl(), &cs2()), &okl(), &cs2());
+        assert_eq!(h.suggested, Start::AsIs);
+        assert_eq!(
+            h.reason,
+            Some(HintReason {
+                label: "Forward".into(),
+                key: "KeyO".into()
+            })
+        );
+    }
+    #[test]
+    fn hint_defaults_file_suggests_keep() {
+        let d = defaults();
+        let keep = StartHint {
+            suggested: Start::Keep,
+            reason: None,
+        };
+        assert_eq!(start_hint(&d, &d, &okl(), &cs2()), keep);
+        assert_eq!(start_hint(&d, &BindingSet::default(), &okl(), &cs2()), keep);
+    }
+    #[test]
+    fn hint_tie_suggests_keep() {
+        let d = defaults();
+        let s = translate(&d, &okl(), &cs2());
+        // One slot the swap fills differently (file has the swapped side), one it moves away (file has the default).
+        let (a, ca) = s
+            .iter()
+            .find(|(slot, c)| d.0.get(*slot) != Some(*c))
+            .unwrap();
+        let (b, cb) = d
+            .iter()
+            .find(|(slot, c)| *slot != a && s.0.get(*slot) != Some(*c))
+            .unwrap();
+        let mut cur = BindingSet::default();
+        cur.0.insert(a.clone(), ca.clone());
+        cur.0.insert(b.clone(), cb.clone());
+        assert_eq!(start_hint(&d, &cur, &okl(), &cs2()).suggested, Start::Keep);
     }
     fn pair(a: &str, b: &str) -> Profile {
         let mut p = okl();
