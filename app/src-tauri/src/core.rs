@@ -19,6 +19,7 @@ use southpaw_binds::profile::Profile;
 use southpaw_binds::profile_store::{
     self, profile_of, profile_view, Active, ProfileEdit, ProfileView,
 };
+use southpaw_binds::remap::{start_hint, StartHint};
 use southpaw_binds::safety::state::{account_of, load_state, save_state, FileState};
 use southpaw_binds::safety::{apply as safety, backup, SafetyError};
 use southpaw_binds::settings;
@@ -36,6 +37,8 @@ pub enum Opened {
     NeedsStart {
         /// The "Which file counts?" check has recorded this account's file (spec 8.4).
         file_confirmed: bool,
+        /// Which start fits the file as it is now.
+        hint: StartHint,
     },
     Ready(ViewModel),
 }
@@ -785,7 +788,10 @@ impl AppCore {
             dirty: false,
             keep_base: None,
         };
-        if saved.as_ref().is_some_and(|o| o.start == Start::Keep) {
+        if saved
+            .as_ref()
+            .is_some_and(|o| matches!(o.start, Start::Keep | Start::AsIs))
+        {
             // Before an apply the file is still the player's own: changes made in game since
             // Keep was chosen belong in the snapshot. After one, the stored snapshot stays.
             g.load_keep_base(true)?;
@@ -811,7 +817,11 @@ impl AppCore {
                 g.session = Some(s);
                 Opened::Ready(v)
             }
-            None => Opened::NeedsStart { file_confirmed },
+            None => Opened::NeedsStart {
+                file_confirmed,
+                // A missing file shows the defaults, so it hints Keep.
+                hint: start_hint(&g.defaults, &g.current, &g.profile, &g.env.game),
+            },
         };
         self.game = Some(g);
         Ok(opened)
@@ -823,7 +833,7 @@ impl AppCore {
         if g.session.is_some() {
             return Err("edits already exist; use Reset to start over".into());
         }
-        if start == Start::Keep {
+        if matches!(start, Start::Keep | Start::AsIs) {
             g.load_keep_base(true)?;
         }
         let s = g.session(Overrides::new(start));
@@ -858,7 +868,7 @@ impl AppCore {
         let target = cs2::target_file(&g.env).map_err(msg)?;
         g.current = cs2::current(&g.env, &target).map_err(msg)?;
         // Before an apply Keep takes a new snapshot; after one it keeps its own.
-        if start == Start::Keep {
+        if matches!(start, Start::Keep | Start::AsIs) {
             g.load_keep_base(true)?;
         }
         if g.path.exists() {
@@ -900,7 +910,7 @@ impl AppCore {
         // The confirmed file may be another one: before an apply, Keep snapshots it again.
         if g.session
             .as_ref()
-            .is_some_and(|s| s.overrides().start == Start::Keep)
+            .is_some_and(|s| matches!(s.overrides().start, Start::Keep | Start::AsIs))
         {
             g.load_keep_base(true)?;
         }
@@ -2908,6 +2918,73 @@ mod tests {
         c.apply(p.token).unwrap();
         c.restart(Start::Keep).unwrap();
         // The file before the first apply is the player's own, not the Fresh result.
+        assert_eq!(read(&keep_base(&e)), original);
+    }
+
+    fn hint_of(o: Opened) -> southpaw_binds::remap::StartHint {
+        match o {
+            Opened::NeedsStart { hint, .. } => hint,
+            _ => panic!("expected NeedsStart"),
+        }
+    }
+
+    #[test]
+    fn needs_start_carries_the_hint() {
+        // The author's file already has W and O swapped.
+        let e = Env::new();
+        let h = hint_of(core(&e).open("cs2".into(), 42).unwrap());
+        assert_eq!(h.suggested, Start::AsIs);
+        let r = h.reason.unwrap();
+        assert_eq!((r.label.as_str(), r.key.as_str()), ("Forward", "KeyO"));
+        // A file on the game's defaults.
+        e.w(&e.primary(), &read(&e.defaults_file()));
+        let h = hint_of(core(&e).open("cs2".into(), 42).unwrap());
+        assert!(h.suggested == Start::Keep && h.reason.is_none());
+    }
+
+    #[test]
+    fn asis_ignores_profile_changes() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.open("cs2".into(), 42).unwrap();
+        let before = c.start(Start::AsIs).unwrap().view;
+        assert_eq!(command_on(&before, "KeyO").as_deref(), Some("+forward"));
+        let slug = w_on_arrow_up(&mut c);
+        let after = c.set_active_profile(slug).unwrap().unwrap();
+        assert_eq!(command_on(&after, "KeyO").as_deref(), Some("+forward"));
+        assert_eq!(
+            command_on(&after, "ArrowUp"),
+            command_on(&before, "ArrowUp")
+        );
+    }
+
+    #[test]
+    fn asis_after_apply_preview_is_empty() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.guard = no_game;
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::AsIs).unwrap();
+        c.intent(jump_to_f6()).unwrap();
+        let p = c.preview().unwrap();
+        assert!(p.rows.iter().any(|r| r.command == "+jump"));
+        c.apply(p.token).unwrap();
+        let (c, v) = reopen(&e);
+        assert!(c.preview().unwrap().rows.is_empty());
+        assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
+    }
+
+    #[test]
+    fn restart_asis_after_apply_uses_the_first_backup() {
+        let e = Env::new();
+        let original = read(&e.primary());
+        let mut c = core(&e);
+        c.guard = no_game;
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::Fresh).unwrap();
+        let p = c.preview().unwrap();
+        c.apply(p.token).unwrap();
+        c.restart(Start::AsIs).unwrap();
         assert_eq!(read(&keep_base(&e)), original);
     }
 
