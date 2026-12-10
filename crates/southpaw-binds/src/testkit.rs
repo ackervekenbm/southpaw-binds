@@ -1,13 +1,15 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! Test support only: a fake Steam root with CS2 installed. Panics on failure, like a test.
+//! Test support only: a fake Steam root with CS2 installed, and a fake local app data folder
+//! for Hell Let Loose. Panics on failure, like a test.
 
 use std::path::{Path, PathBuf};
 
 // Embedded, not read from disk, so a cross-built test exe runs anywhere.
 const DEFAULTS: &str = include_str!("../tests/fixtures/user_keys_default.vcfg");
 const AUTHOR: &str = include_str!("../tests/fixtures/cs2_user_keys_author.vcfg");
+const HLL_AUTHOR: &str = include_str!("../tests/fixtures/hll_right_hand.ini");
 
 pub struct Env {
     pub root: tempfile::TempDir,
@@ -65,6 +67,19 @@ impl Env {
         self.root
             .path()
             .join("steamapps/common/CS/game/csgo/cfg/autoexec.cfg")
+    }
+    /// The fake local app data folder (`{local_appdata}`), under the temp root.
+    pub fn local_appdata(&self) -> PathBuf {
+        self.root.path().join("localappdata")
+    }
+    /// HLL's Input.ini in the fake local app data folder (not written by `new`).
+    pub fn hll_file(&self) -> PathBuf {
+        self.local_appdata()
+            .join("HLL/Saved/Config/WindowsNoEditor/Input.ini")
+    }
+    /// HLL installed, with a right-handed Input.ini.
+    pub fn hll(&self) {
+        self.w(&self.hll_file(), HLL_AUTHOR);
     }
     pub fn w(&self, p: &Path, s: &str) {
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();

@@ -3,13 +3,14 @@
 
 //! Preview and apply: the one path from desired bindings to written game files.
 
-use super::{candidates, parse_user_file, target_file, Cs2Env};
+use super::{candidates, fill_missing, parse_user_file, target_file, GameEnv};
 use crate::discover::steam::PickedBy;
 use crate::editor::key_str;
 use crate::formats::Doc;
-use crate::game::GameDef;
+use crate::game::{Accounts, FileRole, GameDef};
 use crate::model::BindingSet;
 use crate::platform::guard::{self, GuardError, GuardFn, Warning};
+use crate::platform::paths::resolve;
 use crate::safety::{
     apply::{self, ApplyReport, WriteTarget},
     backup,
@@ -54,6 +55,11 @@ pub enum PreviewWarning {
     AutoexecBinds(PathBuf),
     AuthoritativeUnconfirmed,
     GameRunning(String),
+    /// The file lacks these lists, so the app writes its own capture of the game's defaults.
+    MissingList {
+        game: String,
+        lists: Vec<String>,
+    },
 }
 
 impl std::fmt::Display for PreviewWarning {
@@ -80,24 +86,39 @@ impl std::fmt::Display for PreviewWarning {
             PreviewWarning::GameRunning(n) => {
                 write!(f, "{n} is running; close the game before applying")
             }
+            PreviewWarning::MissingList { game, lists } => write!(
+                f,
+                "{game} hasn't saved its {} yet, so the app writes the list it knows (captured 2026-12-10). After a game update, check your controller and mouse-look keys in game.",
+                lists
+                    .iter()
+                    .map(|l| match l.as_str() {
+                        "ActionMappings" => "action list",
+                        "AxisMappings" => "axis list",
+                        l => l,
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" and ")
+            ),
         }
     }
 }
 
 /// Preview writing `desired` to this account's target file.
-pub fn preview(e: &Cs2Env, desired: &BindingSet) -> Result<Preview> {
+pub fn preview(e: &GameEnv, desired: &BindingSet) -> Result<Preview> {
     preview_file(e, &target_file(e)?, desired)
 }
 
 /// Like `preview`, for an explicit file (the CLI's `--file`).
-pub fn preview_file(e: &Cs2Env, file: &Path, desired: &BindingSet) -> Result<Preview> {
+pub fn preview_file(e: &GameEnv, file: &Path, desired: &BindingSet) -> Result<Preview> {
     let text =
         std::fs::read_to_string(file).with_context(|| format!("cannot read {}", file.display()))?;
     let read_sha = hex::encode(Sha256::digest(text.as_bytes()));
-    let mut vcfg = parse_user_file(e, text)?;
-    let current = vcfg.read(&e.game);
-    vcfg.write(&e.game, desired)?;
-    let new_text = vcfg.text().to_string();
+    let mut doc = Doc::parse(&e.game.format, text)?;
+    let missing = doc.missing();
+    fill_missing(e, &mut doc)?;
+    let current = doc.read(&e.game);
+    doc.write(&e.game, desired)?;
+    let new_text = doc.text().to_string();
     // Apply verifies against `new_text`'s bindings, so they must be exactly `desired`.
     if Doc::parse(&e.game.format, new_text.clone())?.read(&e.game) != *desired {
         bail!(
@@ -123,9 +144,23 @@ pub fn preview_file(e: &Cs2Env, file: &Path, desired: &BindingSet) -> Result<Pre
     if let Some(p) = autoexec_with_binds(e) {
         warnings.push(PreviewWarning::AutoexecBinds(p));
     }
-    if !load_state(&e.data_dir, &e.game.id)?
-        .authoritative_files
-        .contains_key(&e.ctx.account_id)
+    // shortcut: the shipped capture can go stale after a game update; issue #82 tracks refreshing it.
+    // CS2's empty file is a normal never-customised account, so only UE4 lists warn.
+    if e.game.format == "ue4_ini" && !missing.is_empty() {
+        warnings.push(PreviewWarning::MissingList {
+            game: e.game.name.clone(),
+            lists: missing,
+        });
+    }
+    // With one file the game can read, there is nothing to confirm.
+    let readable = candidates(e)
+        .iter()
+        .filter(|(r, _)| *r != FileRole::Mirror)
+        .count();
+    if readable > 1
+        && !load_state(&e.data_dir, &e.game.id)?
+            .authoritative_files
+            .contains_key(&e.ctx.account_id)
     {
         warnings.push(PreviewWarning::AuthoritativeUnconfirmed);
     }
@@ -141,12 +176,8 @@ pub fn preview_file(e: &Cs2Env, file: &Path, desired: &BindingSet) -> Result<Pre
 }
 
 /// autoexec.cfg, if it binds keys itself. Only read, never edited.
-fn autoexec_with_binds(e: &Cs2Env) -> Option<PathBuf> {
-    let p = e
-        .ctx
-        .steam_app_dir
-        .as_ref()?
-        .join("game/csgo/cfg/autoexec.cfg");
+fn autoexec_with_binds(e: &GameEnv) -> Option<PathBuf> {
+    let p = resolve(e.game.autoexec.as_ref()?, &e.ctx).ok()?;
     let text = std::fs::read_to_string(&p).ok()?;
     text.lines()
         .map(|l| l.split("//").next().unwrap_or_default())
@@ -198,12 +229,12 @@ fn rows(game: &GameDef, current: &BindingSet, desired: &BindingSet) -> Vec<DiffR
 /// Writes the previewed file (and `also` copies) through `safety::apply`, then records the
 /// last apply for this account. `check` is `guard::check` outside tests.
 pub fn apply_desired(
-    e: &Cs2Env,
+    e: &GameEnv,
     p: &Preview,
     also: &[PathBuf],
     check: &GuardFn,
 ) -> Result<ApplyReport> {
-    if e.picked_by == PickedBy::LatestLogin {
+    if e.game.accounts == Accounts::Steam && e.picked_by == PickedBy::LatestLogin {
         bail!("refusing to write: the Steam account was guessed from the latest login; choose an account explicitly");
     }
     if also.contains(&p.file) {
@@ -292,9 +323,9 @@ pub fn apply_desired(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cs2::{env, plan, target_file};
     use crate::editor::Start;
     use crate::formats::source2_vcfg::{read_bindings, Vcfg};
+    use crate::games::{env, plan, target_file};
     use crate::platform::guard::{GuardError, Warning};
     use crate::profile::Profile;
     use crate::safety::{backup, state::load_state};
@@ -302,15 +333,17 @@ mod tests {
     use sha2::{Digest, Sha256};
     use std::path::Path;
 
-    fn cs2(t: &Env, account: u32) -> Cs2Env {
+    fn cs2(t: &Env, account: u32) -> GameEnv {
         env(
+            "cs2",
             Some(t.root.path().into()),
+            None,
             Some(account),
             Some(t.data.path().into()),
         )
         .unwrap()
     }
-    fn fresh(e: &Cs2Env) -> BindingSet {
+    fn fresh(e: &GameEnv) -> BindingSet {
         let okl = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
         plan(e, &okl, Start::Fresh, &target_file(e).unwrap(), &[])
             .unwrap()
@@ -369,8 +402,8 @@ mod tests {
         let t = Env::new();
         t.w(&t.primary(), "\"config\"\r\n{\r\n}\r\n");
         let e = cs2(&t, 42);
-        let defaults = crate::cs2::defaults(&e).unwrap();
-        assert_eq!(crate::cs2::current(&e, &t.primary()).unwrap(), defaults);
+        let defaults = crate::games::defaults(&e).unwrap();
+        assert_eq!(crate::games::current(&e, &t.primary()).unwrap(), defaults);
         let p = preview(&e, &fresh(&e)).unwrap();
         let fwd = p.rows.iter().find(|r| r.command == "+forward").unwrap();
         assert_eq!(fwd.from, vec!["KeyW".to_string()]);
@@ -379,7 +412,7 @@ mod tests {
         let written = read(&t.primary());
         // Every default key is written, moved ones as <unbound>, as CS2 writes its own file.
         assert!(written.contains("\t\t\"w\"\t\t\"<unbound>\"\r\n"));
-        assert_eq!(crate::cs2::current(&e, &t.primary()).unwrap(), fresh(&e));
+        assert_eq!(crate::games::current(&e, &t.primary()).unwrap(), fresh(&e));
     }
 
     #[test]
@@ -473,7 +506,14 @@ mod tests {
     fn apply_refuses_guessed_account() {
         let t = Env::new();
         t.two_accounts();
-        let e = env(Some(t.root.path().into()), None, Some(t.data.path().into())).unwrap();
+        let e = env(
+            "cs2",
+            Some(t.root.path().into()),
+            None,
+            None,
+            Some(t.data.path().into()),
+        )
+        .unwrap();
         let before = read(&target_file(&e).unwrap());
         let p = preview(&e, &fresh(&e)).unwrap();
         let err = apply_desired(&e, &p, &[], &no_game)
@@ -513,5 +553,92 @@ mod tests {
             assert_eq!(la.written, desired);
         }
         assert_eq!(st.last_applies[&42].path, t.primary());
+    }
+
+    fn hll(t: &Env) -> GameEnv {
+        env(
+            "hll",
+            None,
+            Some(t.local_appdata()),
+            None,
+            Some(t.data.path().into()),
+        )
+        .unwrap()
+    }
+    fn gamepad_lines(text: &str) -> Vec<&str> {
+        text.lines().filter(|l| l.contains("Gamepad")).collect()
+    }
+
+    #[test]
+    fn hll_preview_and_apply_roundtrip() {
+        let t = Env::new();
+        t.hll();
+        let e = hll(&t);
+        let before = read(&t.hll_file());
+        let current = crate::games::current(&e, &t.hll_file()).unwrap();
+        let (u, f10) = (
+            crate::model::BindKey::Known(crate::keys::KeyId::parse("KeyU").unwrap()),
+            crate::model::BindKey::Known(crate::keys::KeyId::parse("F10").unwrap()),
+        );
+        assert_eq!(current.get("onfoot", &u).unwrap(), "Reload");
+        assert_eq!(current.get("onfoot", &f10), None);
+        let mut desired = current.clone();
+        desired.remove("onfoot", &u);
+        desired.insert("onfoot", f10, "Reload".into());
+        let p = preview(&e, &desired).unwrap();
+        assert_eq!(p.file, t.hll_file());
+        let row = p.rows.iter().find(|r| r.command == "Reload").unwrap();
+        assert_eq!(
+            (row.from.clone(), row.to.clone()),
+            (vec!["KeyU".into()], vec!["F10".into()])
+        );
+        apply_desired(&e, &p, &[], &no_game).unwrap();
+        let after = read(&t.hll_file());
+        assert_eq!(crate::games::current(&e, &t.hll_file()).unwrap(), desired);
+        assert_eq!(gamepad_lines(&after), gamepad_lines(&before));
+        assert!(load_state(t.data.path(), "hll")
+            .unwrap()
+            .last_applies
+            .contains_key(&0));
+    }
+
+    #[test]
+    fn hll_missing_axes_warns_and_writes_all() {
+        let t = Env::new();
+        t.w(&t.hll_file(), &crate::formats::fx("hll_no_axes.ini"));
+        let e = hll(&t);
+        let desired = crate::games::current(&e, &t.hll_file()).unwrap();
+        let p = preview(&e, &desired).unwrap();
+        assert!(p.warnings.contains(&PreviewWarning::MissingList {
+            game: "Hell Let Loose".into(),
+            lists: vec!["AxisMappings".into()],
+        }));
+        let w = p
+            .warnings
+            .iter()
+            .find(|w| matches!(w, PreviewWarning::MissingList { .. }))
+            .unwrap()
+            .to_string();
+        assert!(w.starts_with("Hell Let Loose hasn't saved its axis list yet, so the app writes the list it knows (captured 2026-12-10)."), "{w}");
+        apply_desired(&e, &p, &[], &no_game).unwrap();
+        let axes = read(&t.hll_file())
+            .lines()
+            .filter(|l| l.starts_with("AxisMappings="))
+            .count();
+        assert_eq!(axes, 77);
+    }
+
+    #[test]
+    fn hll_single_file_never_unconfirmed() {
+        let t = Env::new();
+        t.hll();
+        let e = hll(&t);
+        let desired = crate::games::current(&e, &t.hll_file()).unwrap();
+        let p = preview(&e, &desired).unwrap();
+        assert!(p.others.is_empty());
+        assert!(!p.warnings.iter().any(|w| matches!(
+            w,
+            PreviewWarning::AuthoritativeUnconfirmed | PreviewWarning::CloudNotUpdated(_)
+        )));
     }
 }

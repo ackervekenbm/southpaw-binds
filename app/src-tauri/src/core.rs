@@ -5,12 +5,12 @@
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use southpaw_binds::cs2::{self, Cs2Env, HomeLine, PreviewWarning, WhichFileResult};
 use southpaw_binds::discover::steam::{parse_loginusers, steam_root, PickedBy};
 use southpaw_binds::editor::{
     store, FileStateView, GameFacts, Overrides, Session, Start, ViewModel,
 };
 use southpaw_binds::game::GameDef;
+use southpaw_binds::games::{self, GameEnv, HomeLine, PreviewWarning, WhichFileResult};
 use southpaw_binds::keyboard::{geometry, Cap};
 use southpaw_binds::keys::{KeyId, Layout};
 use southpaw_binds::model::{BindKey, BindingSet};
@@ -331,7 +331,7 @@ pub struct AppCore {
 
 /// The opened game and account: what a session is built from, and where its edits are saved.
 struct Game {
-    env: Cs2Env,
+    env: GameEnv,
     /// The active profile's slug (`profile_store`), and the profile itself.
     profile_slug: String,
     profile: Profile,
@@ -462,7 +462,7 @@ const SET_UP_AGAIN: &str = "This game was set up before profiles became swaps. S
 /// `applied` is `None` when state.json can't be read: then only the stored one is used.
 /// `None`: there is none, or `target` is missing.
 fn keep_base(
-    e: &Cs2Env,
+    e: &GameEnv,
     target: &Path,
     applied: Option<bool>,
     retake: bool,
@@ -502,7 +502,7 @@ fn keep_base(
     if !snap.exists() {
         return Ok(None);
     }
-    cs2::current(e, &snap).map(Some).map_err(msg)
+    games::current(e, &snap).map(Some).map_err(msg)
 }
 
 fn join(a: Option<String>, b: Option<String>) -> Option<String> {
@@ -514,11 +514,11 @@ fn join(a: Option<String>, b: Option<String>) -> Option<String> {
 
 /// The file Apply writes for this account, whether the check confirmed it, and whether this
 /// account applied. A broken state.json gives the Primary file, neither, and why.
-fn target(e: &Cs2Env) -> Result<(PathBuf, bool, bool, Option<String>), String> {
+fn target(e: &GameEnv) -> Result<(PathBuf, bool, bool, Option<String>), String> {
     let id = e.ctx.account_id;
     match load_state(&e.data_dir, &e.game.id) {
         Ok(st) => Ok((
-            cs2::target_file(e).map_err(msg)?,
+            games::target_file(e).map_err(msg)?,
             st.authoritative_files.contains_key(&id),
             st.last_applies.contains_key(&id),
             None,
@@ -530,7 +530,7 @@ fn target(e: &Cs2Env) -> Result<(PathBuf, bool, bool, Option<String>), String> {
                 x => x.to_string(),
             };
             Ok((
-                cs2::primary_file(e).map_err(msg)?,
+                games::primary_file(e).map_err(msg)?,
                 false,
                 false,
                 Some(format!("Couldn't read {why}; the file check and apply are off until it's fixed or removed")),
@@ -540,16 +540,16 @@ fn target(e: &Cs2Env) -> Result<(PathBuf, bool, bool, Option<String>), String> {
 }
 
 /// "primary", "cloud" or "mirror": the file's role for this game, else "other".
-fn role(e: &Cs2Env, f: &Path) -> String {
-    cs2::candidates(e)
+fn role(e: &GameEnv, f: &Path) -> String {
+    games::candidates(e)
         .iter()
         .find(|(_, c)| c == f)
         .map_or("other".into(), |(r, _)| format!("{r:?}").to_lowercase())
 }
 
 /// `None` when this account never applied, or its backup is gone: nothing to compare with.
-fn file_state(e: &Cs2Env) -> Result<Option<FileStateView>, String> {
-    match cs2::file_state(e) {
+fn file_state(e: &GameEnv) -> Result<Option<FileStateView>, String> {
+    match games::file_state(e) {
         Ok(fs) => Ok(fs.map(|(kind, n)| FileStateView {
             kind,
             differences: n as u32,
@@ -577,7 +577,7 @@ fn save(path: &Path, dirty: &mut bool, s: &Session, changed: bool) -> Option<Str
 }
 
 /// sha256 of the file as read and the text Apply would write.
-fn token(p: &cs2::Preview) -> String {
+fn token(p: &games::Preview) -> String {
     let mut h = Sha256::new();
     h.update(p.read_sha.as_bytes());
     h.update([0]);
@@ -592,6 +592,7 @@ fn kind(w: &PreviewWarning) -> &'static str {
         PreviewWarning::AutoexecBinds(_) => "AutoexecBinds",
         PreviewWarning::AuthoritativeUnconfirmed => "AuthoritativeUnconfirmed",
         PreviewWarning::GameRunning(_) => "GameRunning",
+        PreviewWarning::MissingList { .. } => "MissingList",
     }
 }
 
@@ -690,9 +691,9 @@ impl AppCore {
         }
         .ok_or("no default profile")?;
         let game = GameDef::from_toml(southpaw_binds::GAME_CS2).map_err(msg)?;
-        let installed = cs2::installed(self.steam_root.clone());
+        let installed = games::installed(&game, self.steam_root.clone(), None);
         // Home always opens: no Steam or no CS2 is an empty game, anything else is said on it.
-        let (lines, error) = match cs2::home_lines(self.steam_root.clone(), &data) {
+        let (lines, error) = match games::home_lines(&game, self.steam_root.clone(), None, &data) {
             Ok(l) => (l, None),
             Err(_) if !installed => (vec![], None),
             Err(x) => (vec![], Some(msg(x))),
@@ -725,7 +726,7 @@ impl AppCore {
         }
         self.flush()?;
         // A failed open keeps the game that was open: the UI can still go back to it.
-        let data_dir = cs2::data_dir_or_default(self.data_dir.clone()).map_err(msg)?;
+        let data_dir = games::data_dir_or_default(self.data_dir.clone()).map_err(msg)?;
         let keyboard = settings::load(&data_dir).keyboard;
         let persona = self
             .steam_root
@@ -736,7 +737,14 @@ impl AppCore {
             .and_then(|us| us.into_iter().find(|u| u.account_id == account))
             .map(|u| u.persona)
             .filter(|p| !p.is_empty());
-        let e = cs2::env(self.steam_root.clone(), Some(account), Some(data_dir)).map_err(msg)?;
+        let e = games::env(
+            "cs2",
+            self.steam_root.clone(),
+            None,
+            Some(account),
+            Some(data_dir),
+        )
+        .map_err(msg)?;
         // A broken state.json must not lock the user out: open on the Primary file; preview and
         // apply keep refusing with its path.
         let (target, file_confirmed, applied, state_notice) = target(&e)?;
@@ -779,11 +787,11 @@ impl AppCore {
             file_confirmed,
             applied,
             current: if target.exists() {
-                cs2::current(&e, &target).map_err(msg)?
+                games::current(&e, &target).map_err(msg)?
             } else {
-                cs2::defaults(&e).map_err(msg)?
+                games::defaults(&e).map_err(msg)?
             },
-            defaults: cs2::defaults(&e).map_err(msg)?,
+            defaults: games::defaults(&e).map_err(msg)?,
             file_state: fs,
             notice: join(missing, join(notice, a.notice)),
             env: e,
@@ -869,8 +877,8 @@ impl AppCore {
         self.flush()?;
         let g = self.game.as_mut().ok_or("no game is open")?;
         // The file as it is now: an apply or the game may have changed it.
-        let target = cs2::target_file(&g.env).map_err(msg)?;
-        g.current = cs2::current(&g.env, &target).map_err(msg)?;
+        let target = games::target_file(&g.env).map_err(msg)?;
+        g.current = games::current(&g.env, &target).map_err(msg)?;
         // Before an apply Keep and AsIs take a new snapshot; after one it keeps its own.
         if matches!(start, Start::Keep | Start::AsIs) {
             g.load_keep_base(start, true)?;
@@ -900,17 +908,17 @@ impl AppCore {
     /// Step 1 of "Which file counts?": snapshot every candidate file.
     pub fn which_file_start(&self) -> Result<(), String> {
         let g = self.game.as_ref().ok_or("no game is open")?;
-        cs2::which_file_start(&g.env).map_err(msg)
+        games::which_file_start(&g.env).map_err(msg)
     }
 
     /// Step 3: record the file that changed, then rebuild from it, since the user just edited it in-game.
     pub fn which_file_finish(&mut self) -> Result<WhichFileDone, String> {
         let g = self.game.as_mut().ok_or("no game is open")?;
-        let result = cs2::which_file_finish(&g.env).map_err(msg)?;
+        let result = games::which_file_finish(&g.env).map_err(msg)?;
         let (target, confirmed, _, _) = target(&g.env)?;
         g.file_role = role(&g.env, &target);
         g.file_confirmed = confirmed;
-        g.current = cs2::current(&g.env, &target).map_err(msg)?;
+        g.current = games::current(&g.env, &target).map_err(msg)?;
         // The confirmed file may be another one: before an apply, Keep and AsIs snapshot it again.
         let start = g.session.as_ref().map(|s| s.overrides().start);
         if let Some(start @ (Start::Keep | Start::AsIs)) = start {
@@ -964,18 +972,18 @@ impl AppCore {
                     .last_applies
                     .remove(&g.env.ctx.account_id)
                     .ok_or("nothing was applied yet")?;
-                let current = cs2::current(&g.env, &la.path).map_err(msg)?;
+                let current = games::current(&g.env, &la.path).map_err(msg)?;
                 // The session now holds the file's bindings; only Apply would record them.
                 // Undoing the import doesn't bring the banner back: the file still holds the in-game bindings.
                 g.file_state = None;
                 s.import_external(&current, &la.written)
             }
             Intent::KeepAsIs { context, command } => {
-                let file = cs2::target_file(&g.env).map_err(msg)?;
+                let file = games::target_file(&g.env).map_err(msg)?;
                 s.keep_as_is(
                     &context,
                     &command,
-                    &cs2::current(&g.env, &file).map_err(msg)?,
+                    &games::current(&g.env, &file).map_err(msg)?,
                 )
             }
         };
@@ -988,10 +996,10 @@ impl AppCore {
     }
 
     /// The open game and a fresh preview of its session.
-    fn fresh_preview(&self) -> Result<(&Game, cs2::Preview), String> {
+    fn fresh_preview(&self) -> Result<(&Game, games::Preview), String> {
         let g = self.game.as_ref().ok_or("no game is open")?;
         let s = g.session.as_ref().ok_or("choose a start first")?;
-        let p = cs2::preview(&g.env, s.desired()).map_err(msg)?;
+        let p = games::preview(&g.env, s.desired()).map_err(msg)?;
         if g.needs_setup_again() {
             return Err(SET_UP_AGAIN.into());
         }
@@ -1089,7 +1097,7 @@ impl AppCore {
                 "The bindings or the file changed since the preview; review it again".into(),
             );
         }
-        let r = cs2::apply_desired(&g.env, &p, &[], &self.guard).map_err(msg)?;
+        let r = games::apply_desired(&g.env, &p, &[], &self.guard).map_err(msg)?;
         let g = self.game.as_mut().ok_or("no game is open")?;
         g.applied = true;
         // The files are written; a failed re-check only hides the banner, never fails the apply.
@@ -1108,7 +1116,7 @@ impl AppCore {
     /// Every backup of the open game, newest first.
     pub fn list_backups(&self) -> Result<Vec<BackupView>, String> {
         let g = self.game.as_ref().ok_or("no game is open")?;
-        let allowed: Vec<PathBuf> = cs2::candidates(&g.env)
+        let allowed: Vec<PathBuf> = games::candidates(&g.env)
             .into_iter()
             .map(|(_, p)| p)
             .collect();
@@ -1161,7 +1169,7 @@ impl AppCore {
         let e = &g.env;
         let account = e.ctx.account_id;
         // Only this account's files of this game, never a path from another account or elsewhere.
-        let allowed: Vec<PathBuf> = cs2::candidates(e).into_iter().map(|(_, p)| p).collect();
+        let allowed: Vec<PathBuf> = games::candidates(e).into_iter().map(|(_, p)| p).collect();
         let r = match safety::restore(
             &e.data_dir,
             &e.game.id,
@@ -1227,7 +1235,7 @@ impl AppCore {
     fn data(&self) -> Result<PathBuf, String> {
         match &self.game {
             Some(g) => Ok(g.env.data_dir.clone()),
-            None => cs2::data_dir_or_default(self.data_dir.clone()).map_err(msg),
+            None => games::data_dir_or_default(self.data_dir.clone()).map_err(msg),
         }
     }
 
@@ -2164,7 +2172,7 @@ mod tests {
         // The built-in's swaps of the file, plus +jump's move from Space (unpaired) to F6: two slots.
         let (c, v) = reopen(&e);
         let g = c.game.as_ref().unwrap();
-        let file = cs2::current(&g.env, &e.primary()).unwrap();
+        let file = games::current(&g.env, &e.primary()).unwrap();
         let builtin = profile_store::load(e.data.path(), profile_store::BUILTIN).unwrap();
         let swapped = southpaw_binds::remap::translate(&file, &builtin, &g.env.game);
         let n = southpaw_binds::model::diff(&file, &swapped).len() + 2;

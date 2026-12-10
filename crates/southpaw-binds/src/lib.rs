@@ -1,11 +1,11 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-pub mod cs2;
 pub mod discover;
 pub mod editor;
 pub mod formats;
 pub mod game;
+pub mod games;
 pub mod keyboard;
 pub mod keys;
 pub mod model;

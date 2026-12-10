@@ -1,12 +1,14 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! What Home shows for CS2: one line per Steam account that has a keys file or Southpaw data.
+//! What Home shows for a game: one line per account that has a keys file or Southpaw data.
 
-use super::{candidates, env, file_state};
+use super::{candidates, env, file_state, GameEnv};
 use crate::discover::steam::{find_app_dir, parse_libraryfolders, parse_loginusers, steam_root};
 use crate::editor::store::overrides_path;
 use crate::editor::FileStateView;
+use crate::game::{Accounts, GameDef};
+use crate::platform::paths::{resolve, PathContext};
 use crate::safety::state::load_state;
 use anyhow::{anyhow, Context, Result};
 use serde::Serialize;
@@ -37,18 +39,40 @@ pub struct HomeLine {
     pub file_state: Option<FileStateView>,
 }
 
-/// CS2's app folder is found in a Steam library.
-pub fn installed(steam_root_arg: Option<PathBuf>) -> bool {
-    let Some(root) = steam_root_arg.or_else(steam_root) else {
-        return false;
+/// The game's `installed` path exists (for a Steam game: its app folder in a Steam library).
+pub fn installed(
+    game: &GameDef,
+    steam_root_arg: Option<PathBuf>,
+    local_appdata: Option<PathBuf>,
+) -> bool {
+    let steam_app_dir = (|| {
+        let root = steam_root_arg.clone().or_else(steam_root)?;
+        let libs = std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf")).ok()?;
+        find_app_dir(&parse_libraryfolders(&libs).ok()?, game.steam_app_id?)
+    })();
+    let ctx = PathContext {
+        steam_root: steam_root_arg.unwrap_or_default(),
+        account_id: 0,
+        steam_app_dir,
+        documents: dirs::document_dir(),
+        local_appdata: local_appdata.or_else(dirs::data_local_dir),
     };
-    std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf"))
-        .ok()
-        .and_then(|t| parse_libraryfolders(&t).ok())
-        .is_some_and(|libs| find_app_dir(&libs, 730).is_some())
+    resolve(&game.installed, &ctx).is_ok_and(|p| p.exists())
 }
 
-pub fn home_lines(steam_root_arg: Option<PathBuf>, data_dir: &Path) -> Result<Vec<HomeLine>> {
+/// One line per Steam account with a file or Southpaw data; a game without accounts gives at
+/// most one line, account `0`.
+pub fn home_lines(
+    game: &GameDef,
+    steam_root_arg: Option<PathBuf>,
+    local_appdata: Option<PathBuf>,
+    data_dir: &Path,
+) -> Result<Vec<HomeLine>> {
+    let data = Some(data_dir.to_path_buf());
+    if game.accounts == Accounts::None {
+        let e = env(&game.id, steam_root_arg, local_appdata, None, data);
+        return Ok(line(e, 0, None, data_dir).into_iter().collect());
+    }
     let root = steam_root_arg
         .or_else(steam_root)
         .ok_or_else(|| anyhow!("Steam not found"))?;
@@ -56,61 +80,72 @@ pub fn home_lines(steam_root_arg: Option<PathBuf>, data_dir: &Path) -> Result<Ve
         &std::fs::read_to_string(root.join("config/loginusers.vdf"))
             .with_context(|| format!("cannot read loginusers.vdf under {}", root.display()))?,
     )?;
-    let mut lines = Vec::new();
-    for u in users {
-        let id = u.account_id;
-        let persona = Some(u.persona).filter(|p| !p.is_empty());
-        let e = match env(Some(root.clone()), Some(id), Some(data_dir.to_path_buf())) {
-            Ok(e) => e,
-            // One account that can't be resolved still gets a line, with the reason.
-            Err(er) => {
-                lines.push(HomeLine {
-                    account: id,
-                    persona,
-                    status: unreadable(&format!("{er:#}")),
-                    file_state: None,
-                });
-                continue;
-            }
-        };
-        let has_file = candidates(&e)
-            .iter()
-            .any(|(r, p)| *r != crate::game::FileRole::Mirror && p.exists());
-        let has_overrides = overrides_path(data_dir, &e.game.id, id).exists();
-        let state = load_state(data_dir, &e.game.id);
-        let last = state.as_ref().ok().and_then(|s| s.last_applies.get(&id));
-        // With a corrupt state.json a last apply is unknowable, so only file and overrides list a line.
-        if !(has_file || has_overrides || last.is_some())
-            || (state.is_err() && !(has_file || has_overrides))
-        {
-            continue;
+    Ok(users
+        .into_iter()
+        .filter_map(|u| {
+            let id = u.account_id;
+            let e = env(
+                &game.id,
+                Some(root.clone()),
+                local_appdata.clone(),
+                Some(id),
+                data.clone(),
+            );
+            line(e, id, Some(u.persona).filter(|p| !p.is_empty()), data_dir)
+        })
+        .collect())
+}
+
+/// The account's line, or `None` when it has no file and no Southpaw data.
+fn line(e: Result<GameEnv>, id: u32, persona: Option<String>, data_dir: &Path) -> Option<HomeLine> {
+    let e = match e {
+        Ok(e) => e,
+        // One account that can't be resolved still gets a line, with the reason.
+        Err(er) => {
+            return Some(HomeLine {
+                account: id,
+                persona,
+                status: unreadable(&format!("{er:#}")),
+                file_state: None,
+            })
         }
-        let (status, file_state) = match (&state, has_file, has_overrides || last.is_some()) {
-            (Err(er), _, _) => (unreadable(er), None),
-            (_, false, _) => (LineStatus::FileMissing, None),
-            (_, true, false) => (LineStatus::NotSetUp, None),
-            (_, true, true) => match file_state(&e) {
-                Err(er) => (unreadable(&er), None),
-                Ok(fs) => {
-                    let fs = fs.map(|(kind, n)| FileStateView {
-                        kind,
-                        differences: n as u32,
-                    });
-                    match last.and_then(|la| la.backup_id.parse().ok()) {
-                        Some(at_ms) => (LineStatus::Applied { at_ms }, fs),
-                        None => (LineStatus::SetUp, fs),
-                    }
-                }
-            },
-        };
-        lines.push(HomeLine {
-            account: id,
-            persona,
-            status,
-            file_state,
-        });
+    };
+    let has_file = candidates(&e)
+        .iter()
+        .any(|(r, p)| *r != crate::game::FileRole::Mirror && p.exists());
+    let has_overrides = overrides_path(data_dir, &e.game.id, id).exists();
+    let state = load_state(data_dir, &e.game.id);
+    let last = state.as_ref().ok().and_then(|s| s.last_applies.get(&id));
+    // With a corrupt state.json a last apply is unknowable, so only file and overrides list a line.
+    if !(has_file || has_overrides || last.is_some())
+        || (state.is_err() && !(has_file || has_overrides))
+    {
+        return None;
     }
-    Ok(lines)
+    let (status, file_state) = match (&state, has_file, has_overrides || last.is_some()) {
+        (Err(er), _, _) => (unreadable(er), None),
+        (_, false, _) => (LineStatus::FileMissing, None),
+        (_, true, false) => (LineStatus::NotSetUp, None),
+        (_, true, true) => match file_state(&e) {
+            Err(er) => (unreadable(&er), None),
+            Ok(fs) => {
+                let fs = fs.map(|(kind, n)| FileStateView {
+                    kind,
+                    differences: n as u32,
+                });
+                match last.and_then(|la| la.backup_id.parse().ok()) {
+                    Some(at_ms) => (LineStatus::Applied { at_ms }, fs),
+                    None => (LineStatus::SetUp, fs),
+                }
+            }
+        },
+    };
+    Some(HomeLine {
+        account: id,
+        persona,
+        status,
+        file_state,
+    })
 }
 
 fn unreadable(e: &impl std::fmt::Display) -> LineStatus {
@@ -128,8 +163,11 @@ mod tests {
     use crate::safety::state::FileState;
     use crate::testkit::Env;
 
+    fn cs2() -> GameDef {
+        GameDef::from_toml(crate::GAME_CS2).unwrap()
+    }
     fn lines(t: &Env) -> Vec<HomeLine> {
-        home_lines(Some(t.root.path().into()), t.data.path()).unwrap()
+        home_lines(&cs2(), Some(t.root.path().into()), None, t.data.path()).unwrap()
     }
     fn no_game(_: &[String]) -> Result<Vec<Warning>, GuardError> {
         Ok(vec![])
@@ -138,7 +176,7 @@ mod tests {
     #[test]
     fn one_account_not_set_up() {
         let t = Env::new();
-        assert!(installed(Some(t.root.path().into())));
+        assert!(installed(&cs2(), Some(t.root.path().into()), None));
         assert_eq!(
             lines(&t),
             vec![HomeLine {
@@ -183,17 +221,19 @@ mod tests {
     fn applied_line_has_date_and_state() {
         let t = Env::new();
         let e = env(
+            "cs2",
             Some(t.root.path().into()),
+            None,
             Some(42),
             Some(t.data.path().into()),
         )
         .unwrap();
         let okl = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
-        let desired = crate::cs2::plan(&e, &okl, Start::Fresh, &t.primary(), &[])
+        let desired = crate::games::plan(&e, &okl, Start::Fresh, &t.primary(), &[])
             .unwrap()
             .desired;
-        let p = crate::cs2::preview(&e, &desired).unwrap();
-        crate::cs2::apply_desired(&e, &p, &[], &no_game).unwrap();
+        let p = crate::games::preview(&e, &desired).unwrap();
+        crate::games::apply_desired(&e, &p, &[], &no_game).unwrap();
         t.w(&overrides_path(t.data.path(), "cs2", 42), "{}");
         let l = lines(&t);
         let st = load_state(t.data.path(), "cs2").unwrap();
@@ -238,17 +278,19 @@ mod tests {
     fn applied_then_file_deleted_is_file_missing() {
         let t = Env::new();
         let e = env(
+            "cs2",
             Some(t.root.path().into()),
+            None,
             Some(42),
             Some(t.data.path().into()),
         )
         .unwrap();
         let okl = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
-        let desired = crate::cs2::plan(&e, &okl, Start::Fresh, &t.primary(), &[])
+        let desired = crate::games::plan(&e, &okl, Start::Fresh, &t.primary(), &[])
             .unwrap()
             .desired;
-        let p = crate::cs2::preview(&e, &desired).unwrap();
-        crate::cs2::apply_desired(&e, &p, &[], &no_game).unwrap();
+        let p = crate::games::preview(&e, &desired).unwrap();
+        crate::games::apply_desired(&e, &p, &[], &no_game).unwrap();
         std::fs::remove_file(t.primary()).unwrap();
         let _ = std::fs::remove_file(t.cloud());
         let l = lines(&t);
@@ -268,5 +310,44 @@ mod tests {
             &l.status,
             LineStatus::Unreadable { reason } if reason.contains("libraryfolders.vdf")
         )));
+    }
+
+    #[test]
+    fn hll_home_line_without_account() {
+        let t = Env::new();
+        let hll = GameDef::from_toml(crate::GAME_HLL).unwrap();
+        let lines = || home_lines(&hll, None, Some(t.local_appdata()), t.data.path()).unwrap();
+        assert!(!installed(&hll, None, Some(t.local_appdata())));
+        assert_eq!(lines(), vec![]);
+        t.hll();
+        assert!(installed(&hll, None, Some(t.local_appdata())));
+        assert_eq!(
+            lines(),
+            vec![HomeLine {
+                account: 0,
+                persona: None,
+                status: LineStatus::NotSetUp,
+                file_state: None
+            }]
+        );
+        let e = env(
+            "hll",
+            None,
+            Some(t.local_appdata()),
+            None,
+            Some(t.data.path().into()),
+        )
+        .unwrap();
+        let desired = crate::games::current(&e, &t.hll_file()).unwrap();
+        let p = crate::games::preview(&e, &desired).unwrap();
+        crate::games::apply_desired(&e, &p, &[], &no_game).unwrap();
+        let at: u64 = load_state(t.data.path(), "hll").unwrap().last_applies[&0]
+            .backup_id
+            .parse()
+            .unwrap();
+        let l = lines();
+        assert_eq!(l.len(), 1);
+        assert_eq!(l[0].status, LineStatus::Applied { at_ms: at });
+        assert_eq!(l[0].file_state.unwrap().kind, FileState::Ok);
     }
 }

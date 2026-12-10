@@ -1,7 +1,7 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! CS2 glue: resolves the Steam environment, plans binding changes, previews and applies them.
+//! The game layer, for every game: resolves a game's environment (Steam or not), plans binding changes, previews and applies them.
 //! No CLI parsing here.
 use crate::discover::steam::DiscoverError::{AccountNotFound, AmbiguousAccount};
 use crate::discover::steam::{
@@ -9,7 +9,7 @@ use crate::discover::steam::{
 };
 use crate::editor::{Overrides, Session, Start};
 use crate::formats::Doc;
-use crate::game::{Defaults, FileRole, GameDef};
+use crate::game::{Accounts, Defaults, FileRole, GameDef};
 use crate::model::{diff, BindingSet, Change};
 use crate::platform::paths::{resolve, PathContext};
 use crate::profile::Profile;
@@ -24,7 +24,7 @@ mod preview;
 pub use home::{home_lines, installed, HomeLine, LineStatus};
 pub use preview::{apply_desired, preview, preview_file, DiffRow, Preview, PreviewWarning};
 
-pub struct Cs2Env {
+pub struct GameEnv {
     pub game: GameDef,
     pub ctx: PathContext,
     pub data_dir: PathBuf,
@@ -37,12 +37,37 @@ pub struct Plan {
     pub changes: Vec<Change>,
 }
 
+/// The environment of `game` (an id from `crate::games()`). Steam games pick a Steam account;
+/// a game without accounts needs no Steam and is account `0`. `local_appdata: None` means the
+/// OS's own.
 pub fn env(
+    game: &str,
     steam_root_arg: Option<PathBuf>,
+    local_appdata: Option<PathBuf>,
     account: Option<u32>,
     data_dir: Option<PathBuf>,
-) -> Result<Cs2Env> {
-    let game = GameDef::from_toml(crate::GAME_CS2)?;
+) -> Result<GameEnv> {
+    let game = crate::games()
+        .into_iter()
+        .find(|g| g.id == game)
+        .ok_or_else(|| anyhow!("unknown game {game}"))?;
+    let local_appdata = local_appdata.or_else(dirs::data_local_dir);
+    let data_dir = data_dir_or_default(data_dir)?;
+    if game.accounts == Accounts::None {
+        let ctx = PathContext {
+            steam_root: steam_root_arg.unwrap_or_default(),
+            account_id: 0,
+            steam_app_dir: None,
+            documents: dirs::document_dir(),
+            local_appdata,
+        };
+        return Ok(GameEnv {
+            game,
+            ctx,
+            data_dir,
+            picked_by: PickedBy::Explicit,
+        });
+    }
     let root = steam_root_arg
         .or_else(steam_root)
         .ok_or_else(|| anyhow!("Steam not found; pass --steam-root"))?;
@@ -67,12 +92,12 @@ pub fn env(
         steam_root: root,
         account_id: user.account_id,
         documents: dirs::document_dir(),
-        local_appdata: dirs::data_local_dir(),
+        local_appdata,
     };
-    Ok(Cs2Env {
+    Ok(GameEnv {
         game,
         ctx,
-        data_dir: data_dir_or_default(data_dir)?,
+        data_dir,
         picked_by,
     })
 }
@@ -85,7 +110,7 @@ pub fn data_dir_or_default(data_dir: Option<PathBuf>) -> Result<PathBuf> {
         .ok_or_else(|| anyhow!("no data directory; pass --data-dir"))
 }
 
-pub fn candidates(e: &Cs2Env) -> Vec<(FileRole, PathBuf)> {
+pub fn candidates(e: &GameEnv) -> Vec<(FileRole, PathBuf)> {
     e.game
         .files
         .iter()
@@ -93,7 +118,7 @@ pub fn candidates(e: &Cs2Env) -> Vec<(FileRole, PathBuf)> {
         .collect()
 }
 
-pub fn target_file(e: &Cs2Env) -> Result<PathBuf> {
+pub fn target_file(e: &GameEnv) -> Result<PathBuf> {
     if let Some(p) = load_state(&e.data_dir, &e.game.id)?
         .authoritative_files
         .remove(&e.ctx.account_id)
@@ -104,7 +129,7 @@ pub fn target_file(e: &Cs2Env) -> Result<PathBuf> {
 }
 
 /// The account's Primary file, whatever the state says.
-pub fn primary_file(e: &Cs2Env) -> Result<PathBuf> {
+pub fn primary_file(e: &GameEnv) -> Result<PathBuf> {
     candidates(e)
         .into_iter()
         .find(|(r, _)| *r == FileRole::Primary)
@@ -134,7 +159,7 @@ pub enum WhichFileResult {
     },
 }
 
-fn which_file_snapshot(e: &Cs2Env) -> PathBuf {
+fn which_file_snapshot(e: &GameEnv) -> PathBuf {
     e.data_dir
         .join("games")
         .join(&e.game.id)
@@ -142,12 +167,12 @@ fn which_file_snapshot(e: &Cs2Env) -> PathBuf {
         .join("which-file.json")
 }
 
-fn candidate_paths(e: &Cs2Env) -> Vec<PathBuf> {
+fn candidate_paths(e: &GameEnv) -> Vec<PathBuf> {
     candidates(e).into_iter().map(|(_, p)| p).collect()
 }
 
 /// Snapshots every candidate file, before the user changes a binding in-game.
-pub fn which_file_start(e: &Cs2Env) -> Result<()> {
+pub fn which_file_start(e: &GameEnv) -> Result<()> {
     let snap = which_file_snapshot(e);
     std::fs::create_dir_all(snap.parent().unwrap())?;
     std::fs::write(
@@ -158,7 +183,7 @@ pub fn which_file_start(e: &Cs2Env) -> Result<()> {
 }
 
 /// Compares the candidates with the snapshot and records the one changed Primary or Cloud file.
-pub fn which_file_finish(e: &Cs2Env) -> Result<WhichFileResult> {
+pub fn which_file_finish(e: &GameEnv) -> Result<WhichFileResult> {
     let before = serde_json::from_str(
         &std::fs::read_to_string(which_file_snapshot(e)).context("run `which-file start` first")?,
     )?;
@@ -190,11 +215,11 @@ pub fn which_file_finish(e: &Cs2Env) -> Result<WhichFileResult> {
 }
 
 /// The game's own default bindings, from its defaults file.
-pub fn defaults(e: &Cs2Env) -> Result<BindingSet> {
+pub fn defaults(e: &GameEnv) -> Result<BindingSet> {
     Ok(defaults_doc(e)?.read(&e.game))
 }
 
-fn defaults_doc(e: &Cs2Env) -> Result<Doc> {
+fn defaults_doc(e: &GameEnv) -> Result<Doc> {
     let text = match &e.game.defaults {
         Defaults::File { file: tpl } => {
             let p = resolve(tpl, &e.ctx)?;
@@ -212,7 +237,7 @@ fn defaults_doc(e: &Cs2Env) -> Result<Doc> {
 /// How the file this account last applied to compares with that apply (spec 8.2), and how many
 /// slots differ from what was written. `None` if the account never applied; a missing backup is
 /// `SafetyError::NoSuchBackup`.
-pub fn file_state(e: &Cs2Env) -> Result<Option<(FileState, usize)>> {
+pub fn file_state(e: &GameEnv) -> Result<Option<(FileState, usize)>> {
     let Some(la) = load_state(&e.data_dir, &e.game.id)?
         .last_applies
         .remove(&e.ctx.account_id)
@@ -237,7 +262,7 @@ pub fn file_state(e: &Cs2Env) -> Result<Option<(FileState, usize)>> {
 }
 
 /// The bindings currently in `file`.
-pub fn current(e: &Cs2Env, file: &Path) -> Result<BindingSet> {
+pub fn current(e: &GameEnv, file: &Path) -> Result<BindingSet> {
     let text =
         std::fs::read_to_string(file).with_context(|| format!("cannot read {}", file.display()))?;
     Ok(parse_user_file(e, text)?.read(&e.game))
@@ -245,16 +270,22 @@ pub fn current(e: &Cs2Env, file: &Path) -> Result<BindingSet> {
 
 /// Parses a user bindings file. An empty one (a never-customised account) means the game's
 /// defaults, so its block is filled with them and is written out in full, as CS2 writes it.
-pub fn parse_user_file(e: &Cs2Env, text: String) -> Result<Doc> {
+pub fn parse_user_file(e: &GameEnv, text: String) -> Result<Doc> {
     let mut v = Doc::parse(&e.game.format, text)?;
-    if !v.missing().is_empty() {
-        v.fill_missing(&e.game, &defaults_doc(e)?)?;
-    }
+    fill_missing(e, &mut v)?;
     Ok(v)
 }
 
+/// Fills what the file lacks from the game's defaults (see `Doc::missing`).
+fn fill_missing(e: &GameEnv, v: &mut Doc) -> Result<()> {
+    if !v.missing().is_empty() {
+        v.fill_missing(&e.game, &defaults_doc(e)?)?;
+    }
+    Ok(())
+}
+
 pub fn plan(
-    e: &Cs2Env,
+    e: &GameEnv,
     profile: &Profile,
     start: Start,
     file: &Path,
@@ -300,9 +331,11 @@ mod tests {
     use super::*;
     use crate::testkit::Env;
 
-    fn cs2(t: &Env) -> Cs2Env {
+    fn cs2(t: &Env) -> GameEnv {
         env(
+            "cs2",
             Some(t.root.path().into()),
+            None,
             Some(42),
             Some(t.data.path().into()),
         )
@@ -361,5 +394,24 @@ mod tests {
                 paths: vec![t.mirror()]
             }
         );
+    }
+
+    #[test]
+    fn hll_env_needs_no_steam() {
+        let t = Env::new();
+        std::fs::remove_file(t.root.path().join("config/loginusers.vdf")).unwrap();
+        t.hll();
+        let e = env(
+            "hll",
+            None,
+            Some(t.local_appdata()),
+            None,
+            Some(t.data.path().into()),
+        )
+        .unwrap();
+        assert_eq!(e.ctx.account_id, 0);
+        assert_eq!(e.picked_by, PickedBy::Explicit);
+        assert_eq!(target_file(&e).unwrap(), t.hll_file());
+        assert!(env("nope", None, None, None, Some(t.data.path().into())).is_err());
     }
 }

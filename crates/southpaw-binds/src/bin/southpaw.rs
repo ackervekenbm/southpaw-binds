@@ -3,10 +3,10 @@
 
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Args, Parser, Subcommand};
-use southpaw_binds::cs2::{self, Cs2Env, Plan, PreviewWarning, WhichFileResult};
 use southpaw_binds::discover::steam::{parse_loginusers, PickedBy};
 use southpaw_binds::editor::Start;
 use southpaw_binds::formats::source2_vcfg::{read_bindings, Vcfg};
+use southpaw_binds::games::{self, GameEnv, Plan, PreviewWarning, WhichFileResult};
 use southpaw_binds::keys::KeyId;
 use southpaw_binds::model::BindKey;
 use southpaw_binds::platform::guard;
@@ -90,7 +90,7 @@ fn key_name(k: &BindKey) -> String {
     }
 }
 
-fn run_plan(e: &Cs2Env, a: &PlanArgs) -> Result<(Plan, PathBuf)> {
+fn run_plan(e: &GameEnv, a: &PlanArgs) -> Result<(Plan, PathBuf)> {
     let sets = a
         .sets
         .iter()
@@ -116,17 +116,17 @@ fn run_plan(e: &Cs2Env, a: &PlanArgs) -> Result<(Plan, PathBuf)> {
     let profile = loaded.profile;
     let file = match &a.file {
         Some(f) => f.clone(),
-        None => cs2::target_file(e)?,
+        None => games::target_file(e)?,
     };
     let start = if a.start == "keep" {
         Start::Keep
     } else {
         Start::Fresh
     };
-    Ok((cs2::plan(e, &profile, start, &file, &sets)?, file))
+    Ok((games::plan(e, &profile, start, &file, &sets)?, file))
 }
 
-fn print_plan(e: &Cs2Env, p: &Plan, file: &std::path::Path) {
+fn print_plan(e: &GameEnv, p: &Plan, file: &std::path::Path) {
     println!("account: {} ({})", e.ctx.account_id, e.picked_by.label());
     println!("file: {}", file.display());
     for c in &p.changes {
@@ -147,7 +147,7 @@ fn load(p: &std::path::Path) -> Result<Vcfg> {
 }
 
 /// Writes must not go to a guessed account.
-fn require_explicit_account(e: &Cs2Env) -> Result<()> {
+fn require_explicit_account(e: &GameEnv) -> Result<()> {
     if e.picked_by != PickedBy::LatestLogin {
         return Ok(());
     }
@@ -161,10 +161,10 @@ fn require_explicit_account(e: &Cs2Env) -> Result<()> {
     bail!("refusing to write: the account ({}) was guessed from the latest login; pass --account <id>. Accounts:{list}", e.ctx.account_id)
 }
 
-fn do_apply(e: &Cs2Env, a: &PlanArgs, also: &[PathBuf], yes: bool) -> Result<()> {
+fn do_apply(e: &GameEnv, a: &PlanArgs, also: &[PathBuf], yes: bool) -> Result<()> {
     let (p, file) = run_plan(e, a)?;
     print_plan(e, &p, &file);
-    let pv = cs2::preview_file(e, &file, &p.desired)?;
+    let pv = games::preview_file(e, &file, &p.desired)?;
     // Game-running is checked by apply itself; here only the Steam warning, before anything is written.
     for w in pv
         .warnings
@@ -189,15 +189,15 @@ fn do_apply(e: &Cs2Env, a: &PlanArgs, also: &[PathBuf], yes: bool) -> Result<()>
     if let Some(f) = also.iter().find(|f| **f == file) {
         bail!("--also {} is the target file itself", f.display());
     }
-    let r = cs2::apply_desired(e, &pv, also, &guard::check)?;
+    let r = games::apply_desired(e, &pv, also, &guard::check)?;
     println!("applied; backup {}", r.backup_id);
     Ok(())
 }
 
-fn status(e: &Cs2Env) -> Result<()> {
+fn status(e: &GameEnv) -> Result<()> {
     println!(
         "{}",
-        match cs2::file_state(e)? {
+        match games::file_state(e)? {
             None => "never applied",
             Some((FileState::Ok, _)) => "ok",
             Some((FileState::Reverted, _)) => "reverted",
@@ -207,14 +207,14 @@ fn status(e: &Cs2Env) -> Result<()> {
     Ok(())
 }
 
-fn which_file(e: &Cs2Env, step: &Step) -> Result<()> {
+fn which_file(e: &GameEnv, step: &Step) -> Result<()> {
     match step {
         Step::Start => {
-            cs2::which_file_start(e)?;
+            games::which_file_start(e)?;
             println!("now change one binding in CS2, quit the game, then run: southpaw which-file finish");
         }
         Step::Finish => {
-            let (changed, recorded) = match cs2::which_file_finish(e)? {
+            let (changed, recorded) = match games::which_file_finish(e)? {
                 WhichFileResult::Confirmed { path, changed } => (changed, Some(path)),
                 WhichFileResult::NothingChanged => (vec![], None),
                 WhichFileResult::Several { paths } | WhichFileResult::OnlyCopies { paths } => {
@@ -235,7 +235,7 @@ fn which_file(e: &Cs2Env, step: &Step) -> Result<()> {
     Ok(())
 }
 
-fn discover(root: &std::path::Path, env: Result<Cs2Env>) -> Result<()> {
+fn discover(root: &std::path::Path, env: Result<GameEnv>) -> Result<()> {
     println!("steam root: {}", root.display());
     let users = std::fs::read_to_string(root.join("config/loginusers.vdf"))
         .ok()
@@ -263,7 +263,7 @@ fn discover(root: &std::path::Path, env: Result<Cs2Env>) -> Result<()> {
             .as_ref()
             .map_or("not found".into(), |d| d.display().to_string())
     );
-    for (role, p) in cs2::candidates(&e) {
+    for (role, p) in games::candidates(&e) {
         match std::fs::metadata(&p) {
             Ok(m) => println!(
                 "{role:?}: {} exists, {} bytes, modified {:?}",
@@ -291,16 +291,16 @@ fn run(cli: Cli) -> Result<()> {
     if let Cmd::Discover = cli.cmd {
         return discover(
             &root.unwrap_or_default(),
-            cs2::env(cli.steam_root, cli.account, cli.data_dir),
+            games::env("cs2", cli.steam_root, None, cli.account, cli.data_dir),
         );
     }
-    let e = cs2::env(cli.steam_root, cli.account, cli.data_dir)?;
+    let e = games::env("cs2", cli.steam_root, None, cli.account, cli.data_dir)?;
     match cli.cmd {
         Cmd::Discover => unreachable!(),
         Cmd::Show { file } => {
             let file = match file {
                 Some(f) => f,
-                None => cs2::target_file(&e)?,
+                None => games::target_file(&e)?,
             };
             for ((_, k), cmd) in read_bindings(&load(&file)?, &e.game).iter() {
                 let eng = e.game.engine_name(k).unwrap_or_default();
