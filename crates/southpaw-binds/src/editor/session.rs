@@ -41,6 +41,7 @@ impl Session {
         let base = match overrides.start {
             Start::Fresh => translate(&defaults, &profile, &game),
             Start::Keep => translate(keep_base.as_ref().unwrap_or(&current), &profile, &game),
+            Start::AsIs => keep_base.unwrap_or_else(|| current.clone()),
         };
         let mut s = Session {
             game,
@@ -419,6 +420,23 @@ mod tests {
             ..Overrides::new(Start::Keep)
         };
         Session::new(g, profile, d, current, snap, o)
+    }
+    #[test]
+    fn asis_base_is_current_untranslated() {
+        let (g, p, d) = parts();
+        let b = only(&[("KeyO", "+forward")]);
+        let o = || Overrides::new(Start::AsIs);
+        let s = Session::new(
+            g.clone(),
+            p.clone(),
+            d.clone(),
+            d.clone(),
+            Some(b.clone()),
+            o(),
+        );
+        assert_eq!(s.desired(), &b);
+        let s = Session::new(g, p, d.clone(), b.clone(), None, o());
+        assert_eq!(s.desired(), &b);
     }
     fn only(rows: &[(&str, &str)]) -> BindingSet {
         let mut b = BindingSet::default();

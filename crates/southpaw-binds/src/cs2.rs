@@ -257,11 +257,11 @@ pub fn plan(
     // Keep never looks at the defaults, so it works without the defaults file.
     let defaults = match start {
         Start::Fresh => defaults(e)?,
-        Start::Keep => BindingSet::default(),
+        Start::Keep | Start::AsIs => BindingSet::default(),
     };
     // The CLI's Keep is the file as is plus `--set`: no swap, so a second apply changes nothing.
     let mut profile = profile.clone();
-    if start == Start::Keep {
+    if start != Start::Fresh {
         profile.pairs.clear();
     }
     let s = Session::new(
