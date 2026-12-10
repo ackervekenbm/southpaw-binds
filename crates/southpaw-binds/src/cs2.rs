@@ -195,15 +195,18 @@ pub fn defaults(e: &Cs2Env) -> Result<BindingSet> {
 }
 
 fn defaults_doc(e: &Cs2Env) -> Result<Doc> {
-    let Defaults::File { file: tpl } = &e.game.defaults else {
-        bail!("game definition has no defaults file")
+    let text = match &e.game.defaults {
+        Defaults::File { file: tpl } => {
+            let p = resolve(tpl, &e.ctx)?;
+            std::fs::read_to_string(&p)
+                .with_context(|| format!("cannot read defaults {}", p.display()))?
+        }
+        Defaults::Embedded { embedded } => crate::embedded(embedded)
+            .with_context(|| format!("no embedded defaults named {embedded}"))?
+            .to_string(),
+        Defaults::Inline(_) => bail!("game definition has no defaults file"),
     };
-    let p = resolve(tpl, &e.ctx)?;
-    Ok(Doc::parse(
-        &e.game.format,
-        std::fs::read_to_string(&p)
-            .with_context(|| format!("cannot read defaults {}", p.display()))?,
-    )?)
+    Ok(Doc::parse(&e.game.format, text)?)
 }
 
 /// How the file this account last applied to compares with that apply (spec 8.2), and how many

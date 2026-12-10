@@ -3,3 +3,5 @@ crates/southpaw-binds/tests/fixtures/** -text
 
 # Embedded game definitions and presets: the same bytes on every platform.
 definitions/** text eol=lf
+# Except the captured HLL defaults: a byte copy of the game's file (CRLF).
+definitions/games/hll-defaults.ini -text

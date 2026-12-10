@@ -20,3 +20,21 @@ pub mod testkit;
 
 pub const PRESET_OKL: &str = include_str!("../../../definitions/profiles/right-hand-okl.toml");
 pub const GAME_CS2: &str = include_str!("../../../definitions/games/cs2.toml");
+pub const GAME_HLL: &str = include_str!("../../../definitions/games/hll.toml");
+pub const HLL_DEFAULTS: &str = include_str!("../../../definitions/games/hll-defaults.ini");
+
+/// Every game the app knows, CS2 first.
+pub fn games() -> Vec<game::GameDef> {
+    [GAME_CS2, GAME_HLL]
+        .iter()
+        .map(|s| game::GameDef::from_toml(s).expect("embedded game definitions are valid"))
+        .collect()
+}
+
+/// A file shipped in the binary, by the name a definition's `defaults = { embedded = … }` uses.
+pub fn embedded(name: &str) -> Option<&'static str> {
+    match name {
+        "hll-defaults.ini" => Some(HLL_DEFAULTS),
+        _ => None,
+    }
+}

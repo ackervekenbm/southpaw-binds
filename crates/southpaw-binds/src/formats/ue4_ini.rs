@@ -186,6 +186,20 @@ impl UeIni {
         b
     }
 
+    /// Every owned line with a key, as (context, key, command), in file order. Unlike `read`,
+    /// two lines on one slot both show.
+    #[cfg(test)]
+    pub(crate) fn owned_lines(&self, g: &GameDef) -> Vec<(String, KeyId, String)> {
+        self.scan()
+            .1
+            .iter()
+            .filter_map(|m| match Self::slot(g, m)? {
+                (_, a, Some(k)) => Some((a.context.clone(), k, a.internal.clone())),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// Where new lines of `list` go: after its last line, else after the other list's last
     /// line, else after the section header.
     fn insert_at(header: &Range<usize>, maps: &[Mapping], list: List) -> usize {
@@ -339,6 +353,8 @@ pub(crate) mod tests {
 id = "test"
 name = "Test"
 engine = "ue4"
+accounts = "none"
+installed = ""
 files = []
 defaults = []
 format = "ue4_ini"
@@ -346,6 +362,7 @@ key_semantics = "positional"
 supports_chords = false
 modifier_sided = true
 contexts = ["infantry", "vehicle"]
+context_info = [{ id = "infantry", label = "On foot" }, { id = "vehicle", label = "Driving" }]
 actions = [
   { id = "jump", internal = "Jump", label = "Jump", short = "Jump", category = "movement", context = "infantry", input_kind = "button" },
   { id = "reload", internal = "Reload", label = "Reload", short = "Reload", category = "combat", context = "infantry", input_kind = "button" },
