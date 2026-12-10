@@ -9,7 +9,7 @@ use southpaw_binds::discover::steam::{parse_loginusers, steam_root, PickedBy};
 use southpaw_binds::editor::{
     store, FileStateView, GameFacts, Overrides, Session, Start, ViewModel,
 };
-use southpaw_binds::game::GameDef;
+use southpaw_binds::game::{Accounts, FileRole, GameDef};
 use southpaw_binds::games::{self, GameEnv, HomeLine, PreviewWarning, WhichFileResult};
 use southpaw_binds::keyboard::{geometry, Cap};
 use southpaw_binds::keys::{KeyId, Layout};
@@ -43,12 +43,14 @@ pub enum Opened {
     Ready(ViewModel),
 }
 
-/// One game on Home, with a line per Steam account.
+/// One game on Home, with a line per Steam account (one line, account 0, without accounts).
 #[derive(Debug, Serialize, TS)]
 #[ts(export, export_to = "../../ui/src/lib/bindings/")]
 pub struct GameEntry {
     pub id: String,
     pub name: String,
+    /// The game keeps its files per Steam account; else the UI never shows an account.
+    pub accounts: bool,
     pub installed: bool,
     pub lines: Vec<HomeLine>,
     /// Why the accounts couldn't be listed (`lines` is empty then).
@@ -321,6 +323,8 @@ pub struct ProfileSummary {
 
 pub struct AppCore {
     steam_root: Option<PathBuf>,
+    /// `None`: the OS's own; tests point it at a fake folder.
+    local_appdata: Option<PathBuf>,
     data_dir: Option<PathBuf>,
     game: Option<Game>,
     /// The running-game check; tests swap it so they never depend on real processes.
@@ -407,6 +411,8 @@ impl Game {
         ViewModel {
             file_state: self.file_state,
             facts: Some(GameFacts {
+                game_name: self.env.game.name.clone(),
+                accounts: self.env.game.accounts == Accounts::Steam,
                 account: self.env.ctx.account_id,
                 persona: self.persona.clone(),
                 file_role: self.file_role.clone(),
@@ -516,10 +522,16 @@ fn join(a: Option<String>, b: Option<String>) -> Option<String> {
 /// account applied. A broken state.json gives the Primary file, neither, and why.
 fn target(e: &GameEnv) -> Result<(PathBuf, bool, bool, Option<String>), String> {
     let id = e.ctx.account_id;
+    // With one file the game can read, there is nothing to check.
+    let single = games::candidates(e)
+        .iter()
+        .filter(|(r, _)| *r != FileRole::Mirror)
+        .count()
+        == 1;
     match load_state(&e.data_dir, &e.game.id) {
         Ok(st) => Ok((
             games::target_file(e).map_err(msg)?,
-            st.authoritative_files.contains_key(&id),
+            single || st.authoritative_files.contains_key(&id),
             st.last_applies.contains_key(&id),
             None,
         )),
@@ -531,7 +543,7 @@ fn target(e: &GameEnv) -> Result<(PathBuf, bool, bool, Option<String>), String> 
             };
             Ok((
                 games::primary_file(e).map_err(msg)?,
-                false,
+                single,
                 false,
                 Some(format!("Couldn't read {why}; the file check and apply are off until it's fixed or removed")),
             ))
@@ -650,6 +662,7 @@ impl AppCore {
     pub fn new(steam_root: Option<PathBuf>, data_dir: Option<PathBuf>) -> AppCore {
         AppCore {
             steam_root,
+            local_appdata: None,
             data_dir,
             game: None,
             guard: guard::check,
@@ -690,25 +703,32 @@ impl AppCore {
             }),
         }
         .ok_or("no default profile")?;
-        let game = GameDef::from_toml(southpaw_binds::GAME_CS2).map_err(msg)?;
-        let installed = games::installed(&game, self.steam_root.clone(), None);
-        // Home always opens: no Steam or no CS2 is an empty game, anything else is said on it.
-        let (lines, error) = match games::home_lines(&game, self.steam_root.clone(), None, &data) {
-            Ok(l) => (l, None),
-            Err(_) if !installed => (vec![], None),
-            Err(x) => (vec![], Some(msg(x))),
-        };
+        let games = southpaw_binds::games()
+            .into_iter()
+            .map(|game: GameDef| {
+                let (root, local) = (self.steam_root.clone(), self.local_appdata.clone());
+                let installed = games::installed(&game, root.clone(), local.clone());
+                // Home always opens: a game not installed is empty, anything else is said on it.
+                let (lines, error) = match games::home_lines(&game, root, local, &data) {
+                    Ok(l) => (l, None),
+                    Err(_) if !installed => (vec![], None),
+                    Err(x) => (vec![], Some(msg(x))),
+                };
+                GameEntry {
+                    accounts: game.accounts == Accounts::Steam,
+                    id: game.id,
+                    name: game.name,
+                    installed,
+                    lines,
+                    error,
+                }
+            })
+            .collect();
         Ok(HomeView {
             first_launch: !st.first_launch_done,
             keyboard: st.keyboard,
             default_profile,
-            games: vec![GameEntry {
-                id: game.id,
-                name: game.name,
-                installed,
-                lines,
-                error,
-            }],
+            games,
         })
     }
 
@@ -719,28 +739,36 @@ impl AppCore {
         settings::save(&data, &st).map_err(msg)
     }
 
-    /// Opens `game` for Steam account `account`; never a guessed one.
+    /// Opens `game` for Steam account `account` (`0` for a game without accounts); never a
+    /// guessed one.
     pub fn open(&mut self, game: String, account: u32) -> Result<Opened, String> {
-        if game != "cs2" {
-            return Err(format!("unknown game {game:?}"));
+        let def = southpaw_binds::games()
+            .into_iter()
+            .find(|g| g.id == game)
+            .ok_or_else(|| format!("unknown game {game:?}"))?;
+        let steam = def.accounts == Accounts::Steam;
+        if !steam && account != 0 {
+            return Err(format!(
+                "{} has no accounts: open it as account 0",
+                def.name
+            ));
         }
         self.flush()?;
         // A failed open keeps the game that was open: the UI can still go back to it.
         let data_dir = games::data_dir_or_default(self.data_dir.clone()).map_err(msg)?;
         let keyboard = settings::load(&data_dir).keyboard;
-        let persona = self
-            .steam_root
-            .clone()
-            .or_else(steam_root)
+        let persona = steam
+            .then(|| self.steam_root.clone().or_else(steam_root))
+            .flatten()
             .and_then(|r| std::fs::read_to_string(r.join("config/loginusers.vdf")).ok())
             .and_then(|t| parse_loginusers(&t).ok())
             .and_then(|us| us.into_iter().find(|u| u.account_id == account))
             .map(|u| u.persona)
             .filter(|p| !p.is_empty());
         let e = games::env(
-            "cs2",
+            &game,
             self.steam_root.clone(),
-            None,
+            self.local_appdata.clone(),
             Some(account),
             Some(data_dir),
         )
@@ -760,7 +788,11 @@ impl AppCore {
         });
         // A missing file still opens on the defaults, so its backups stay reachable; preview and
         // apply refuse, since they read it.
-        let missing = (!target.exists()).then(|| format!("The CS2 keys file for this account is missing ({}). Restore a backup, or start CS2 once to recreate it.", target.display()));
+        let missing = (!target.exists()).then(|| {
+            let n = &def.name;
+            let whose = if steam { " for this account" } else { "" };
+            format!("The {n} keys file{whose} is missing ({}). Restore a backup, or start {n} once to recreate it.", target.display())
+        });
         // Revert detection is a courtesy: no error in it may keep the editor from opening.
         let (fs, notice) = match (state_notice, file_state(&e)) {
             (Some(n), _) => (None, Some(n)),
@@ -1060,7 +1092,7 @@ impl AppCore {
                 },
             );
         }
-        if e.picked_by == PickedBy::LatestLogin {
+        if e.game.accounts == Accounts::Steam && e.picked_by == PickedBy::LatestLogin {
             warnings.insert(
                 0,
                 WarningView {
@@ -1390,10 +1422,13 @@ mod tests {
     use southpaw_binds::testkit::Env;
 
     fn core(e: &Env) -> AppCore {
-        AppCore::new(
-            Some(e.root.path().to_path_buf()),
-            Some(e.data.path().to_path_buf()),
-        )
+        AppCore {
+            local_appdata: Some(e.local_appdata()),
+            ..AppCore::new(
+                Some(e.root.path().to_path_buf()),
+                Some(e.data.path().to_path_buf()),
+            )
+        }
     }
 
     fn saved(e: &Env) -> std::path::PathBuf {
@@ -2602,7 +2637,7 @@ mod tests {
         assert!(h.first_launch);
         assert_eq!(h.keyboard, Layout::Iso);
         assert!(h.default_profile.default && h.default_profile.builtin);
-        assert_eq!(h.games.len(), 1);
+        assert_eq!(h.games.len(), 2);
         let g = &h.games[0];
         assert!(g.id == "cs2" && g.name == "Counter-Strike 2" && g.installed);
         assert_eq!(g.lines.iter().map(|l| l.account).collect::<Vec<_>>(), [42]);
@@ -2610,6 +2645,120 @@ mod tests {
         assert!(c.home().unwrap().first_launch);
         c.finish_first_launch().unwrap();
         assert!(!c.home().unwrap().first_launch);
+    }
+
+    #[test]
+    fn home_lists_both_games() {
+        let e = Env::new();
+        let h = core(&e).home().unwrap();
+        let ids: Vec<_> = h
+            .games
+            .iter()
+            .map(|g| (g.id.as_str(), g.accounts))
+            .collect();
+        assert_eq!(ids, [("cs2", true), ("hll", false)]);
+        let (cs2, hll) = (&h.games[0], &h.games[1]);
+        assert!(cs2.installed && cs2.error.is_none());
+        assert_eq!(
+            cs2.lines.iter().map(|l| l.account).collect::<Vec<_>>(),
+            [42]
+        );
+        assert!(!hll.installed && hll.lines.is_empty() && hll.error.is_none());
+        e.hll();
+        let h = core(&e).home().unwrap();
+        let hll = &h.games[1];
+        assert!(hll.name == "Hell Let Loose" && hll.installed && hll.error.is_none());
+        assert_eq!(hll.lines.iter().map(|l| l.account).collect::<Vec<_>>(), [0]);
+    }
+
+    #[test]
+    fn open_hll_needs_start_with_hint() {
+        let e = Env::new();
+        e.hll();
+        match core(&e).open("hll".into(), 0).unwrap() {
+            // One file: confirmed from the start, so never the which-file panel.
+            Opened::NeedsStart {
+                file_confirmed,
+                hint,
+            } => {
+                assert!(file_confirmed);
+                // The fixture already has movement under the right hand.
+                assert_eq!(hint.suggested, Start::AsIs);
+                let r = hint.reason.unwrap();
+                assert_eq!((r.label.as_str(), r.key.as_str()), ("Move forward", "KeyO"));
+            }
+            _ => panic!("expected NeedsStart"),
+        }
+    }
+
+    #[test]
+    fn hll_start_asis_then_apply_writes_file() {
+        let e = Env::new();
+        e.hll();
+        let mut c = core(&e);
+        c.guard = no_game;
+        c.open("hll".into(), 0).unwrap();
+        let v = c.start(Start::AsIs).unwrap().view;
+        assert!(v
+            .keys
+            .iter()
+            .any(|k| k.key == "KeyU" && k.command == "Reload"));
+        let f = facts(&v);
+        assert!(f.game_name == "Hell Let Loose" && !f.accounts && f.account == 0);
+        assert!(f.persona.is_none() && f.file_role == "primary" && f.file_confirmed);
+        c.intent(Intent::Move {
+            context: "onfoot".into(),
+            command: "Reload".into(),
+            from: Some("KeyU".into()),
+            to: "F10".into(),
+            swap: false,
+        })
+        .unwrap();
+        let p = c.preview().unwrap();
+        assert!(p.rows.iter().any(|r| r.command == "Reload"));
+        assert_eq!(PathBuf::from(&p.files[0].path), e.hll_file());
+        assert!(!p.warnings.iter().any(|w| w.blocking));
+        c.apply(p.token).unwrap();
+        assert!(read(&e.hll_file()).contains(
+            "ActionName=\"Reload\",bShift=False,bCtrl=False,bAlt=False,bCmd=False,Key=F10"
+        ));
+        assert!(store::overrides_path(e.data.path(), "hll", 0).exists());
+        assert!(load_state(e.data.path(), "hll")
+            .unwrap()
+            .last_applies
+            .contains_key(&0));
+    }
+
+    #[test]
+    fn open_hll_with_account_other_than_zero_is_refused() {
+        let e = Env::new();
+        e.hll();
+        let mut c = core(&e);
+        let err = c.open("hll".into(), 42).unwrap_err();
+        assert!(err.contains("Hell Let Loose"), "{err}");
+        assert!(c.game.is_none());
+        assert_eq!(
+            c.open("nope".into(), 0).unwrap_err(),
+            "unknown game \"nope\""
+        );
+    }
+
+    #[test]
+    fn hll_missing_file_notice_names_the_game() {
+        let e = Env::new();
+        e.hll();
+        let mut c = core(&e);
+        c.open("hll".into(), 0).unwrap();
+        c.start(Start::Fresh).unwrap();
+        std::fs::remove_file(e.hll_file()).unwrap();
+        let v = ready(core(&e).open("hll".into(), 0).unwrap());
+        let n = v.notice.unwrap();
+        assert!(
+            n.starts_with("The Hell Let Loose keys file is missing (")
+                && n.contains("Input.ini")
+                && n.ends_with("Restore a backup, or start Hell Let Loose once to recreate it."),
+            "{n}"
+        );
     }
 
     #[test]

@@ -60,6 +60,7 @@ export const home = async (): Promise<HomeView> => ({
     {
       id: 'cs2',
       name: 'Counter-Strike 2',
+      accounts: true,
       installed: true,
       error: null,
       lines: [
@@ -72,6 +73,8 @@ export const home = async (): Promise<HomeView> => ({
 export async function openGame(account: number): Promise<Opened> {
   const lefty = !firstRun && account === 1001
   facts = {
+    game_name: 'Counter-Strike 2',
+    accounts: true,
     account,
     persona: account === 1001 ? 'Lefty' : 'Southpaw Alt',
     file_role: 'primary',

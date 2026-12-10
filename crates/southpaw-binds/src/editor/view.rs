@@ -103,6 +103,9 @@ pub struct ViewModel {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
 pub struct GameFacts {
+    pub game_name: String,
+    /// The game keeps its files per Steam account; else there is one set on the PC (account 0).
+    pub accounts: bool,
     pub account: u32,
     pub persona: Option<String>,
     /// The file Apply writes: "primary" or "cloud".

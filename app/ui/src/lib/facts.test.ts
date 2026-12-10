@@ -6,6 +6,8 @@ import type { HomeLine } from './bindings/HomeLine'
 import { factsText, hintText, profileChangeable, lineStatusText, setupBanner, startText } from './facts'
 
 const facts: GameFacts = {
+  game_name: 'Counter-Strike 2',
+  accounts: true,
   account: 1001,
   persona: 'Lefty',
   file_role: 'primary',
