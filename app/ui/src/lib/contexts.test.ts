@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest'
 import type { ViewModel } from './bindings/ViewModel'
-import { groupTabs, inContext } from './contexts'
+import { groupTabs, inContext, trayCounts } from './contexts'
 import hll from './fixtures/hll.json'
 
 const c = (id: string, tab: string | null) => ({ id, label: id, tab })
@@ -25,6 +25,15 @@ describe('groupTabs', () => {
   })
   it('groups Hell Let Loose under its three tabs', () => {
     expect(groupTabs((hll as unknown as ViewModel).contexts).map((g) => g.tab)).toEqual(['Common', 'Infantry', 'Driver'])
+  })
+})
+
+describe('trayCounts', () => {
+  it('counts tray chips per context', () => {
+    const t = (context: string) => ({ context, command: 'x', label: 'X', category: 'other', reason: 'Cleared' })
+    const vm = { ...hll, tray: [t('a'), t('b'), t('a')] } as unknown as ViewModel
+    expect(trayCounts(vm)).toEqual({ a: 2, b: 1 })
+    expect(trayCounts({ ...vm, tray: [] })).toEqual({})
   })
 })
 

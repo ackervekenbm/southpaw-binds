@@ -17,6 +17,13 @@ export function groupTabs(contexts: ContextView[]): TabGroup[] {
   return groups
 }
 
+/** Tray chips per context id, so a tab can say how many of the header's "in tray" it holds. */
+export function trayCounts(vm: ViewModel): Record<string, number> {
+  const n: Record<string, number> = {}
+  for (const t of vm.tray) n[t.context] = (n[t.context] ?? 0) + 1
+  return n
+}
+
 /** The view with only one context's keys, tray chips and action rows. */
 export const inContext = (vm: ViewModel, id: string): ViewModel => ({
   ...vm,

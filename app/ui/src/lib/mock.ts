@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Browser preview (`npm run dev` outside Tauri): the fresh CS2 view model with the built-in profile, read-only;
-// `?fixture=edited` shows a session with edits; `?fixture=keep` a Keep start; Home lists two made-up accounts: "Lefty" (applied) opens
+// `?fixture=edited` shows a session with edits; `?fixture=keep` a Keep start; `?fixture=hll` Hell Let Loose's view under the CS2 accounts; Home lists two made-up accounts: "Lefty" (applied) opens
 // the editor, "Southpaw Alt" (not set up) walks Set up (start, "Which file counts?", the editor with its banner), as every
 // account does with `?flow=first-run`; Hell Let Loose (no accounts, not set up) walks the start screen into its editor with
 // its context tabs; `?state=reverted` or `?state=changed` shows the revert banner; the facts strip's
@@ -40,7 +40,7 @@ const fileStates: Record<string, ViewModel['file_state']> = {
 }
 const fixture = params.get('fixture') ?? ''
 const vm: ViewModel = {
-  ...(({ edited, keep }[fixture] ?? fresh) as unknown as ViewModel),
+  ...(({ edited, keep, hll }[fixture] ?? fresh) as unknown as ViewModel),
   file_state: fileStates[params.get('state') ?? ''] ?? null,
 }
 // The open game's view and the open account's facts (made-up); every view the mock returns carries them.

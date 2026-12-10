@@ -17,7 +17,7 @@
   import { mouseCapture, wheelCapture } from './lib/capture'
   import { createDrag, keyAt } from './lib/drag'
   import ContextTabs from './lib/ContextTabs.svelte'
-  import { inContext } from './lib/contexts'
+  import { inContext, trayCounts } from './lib/contexts'
   import FactsStrip from './lib/FactsStrip.svelte'
   import FirstLaunch from './lib/FirstLaunch.svelte'
   import { factsText, setupBanner } from './lib/facts'
@@ -386,6 +386,7 @@
       {/if}
       <ContextTabs
         contexts={vm.contexts}
+        trays={trayCounts(vm)}
         selected={contextId}
         onselect={(id) => {
           context = id
