@@ -12,6 +12,7 @@ const facts: GameFacts = {
   persona: 'Lefty',
   file_role: 'primary',
   file_confirmed: true,
+  single_file: null,
   start: 'fresh',
   profile_slug: 'builtin:right-hand-okl',
   profile_name: 'Right hand',
@@ -39,6 +40,11 @@ describe('factsText', () => {
       start: 'Your keys, swapped to the right',
       profile: 'Profile: Arrows',
     })
+  })
+  it('leaves the account out for a game without accounts, and names its one file', () => {
+    const t = factsText({ ...facts, accounts: false, account: 0, persona: null, single_file: 'Input.ini' }, 'Hell Let Loose')
+    expect(t.title).toBe('Hell Let Loose')
+    expect(t.file).toBe('File: Input.ini')
   })
   it('shows an odd recorded role as it is', () => {
     expect(factsText({ ...facts, file_role: 'mirror' }, 'CS2').file).toBe('File: mirror ✓ confirmed')

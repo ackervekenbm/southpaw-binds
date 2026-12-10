@@ -30,8 +30,6 @@
   $effect(() => {
     getProfile(home.default_profile.slug).then((p) => (pairs = p.pairs), () => (pairs = []))
   })
-
-  let games = $derived(home.games.filter((g) => g.installed))
 </script>
 
 <section class="you" aria-labelledby="you-title">
@@ -55,18 +53,28 @@
 
 <section aria-labelledby="games-title">
   <h2 id="games-title">Your games</h2>
-  {#each games as g (g.id)}
+  {#each home.games as g (g.id)}
     <div class="game">
       <h3>{g.name}</h3>
-      {#if g.error}
+      {#if !g.installed}
+        <p class="muted">Not installed</p>
+      {:else if g.error}
         <p class="bad">{g.error}</p>
-      {:else if !g.lines.length}
+      {:else if !g.lines.length && g.accounts}
         <p class="muted">No Steam account has keys for it yet: start the game once, then come back.</p>
+      {:else if !g.lines.length}
+        <ul>
+          <li>
+            <span class="status">not set up</span>
+            <button class="primary" onclick={() => onopen(g.id, 0)}>Set up</button>
+          </li>
+        </ul>
       {/if}
       <ul>
         {#each g.lines as l (l.account)}
           <li>
-            {#if g.lines.length > 1}<span class="who">{l.persona ?? `Account ${l.account}`}</span>{/if}
+            <!-- A game without accounts has one line and never shows an account. -->
+            {#if g.accounts && g.lines.length > 1}<span class="who">{l.persona ?? `Account ${l.account}`}</span>{/if}
             <span class="status" class:bad={l.status.kind === 'Unreadable' || l.status.kind === 'FileMissing'}>{lineStatusText(l)}</span>
             <button class:primary={l.status.kind === 'NotSetUp'} onclick={() => onopen(g.id, l.account)}>
               {l.status.kind === 'NotSetUp' ? 'Set up' : 'Open'}

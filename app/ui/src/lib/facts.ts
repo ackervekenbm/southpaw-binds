@@ -20,8 +20,9 @@ export const profileChangeable = (f: GameFacts): boolean => f.start !== 'asis'
 
 export function factsText(f: GameFacts, gameName: string) {
   return {
-    title: `${gameName} · Steam account ${f.persona ?? f.account}`,
-    file: `File: ${ROLES[f.file_role] ?? f.file_role} ${f.file_confirmed ? '✓ confirmed' : 'not confirmed'}`,
+    // A game without accounts never shows one; a single-file game has nothing to confirm.
+    title: f.accounts ? `${gameName} · Steam account ${f.persona ?? f.account}` : gameName,
+    file: f.single_file ? `File: ${f.single_file}` : `File: ${ROLES[f.file_role] ?? f.file_role} ${f.file_confirmed ? '✓ confirmed' : 'not confirmed'}`,
     start: startText(f.start),
     profile: f.start === 'asis' ? 'Profile: not used (your keys are taken as they are)' : `Profile: ${f.profile_name}${f.follows_default ? ' (default)' : ''}`,
   }

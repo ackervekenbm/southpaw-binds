@@ -417,6 +417,10 @@ impl Game {
                 persona: self.persona.clone(),
                 file_role: self.file_role.clone(),
                 file_confirmed: self.file_confirmed,
+                single_file: match self.env.game.files.as_slice() {
+                    [f] => f.path.rsplit(['/', '\\']).next().map(str::to_string),
+                    _ => None,
+                },
                 start: s.overrides().start,
                 profile_slug: self.profile_slug.clone(),
                 profile_name: self.profile.name.clone(),
@@ -1076,7 +1080,7 @@ impl AppCore {
             .map(|w| WarningView {
                 kind: kind(w).into(),
                 text: match w {
-                    PreviewWarning::AuthoritativeUnconfirmed => "it is not yet confirmed which file the game reads for this account; run Settings → Check which file counts".into(),
+                    PreviewWarning::AuthoritativeUnconfirmed => "it is not yet confirmed which file the game reads for this account; use check next to the file on the game page".into(),
                     w => w.to_string(),
                 },
                 blocking: matches!(w, PreviewWarning::GameRunning(_)),
@@ -1770,7 +1774,8 @@ mod tests {
             .warnings
             .iter()
             .any(|w| w.kind == "AuthoritativeUnconfirmed"
-                && w.text.contains("Settings → Check which file counts")));
+                && w.text
+                    .contains("use check next to the file on the game page")));
         c.apply(p.token).unwrap();
         let v = c.restart(Start::Keep).unwrap().view;
         // Only the edits go: the base is still the swapped snapshot, not the written file.
@@ -2599,7 +2604,7 @@ mod tests {
         assert_eq!(f.account, 42);
         assert_eq!(f.persona.as_deref(), Some("Me"));
         assert_eq!(f.file_role, "primary");
-        assert!(!f.file_confirmed && !f.applied);
+        assert!(!f.file_confirmed && !f.applied && f.single_file.is_none());
         assert_eq!(f.start, Start::Keep);
         assert_eq!(f.profile_slug, profile_store::BUILTIN);
         assert_eq!(f.profile_name, profile_store::builtin().name);
@@ -2706,6 +2711,8 @@ mod tests {
         let f = facts(&v);
         assert!(f.game_name == "Hell Let Loose" && !f.accounts && f.account == 0);
         assert!(f.persona.is_none() && f.file_role == "primary" && f.file_confirmed);
+        assert_eq!(f.single_file.as_deref(), Some("Input.ini"));
+        assert_eq!(v.contexts.len(), 17);
         c.intent(Intent::Move {
             context: "onfoot".into(),
             command: "Reload".into(),

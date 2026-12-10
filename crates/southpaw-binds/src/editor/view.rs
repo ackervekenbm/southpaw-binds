@@ -70,6 +70,15 @@ pub struct TrayView {
     pub reason: TrayReason,
 }
 
+/// A context the editor shows as a tab, under the game's own tab name.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
+pub struct ContextView {
+    pub id: String,
+    pub label: String,
+    pub tab: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
 pub struct Summary {
@@ -85,6 +94,8 @@ pub struct ViewModel {
     pub game_name: String,
     pub layout: Layout,
     pub caps: Vec<Cap>,
+    /// The game's contexts in definition order; one means no tab bar.
+    pub contexts: Vec<ContextView>,
     pub keys: Vec<KeyView>,
     pub tray: Vec<TrayView>,
     pub actions: Vec<ActionRow>,
@@ -112,6 +123,8 @@ pub struct GameFacts {
     pub file_role: String,
     /// The "Which file counts?" check recorded it.
     pub file_confirmed: bool,
+    /// The file's name when the game has only one (nothing to check); `None` with several.
+    pub single_file: Option<String>,
     pub start: super::Start,
     pub profile_slug: String,
     pub profile_name: String,
@@ -282,6 +295,16 @@ pub fn view(session: &Session, layout: Layout) -> ViewModel {
         game_name: session.game().name.clone(),
         layout,
         caps: geometry(layout),
+        contexts: session
+            .game()
+            .context_info
+            .iter()
+            .map(|c| ContextView {
+                id: c.id.clone(),
+                label: c.label.clone(),
+                tab: c.tab.clone(),
+            })
+            .collect(),
         keys,
         actions,
         summary: Summary {
@@ -482,6 +505,32 @@ mod tests {
         assert_eq!(row(&v, "+forward").status, RowStatus::Moved);
         assert_eq!(v.summary.changed, vm(&fresh()).summary.changed);
         write_fixture("keep.json", &v);
+    }
+
+    /// `?fixture=hll`: Hell Let Loose's defaults, swapped by the built-in profile, with its tabs.
+    #[test]
+    fn writes_hll_ui_fixture() {
+        let g = GameDef::from_toml(crate::GAME_HLL).unwrap();
+        let d = crate::formats::Doc::parse("ue4_ini", crate::HLL_DEFAULTS.into())
+            .unwrap()
+            .read(&g);
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
+        let s = Session::new(g, p, d.clone(), d, None, Overrides::new(Start::Fresh));
+        let v = vm(&s);
+        assert!(v.contexts.len() > 1 && v.contexts.iter().all(|c| c.tab.is_some()));
+        assert!(v
+            .keys
+            .iter()
+            .all(|k| v.contexts.iter().any(|c| c.id == k.context)));
+        assert!(v.summary.changed > 0);
+        write_fixture("hll.json", &v);
+    }
+
+    #[test]
+    fn cs2_has_one_context() {
+        let v = vm(&fresh());
+        assert_eq!(v.contexts.len(), 1);
+        assert_eq!(v.contexts[0].id, D);
     }
 
     fn row<'a>(v: &'a ViewModel, command: &str) -> &'a ActionRow {
