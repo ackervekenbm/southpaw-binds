@@ -116,9 +116,8 @@ fn new_line(a: &ActionDef, key: &str) -> String {
 
 impl UeIni {
     pub fn parse(text: String) -> Result<UeIni, FormatError> {
-        let u = UeIni { text };
-        u.scan().0.ok_or(FormatError::NoBindingsBlock)?;
-        Ok(u)
+        // An empty file, or one without the input section, is fine: both lists are missing.
+        Ok(UeIni { text })
     }
 
     pub fn text(&self) -> &str {
@@ -126,7 +125,8 @@ impl UeIni {
     }
 
     fn nl(&self) -> &'static str {
-        if self.text.contains("\r\n") {
+        // A file without line breaks yet (empty) gets the Windows ending the game writes.
+        if self.text.contains("\r\n") || !self.text.contains('\n') {
             "\r\n"
         } else {
             "\n"
@@ -222,7 +222,6 @@ impl UeIni {
             }
         }
         let (header, maps) = self.scan();
-        let header = header.ok_or(FormatError::NoBindingsBlock)?;
         let mut slots: BTreeMap<usize, Vec<(&Mapping, Option<KeyId>)>> = BTreeMap::new();
         for m in &maps {
             if let Some((i, _, k)) = Self::slot(g, m) {
@@ -263,7 +262,8 @@ impl UeIni {
         for list in [List::Action, List::Axis] {
             let s = std::mem::take(&mut appends[list as usize]);
             if !s.is_empty() {
-                let at = Self::insert_at(&header, &maps, list);
+                let header = header.as_ref().ok_or(FormatError::NoBindingsBlock)?;
+                let at = Self::insert_at(header, &maps, list);
                 edits.entry(at).or_insert((at, String::new())).1 += &s;
             }
         }
@@ -279,6 +279,11 @@ impl UeIni {
         for m in self.scan().1 {
             if Self::slot(g, &m).is_some() {
                 out += &self.text[at..m.full.start];
+                if m.full == m.line {
+                    // The file's last line, without an ending: an append would give it one, so
+                    // the ending before it counts as part of it.
+                    out.truncate(out.trim_end_matches('\n').trim_end_matches('\r').len());
+                }
                 at = m.full.end;
             }
         }
@@ -295,8 +300,17 @@ impl UeIni {
             .collect()
     }
 
-    /// Copies every line of each missing list from `defaults`, in its file order.
+    /// Copies every line of each missing list from `defaults`, in its file order, adding the
+    /// input section at the end of the file when it has none.
     pub fn fill_missing(&mut self, defaults: &UeIni) {
+        if self.scan().0.is_none() {
+            let nl = self.nl();
+            if !self.text.is_empty() && !self.text.ends_with('\n') {
+                self.text += nl;
+            }
+            self.text += SECTION;
+            self.text += nl;
+        }
         let (header, maps) = self.scan();
         let Some(header) = header else { return };
         let mut edits = BTreeMap::new();
@@ -317,7 +331,7 @@ impl UeIni {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::formats::fx;
 
@@ -353,7 +367,7 @@ P = "KeyP"
 K = "KeyK"
 "#;
 
-    fn g() -> GameDef {
+    pub(crate) fn g() -> GameDef {
         GameDef::from_toml(DEF).unwrap()
     }
     fn k(s: &str) -> BindKey {
@@ -390,10 +404,58 @@ K = "KeyK"
         for f in ["hll_defaults.ini", "hll_right_hand.ini", "hll_no_axes.ini"] {
             assert_eq!(ini(f).text(), fx(f), "{f}");
         }
-        assert!(matches!(
-            UeIni::parse("[Other]\r\n".into()),
-            Err(FormatError::NoBindingsBlock)
-        ));
+    }
+
+    #[test]
+    fn empty_file_is_filled_with_the_defaults() {
+        let defaults = ini("hll_defaults.ini");
+        let mut u = UeIni::parse(String::new()).unwrap();
+        assert_eq!(u.missing(), vec!["ActionMappings", "AxisMappings"]);
+        assert!(u.read(&g()).0.is_empty());
+        u.fill_missing(&defaults);
+        assert!(u.missing().is_empty());
+        assert_eq!(u.read(&g()), defaults.read(&g()));
+        assert!(u
+            .text()
+            .starts_with("[/Script/Engine.InputSettings]\r\nActionMappings="));
+        let d = rebind(&u.read(&g()), "infantry", "Reload", &["KeyU"]);
+        u.write(&g(), &d).unwrap();
+        assert_eq!(u.read(&g()), d);
+    }
+
+    #[test]
+    fn other_sections_kept_and_input_section_appended() {
+        let other = "[Other]\r\nx=1\r\n";
+        let mut u = UeIni::parse(other.into()).unwrap();
+        assert_eq!(u.missing().len(), 2);
+        u.fill_missing(&ini("hll_defaults.ini"));
+        let rest = u.text().strip_prefix(other).unwrap();
+        assert!(rest.starts_with("[/Script/Engine.InputSettings]\r\nActionMappings="));
+        assert!(rest.ends_with(")\r\n") && !rest.contains("[Other]"));
+        assert_eq!(u.read(&g()), ini("hll_defaults.ini").read(&g()));
+        // No final line ending: one is added before the section.
+        let mut u = UeIni::parse("[Other]\r\nx=1".into()).unwrap();
+        u.fill_missing(&ini("hll_defaults.ini"));
+        assert!(u
+            .text()
+            .starts_with("[Other]\r\nx=1\r\n[/Script/Engine.InputSettings]\r\n"));
+    }
+
+    #[test]
+    fn append_after_unterminated_last_line_keeps_outside() {
+        let s = "[/Script/Engine.InputSettings]\r\n";
+        let jump = "ActionMappings=(ActionName=\"Jump\",bShift=False,bCtrl=False,bAlt=False,bCmd=False,Key=SpaceBar)";
+        let pad = "ActionMappings=(ActionName=\"Jump\",bShift=False,bCtrl=False,bAlt=False,bCmd=False,Key=Gamepad_FaceButton_Bottom)";
+        // The last line foreign, then owned, neither ending in a newline.
+        for text in [format!("{s}{jump}\r\n{pad}"), format!("{s}{pad}\r\n{jump}")] {
+            let mut u = UeIni::parse(text.clone()).unwrap();
+            let outside = u.outside_bindings(&g());
+            let d = rebind(&u.read(&g()), "infantry", "Jump", &["Space", "KeyK"]);
+            u.write(&g(), &d).unwrap();
+            assert_eq!(u.read(&g()), d);
+            assert!(u.text().starts_with(&text), "{}", u.text());
+            assert_eq!(u.outside_bindings(&g()), outside, "{text}");
+        }
     }
 
     #[test]

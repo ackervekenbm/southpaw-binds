@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn doc_ue_ini_fills_missing_lists_from_defaults() {
-        let g = crate::game::GameDef::from_toml(crate::GAME_CS2).unwrap();
+        let g = ue4_ini::tests::g();
         let defaults = Doc::parse("ue4_ini", fx("hll_defaults.ini")).unwrap();
         let mut d = Doc::parse("ue4_ini", fx("hll_no_axes.ini")).unwrap();
         assert_eq!(d.missing(), vec!["AxisMappings".to_string()]);
