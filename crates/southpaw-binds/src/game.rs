@@ -489,7 +489,6 @@ mod tests {
         }
 
         #[test]
-        #[ignore = "start_hint counts every context: this file swaps only on foot (9 slots swapped, 39 default); awaiting a ruling"]
         fn hll_hint_suggests_asis_for_right_hand_file() {
             let g = hll();
             let h = start_hint(
