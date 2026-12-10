@@ -44,6 +44,13 @@ await shot('first-launch.png', {
   steps: (tab) => tab.getByRole('button', { name: 'ISO' }).click(),
 })
 await shot('game-page.png', { steps: lefty })
+// Hell Let Loose has no account: Set up (its row is after CS2's two), the start question, then the editor with its tab bar.
+await shot('game-page-hll.png', {
+  steps: async (tab) => {
+    await tab.getByRole('button', { name: 'Set up' }).last().click()
+    await tab.getByRole('button', { name: /Start over/ }).click()
+  },
+})
 await shot('game-page-high-contrast.png', { theme: 'high-contrast', steps: lefty })
 await shot('preview-apply.png', {
   steps: async (tab) => {

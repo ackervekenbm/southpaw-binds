@@ -24,14 +24,15 @@ of lost. Because it only edits the game's settings, there's no remapping softwar
 running while you play: typing works as normal and there's nothing for anti-cheat
 to look at.
 
-> **Status.** CS2 on Windows. A desktop app with a visual editor; first release coming.
+> **Status.** Counter-Strike 2 and Hell Let Loose, on Windows. A desktop app with a visual editor; first release coming.
 
 ## Highlights
 
 - 👋 **A two-step welcome.** The first time you start it, pick your keyboard (ISO or ANSI), then see where your left-hand keys go on it. **Continue**, or **Adjust** a copy right away.
-- 🏠 **Home.** Your keyboard, your default profile and every installed game, with a line per Steam account. **Set up** a new one: pick Fresh or Keep, and you land in the editor with a note of how many binds will change. **Open** one you set up before.
+- 🏠 **Home.** Your keyboard, your default profile and every game, with a line per Steam account (Hell Let Loose has no accounts: one line). **Set up** a new one: pick Fresh or Keep, and you land in the editor with a note of how many binds will change. **Open** one you set up before.
 - 🎮 **A visual keyboard editor.** Your keyboard and mouse on screen, every action on its key. Drag an action onto another key to move it.
 - 🔀 **Fresh or Keep.** Start from the game's defaults, or from your own current binds, and either way your profile moves them to the right side of the keyboard.
+- 🗂️ **Tabs for games that need them.** Hell Let Loose lets one key do several things depending on the situation (on foot, driving, artillery…), so its editor has a tab per situation, grouped under the game's own Common, Infantry and Driver tabs. A swap applies in every tab, and a tab with something in the tray shows how many.
 - 🔁 **Keys swap, nothing gets lost.** A profile is a set of key pairs: W and its partner trade places, so every action keeps a key. An action you push off a key while editing lands in the tray.
 - ⌨️ **Keyboard only, if you like.** In the action list, select a row, press Enter, then press the key you want.
 - 🛟 **Preview & Apply, with backups.** See every change before it's written, and drop any one of them with **Keep as is**. Every apply takes a backup first, and the Backups screen puts your files back.
@@ -42,13 +43,14 @@ to look at.
 
 ## Screenshots
 
-![Home: your keyboard and default profile, and CS2 with a line per Steam account](docs/screenshots/home.png)
+![Home: your keyboard and default profile, CS2 with a line per Steam account, and Hell Let Loose](docs/screenshots/home.png)
 
 ![The game page, Neon theme: the account, file, start and profile above the editor, CS2's binds moved to the right of the keyboard](docs/screenshots/game-page.png)
 
 ![Preview & Apply: every changed action, from its old key to its new one](docs/screenshots/preview-apply.png)
 
-More: [High Contrast theme](docs/screenshots/game-page-high-contrast.png),
+More: [Hell Let Loose editor, with its tabs](docs/screenshots/game-page-hll.png),
+[High Contrast theme](docs/screenshots/game-page-high-contrast.png),
 [first launch](docs/screenshots/first-launch.png),
 [action list](docs/screenshots/action-list.png),
 [profile editor](docs/screenshots/profiles.png),
@@ -72,7 +74,7 @@ you can keep anywhere.
 Everything stays in `%APPDATA%\Southpaw Binds\` on your PC:
 
 - `backups\`: a copy of the game's files from before every apply;
-- `games\`: per game, the last apply and, per Steam account, your editor
+- `games\`: per game, the last apply and, per Steam account (Hell Let Loose has none), your editor
   changes, the profile you picked for it (none: it follows your default) and,
   with Keep, a copy of your own binds from when you picked it;
 - `profiles\`: your own layout profiles;
@@ -97,10 +99,23 @@ changed. Details: [docs/games/cs2.md](docs/games/cs2.md).
 </details>
 
 <details>
-<summary><b>Do I need to close CS2?</b></summary>
+<summary><b>Do I need to close the game?</b></summary>
 
-Yes. The app refuses to apply or restore while CS2 is running, because the game
-would overwrite the file when you quit. It also warns while Steam is running.
+Yes. The app refuses to apply or restore while the game is running, because the game
+would overwrite the file when you quit. For CS2 it also warns while Steam is running.
+</details>
+
+<details>
+<summary><b>Where is Hell Let Loose's file, and what does the app change?</b></summary>
+
+`%LOCALAPPDATA%\HLL\Saved\Config\WindowsNoEditor\Input.ini`, the same file the
+game's key menu writes (the Epic and Steam versions share the path; the Microsoft
+Store version isn't supported). The app changes only keyboard and mouse bindings
+in the Common, Infantry and Driver tabs. Controller and mouse-look lines, the Admin
+tab and the climb key are written back exactly as they were. If the game hasn't saved
+its movement list (it only writes a list that differs from its own), the app writes
+the whole list it knows, and the preview says so. Keys are read as on a US keyboard.
+Details: [docs/games/hll.md](docs/games/hll.md).
 </details>
 
 <details>
@@ -153,7 +168,7 @@ while you play.
 ## For power users
 
 <details>
-<summary><b>The <code>southpaw</code> command line</b></summary>
+<summary><b>The <code>southpaw</code> command line (CS2 only)</b></summary>
 
 The same core ships as a command-line tool, `southpaw.exe` (download
 `southpaw-windows` from the latest
