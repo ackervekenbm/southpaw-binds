@@ -58,3 +58,6 @@ shows an account for it.
 - That HLL loads a file the app wrote: apply, start HLL, check movement on foot and
   in a vehicle, quit, reopen the app (file state Ok), and that a written `Key=None`
   line keeps an action unbound.
+- That HLL creates `Input.ini` at its first launch. The app refuses to preview
+  or apply a missing file, so a player who never started HLL has to start it
+  once first.

@@ -119,6 +119,11 @@ pub fn preview_file(e: &GameEnv, file: &Path, desired: &BindingSet) -> Result<Pr
     let mut doc = Doc::parse(&e.game.format, text)?;
     let missing = doc.missing();
     fill_missing(e, &mut doc)?;
+    if let Doc::UeIni(u) = &doc {
+        if let Some(clash) = u.clash(&e.game) {
+            bail!(clash);
+        }
+    }
     let current = doc.read(&e.game);
     doc.write(&e.game, desired)?;
     let new_text = doc.text().to_string();
@@ -603,6 +608,25 @@ mod tests {
             .unwrap()
             .last_applies
             .contains_key(&0));
+    }
+
+    #[test]
+    fn hll_two_actions_on_one_key_refuse_preview_and_apply() {
+        let t = Env::new();
+        let text = crate::formats::fx("hll_right_hand.ini").replace(
+            "ActionName=\"Jump\",bShift=False,bCtrl=False,bAlt=False,bCmd=False,Key=SpaceBar",
+            "ActionName=\"Jump\",bShift=False,bCtrl=False,bAlt=False,bCmd=False,Key=U",
+        );
+        t.w(&t.hll_file(), &text);
+        let e = hll(&t);
+        let desired = crate::games::current(&e, &t.hll_file()).unwrap();
+        let err = preview(&e, &desired).unwrap_err().to_string();
+        assert_eq!(err, "Hell Let Loose has Jump and Reload both on U (On foot), and the app can't keep both. Move one of them in the game's key menu, then try again.");
+        assert_eq!(read(&t.hll_file()), text);
+        // The shipped defaults hold no clash (the right-hand file is checked by the roundtrip).
+        t.w(&t.hll_file(), crate::HLL_DEFAULTS);
+        let desired = crate::games::current(&e, &t.hll_file()).unwrap();
+        preview(&e, &desired).unwrap();
     }
 
     #[test]

@@ -47,6 +47,7 @@ pub struct UeIni {
 }
 
 fn parse_mapping(content: &str, at: usize, full: Range<usize>) -> Option<Mapping> {
+    // `+ActionMappings=`/`-ActionMappings=` (array add/remove) aren't recognised: HLL doesn't write them.
     let (list, rest) = [List::Action, List::Axis].into_iter().find_map(|l| {
         content
             .strip_prefix(l.prefix())
@@ -184,6 +185,32 @@ impl UeIni {
             }
         }
         b
+    }
+
+    /// The first key holding two defined actions in one context, as a message for the player:
+    /// `read` keeps only one of them, so a write would unbind the other.
+    pub fn clash(&self, g: &GameDef) -> Option<String> {
+        let mut seen: BTreeMap<(&str, KeyId), &ActionDef> = BTreeMap::new();
+        for m in self.scan().1 {
+            let Some((_, a, Some(k))) = Self::slot(g, &m) else {
+                continue;
+            };
+            match seen.insert((&a.context, k), a) {
+                Some(prev) if prev.internal != a.internal => {
+                    let ctx = g
+                        .context_info
+                        .iter()
+                        .find(|c| c.id == a.context)
+                        .map_or(a.context.as_str(), |c| c.label.as_str());
+                    return Some(format!(
+                        "{} has {} and {} both on {} ({}), and the app can't keep both. Move one of them in the game's key menu, then try again.",
+                        g.name, prev.label, a.label, m.key, ctx
+                    ));
+                }
+                _ => {}
+            }
+        }
+        None
     }
 
     /// Every owned line with a key, as (context, key, command), in file order. Unlike `read`,
@@ -414,6 +441,20 @@ K = "KeyK"
             .zip(b.split_inclusive('\n'))
             .filter(|(x, y)| x != y)
             .collect()
+    }
+
+    #[test]
+    fn clash_names_both_actions_the_key_and_the_context() {
+        assert_eq!(ini("hll_defaults.ini").clash(&g()), None);
+        let u = UeIni::parse(fx("hll_defaults.ini").replace(
+            "ActionName=\"Jump\",bShift=False,bCtrl=False,bAlt=False,bCmd=False,Key=SpaceBar",
+            "ActionName=\"Jump\",bShift=False,bCtrl=False,bAlt=False,bCmd=False,Key=R",
+        ))
+        .unwrap();
+        assert_eq!(
+            u.clash(&g()).as_deref(),
+            Some("Test has Jump and Reload both on R (On foot), and the app can't keep both. Move one of them in the game's key menu, then try again.")
+        );
     }
 
     #[test]
