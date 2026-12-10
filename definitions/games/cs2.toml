@@ -1,6 +1,9 @@
 id = "cs2"
 name = "Counter-Strike 2"
 engine = "source2"
+accounts = "steam"
+installed = "{steam_app_dir}"
+autoexec = "{steam_app_dir}/game/csgo/cfg/autoexec.cfg"
 steam_app_id = 730
 process_names = ["cs2.exe"]
 format = "source2_vcfg"
@@ -8,6 +11,7 @@ key_semantics = "positional"
 supports_chords = false
 modifier_sided = true
 contexts = ["default"]
+context_info = [{ id = "default", label = "All" }]
 fixed_keys = []
 forbidden_keys = []
 defaults = { file = "{steam_app_dir}/game/csgo/cfg/user_keys_default.vcfg" }

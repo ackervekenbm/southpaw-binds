@@ -18,6 +18,28 @@ pub enum GameDefError {
     DuplicateAlias(String),
     #[error("alias value is not a valid key id: {0}")]
     BadKey(String),
+    #[error("axis half internal name must end in + or -: {0}")]
+    BadAxisHalf(String),
+}
+
+/// How a game's files are kept apart per player.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Accounts {
+    /// One file set per Steam account.
+    Steam,
+    /// One file set on the PC; stored internally as account `0`.
+    None,
+}
+
+/// A context's name in the editor, and the game's own tab it sits under.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ContextInfo {
+    pub id: String,
+    pub label: String,
+    #[serde(default)]
+    pub tab: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -43,11 +65,13 @@ pub struct InlineBinding {
     pub command: String,
 }
 
-/// TOML: `defaults = { file = "path" }` or `defaults = [ { context, key, command }, ... ]`.
+/// TOML: `defaults = { file = "path" }`, `defaults = { embedded = "name" }` (a file shipped in
+/// the app, see `crate::embedded`) or `defaults = [ { context, key, command }, ... ]`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum Defaults {
     File { file: String },
+    Embedded { embedded: String },
     Inline(Vec<InlineBinding>),
 }
 
@@ -98,6 +122,12 @@ pub struct GameDef {
     pub id: String,
     pub name: String,
     pub engine: String,
+    pub accounts: Accounts,
+    /// Path template whose existence means the game is installed.
+    pub installed: String,
+    /// The user's own config that may bind keys too (CS2's autoexec.cfg); only read.
+    #[serde(default)]
+    pub autoexec: Option<String>,
     #[serde(default)]
     pub steam_app_id: Option<u32>,
     #[serde(default)]
@@ -109,6 +139,8 @@ pub struct GameDef {
     pub supports_chords: bool,
     pub modifier_sided: bool,
     pub contexts: Vec<String>,
+    /// One per entry of `contexts`.
+    pub context_info: Vec<ContextInfo>,
     pub actions: Vec<ActionDef>,
     #[serde(default)]
     pub fixed_keys: Vec<KeyId>,
@@ -133,6 +165,24 @@ impl GameDef {
             if !ctx_ok(&a.context) {
                 return Err(GameDefError::UnknownContext(a.context.clone()));
             }
+            if a.input_kind == InputKind::AxisHalf && !a.internal.ends_with(['+', '-']) {
+                return Err(GameDefError::BadAxisHalf(a.internal.clone()));
+            }
+        }
+        // `context_info` and `contexts` name the same contexts, each once.
+        let infos: Vec<&String> = g.context_info.iter().map(|c| &c.id).collect();
+        if let Some(c) = g.contexts.iter().find(|c| !infos.contains(c)) {
+            return Err(GameDefError::UnknownContext(format!(
+                "{c} has no context_info"
+            )));
+        }
+        if let Some(c) = g
+            .context_info
+            .iter()
+            .enumerate()
+            .find(|(i, c)| !ctx_ok(&c.id) || infos[..*i].contains(&&c.id))
+        {
+            return Err(GameDefError::UnknownContext(c.1.id.clone()));
         }
         if let Defaults::Inline(v) = &g.defaults {
             if let Some(b) = v.iter().find(|b| !ctx_ok(&b.context)) {
@@ -261,13 +311,35 @@ mod tests {
         assert!(matches!(GameDef::from_toml(&s), Err(GameDefError::Toml(_))));
     }
     #[test]
-    fn axis_half_parses() {
+    fn axis_half_without_sign_is_error() {
+        // CS2's first action, "+forward", has no trailing sign.
         let s =
             crate::GAME_CS2.replacen("input_kind = \"button\"", "input_kind = \"axis_half\"", 1);
-        assert_eq!(
-            GameDef::from_toml(&s).unwrap().actions[0].input_kind,
-            InputKind::AxisHalf
-        );
+        assert!(matches!(
+            GameDef::from_toml(&s),
+            Err(GameDefError::BadAxisHalf(i)) if i == "+forward"
+        ));
+    }
+    #[test]
+    fn context_without_info_is_error() {
+        let s = crate::GAME_CS2.replacen("{ id = \"default\", label = \"All\" }", "", 1);
+        assert!(matches!(
+            GameDef::from_toml(&s),
+            Err(GameDefError::UnknownContext(_))
+        ));
+        let s = crate::GAME_CS2.replacen("id = \"default\"", "id = \"menu\"", 1);
+        assert!(matches!(
+            GameDef::from_toml(&s),
+            Err(GameDefError::UnknownContext(_))
+        ));
+    }
+    #[test]
+    fn cs2_has_steam_accounts_and_one_context() {
+        let g = cs2();
+        assert_eq!(g.accounts, Accounts::Steam);
+        assert_eq!(g.context_info.len(), 1);
+        assert_eq!(g.context_info[0].label, "All");
+        assert_eq!(g.installed, "{steam_app_dir}");
     }
     #[test]
     fn inline_defaults_expressible() {
@@ -279,5 +351,153 @@ mod tests {
         assert!(
             matches!(GameDef::from_toml(&s).unwrap().defaults, Defaults::Inline(v) if v.len() == 1)
         );
+    }
+
+    mod hll {
+        use super::*;
+        use crate::editor::Start;
+        use crate::formats::{fx, ue4_ini::UeIni, Doc};
+        use crate::model::BindingSet;
+        use crate::profile::Profile;
+        use crate::remap::{start_hint, translate};
+
+        fn hll() -> GameDef {
+            GameDef::from_toml(crate::GAME_HLL).unwrap()
+        }
+        fn read(text: &str) -> BindingSet {
+            Doc::parse("ue4_ini", text.to_string())
+                .unwrap()
+                .read(&hll())
+        }
+        fn builtin() -> Profile {
+            Profile::from_toml(crate::PRESET_OKL).unwrap().profile
+        }
+        /// Names the definition leaves out on purpose.
+        fn excluded(name: &str) -> bool {
+            // Gamepad*: controller-only actions, `Key=None` on keyboard.
+            name.starts_with("Admin_")
+                || name.starts_with("Gamepad")
+                || [
+                    "ToggleAdminCamera",
+                    "ToggleRconConsoleWindowObscure",
+                    "MoveUp",
+                    "Turn",
+                    "LookUp",
+                    "DriverLookRight",
+                    "DriverLookUp",
+                    "VehicleDriver_MGPitch",
+                    "VehicleDriver_MGYaw",
+                ]
+                .contains(&name)
+        }
+
+        #[test]
+        fn hll_definition_loads() {
+            let g = hll();
+            assert_eq!(g.accounts, Accounts::None);
+            assert!(
+                matches!(&g.defaults, Defaults::Embedded { embedded } if crate::embedded(embedded) == Some(crate::HLL_DEFAULTS))
+            );
+            let ids: Vec<&String> = g.context_info.iter().map(|c| &c.id).collect();
+            assert_eq!(ids, g.contexts.iter().collect::<Vec<_>>());
+            for c in &g.context_info {
+                assert!(
+                    ["Common", "Infantry", "Driver"].contains(&c.tab.as_deref().unwrap()),
+                    "{}",
+                    c.id
+                );
+            }
+            let ids: Vec<String> = crate::games().into_iter().map(|g| g.id).collect();
+            assert_eq!(ids, ["cs2", "hll"]);
+        }
+
+        #[test]
+        fn shipped_defaults_are_the_capture() {
+            assert_eq!(crate::HLL_DEFAULTS, fx("hll_defaults.ini"));
+        }
+
+        #[test]
+        fn hll_defaults_have_one_action_per_key_per_context() {
+            let g = hll();
+            for (name, text) in [
+                ("defaults", crate::HLL_DEFAULTS.to_string()),
+                ("right hand", fx("hll_right_hand.ini")),
+            ] {
+                let mut seen: HashMap<(String, KeyId), String> = HashMap::new();
+                for (ctx, key, cmd) in UeIni::parse(text).unwrap().owned_lines(&g) {
+                    if let Some(prev) = seen.insert((ctx.clone(), key.clone()), cmd.clone()) {
+                        assert_eq!(
+                            prev,
+                            cmd,
+                            "{name}: {} holds two actions in {ctx}",
+                            key.as_str()
+                        );
+                    }
+                }
+            }
+        }
+
+        #[test]
+        fn every_owned_default_line_is_defined() {
+            let g = hll();
+            let mut expected = 0;
+            for line in crate::HLL_DEFAULTS.lines() {
+                let field = |f: &str| {
+                    line.split([',', '(', ')'])
+                        .find_map(|p| p.strip_prefix(f))
+                        .map(|v| v.trim_matches('"').to_string())
+                };
+                let Some(name) = field("ActionName=").or_else(|| field("AxisName=")) else {
+                    continue;
+                };
+                let key = field("Key=").unwrap();
+                if excluded(&name) || key.starts_with("Gamepad_") {
+                    continue;
+                }
+                let cmd = match field("Scale=").as_deref() {
+                    Some("1.000000") => format!("{name}+"),
+                    Some("-1.000000") => format!("{name}-"),
+                    Some(s) => panic!("unexpected scale {s} in {line}"),
+                    None => name,
+                };
+                assert!(
+                    g.actions.iter().any(|a| a.internal == cmd),
+                    "{cmd} is not defined"
+                );
+                assert!(
+                    key == "None" || matches!(g.key_from_engine(&key), BindKey::Known(_)),
+                    "{key} has no alias"
+                );
+                expected += (key != "None") as usize;
+            }
+            let owned = UeIni::parse(crate::HLL_DEFAULTS.to_string())
+                .unwrap()
+                .owned_lines(&g);
+            assert_eq!(owned.len(), expected);
+        }
+
+        #[test]
+        fn hll_swap_moves_every_context() {
+            let g = hll();
+            let mut p = builtin();
+            p.pairs = vec![(kid("KeyW"), kid("KeyO"))];
+            let out = translate(&read(crate::HLL_DEFAULTS), &p, &g);
+            let on_o = |ctx: &str| out.get(ctx, &BindKey::Known(kid("KeyO"))).cloned();
+            assert_eq!(on_o("onfoot").as_deref(), Some("MoveForward+"));
+            assert_eq!(on_o("driving").as_deref(), Some("Accelerate+"));
+            assert_eq!(on_o("artillery").as_deref(), Some("Artillery_Pitch+"));
+        }
+
+        #[test]
+        fn hll_hint_suggests_asis_for_right_hand_file() {
+            let g = hll();
+            let h = start_hint(
+                &read(crate::HLL_DEFAULTS),
+                &read(&fx("hll_right_hand.ini")),
+                &builtin(),
+                &g,
+            );
+            assert_eq!(h.suggested, Start::AsIs);
+        }
     }
 }

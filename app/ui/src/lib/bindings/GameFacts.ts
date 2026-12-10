@@ -4,7 +4,11 @@ import type { Start } from "./Start";
 /**
  * What the game page says about the open game and account.
  */
-export type GameFacts = { account: number, persona: string | null, 
+export type GameFacts = { game_name: string, 
+/**
+ * The game keeps its files per Steam account; else there is one set on the PC (account 0).
+ */
+accounts: boolean, account: number, persona: string | null, 
 /**
  * The file Apply writes: "primary" or "cloud".
  */
@@ -12,7 +16,11 @@ file_role: string,
 /**
  * The "Which file counts?" check recorded it.
  */
-file_confirmed: boolean, start: Start, profile_slug: string, profile_name: string, 
+file_confirmed: boolean, 
+/**
+ * The file's name when the game has only one (nothing to check); `None` with several.
+ */
+single_file: string | null, start: Start, profile_slug: string, profile_name: string, 
 /**
  * No profile was picked for this game: it uses the default.
  */

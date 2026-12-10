@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Browser preview (`npm run dev` outside Tauri): the fresh CS2 view model with the built-in profile, read-only;
-// `?fixture=edited` shows a session with edits; `?fixture=keep` a Keep start; Home lists two made-up accounts: "Lefty" (applied) opens
+// `?fixture=edited` shows a session with edits; `?fixture=keep` a Keep start; `?fixture=hll` Hell Let Loose's view under the CS2 accounts; Home lists two made-up accounts: "Lefty" (applied) opens
 // the editor, "Southpaw Alt" (not set up) walks Set up (start, "Which file counts?", the editor with its banner), as every
-// account does with `?flow=first-run`; `?state=reverted` or `?state=changed` shows the revert banner; the facts strip's
+// account does with `?flow=first-run`; Hell Let Loose (no accounts, not set up) walks the start screen into its editor with
+// its context tabs; `?state=reverted` or `?state=changed` shows the revert banner; the facts strip's
 // profile and start changes stay in memory; Backups lists three made-up backups, or none with `?backups=none`; Profiles
 // holds the built-in and two made-up profiles ("Older" shows a conversion notice), and saves stay in memory. The fixtures are written by Rust tests in
 // view.rs and profile_store.rs. `?flow=first-launch` starts on the first launch (keyboard, then profile) until it is finished.
@@ -28,6 +29,7 @@ import type { ViewModel } from './bindings/ViewModel'
 import type { WhichFileDone } from './bindings/WhichFileDone'
 import edited from './fixtures/edited.json'
 import fresh from './fixtures/fresh.json'
+import hll from './fixtures/hll.json'
 import keep from './fixtures/keep.json'
 import profile from './fixtures/profile.json'
 
@@ -38,12 +40,13 @@ const fileStates: Record<string, ViewModel['file_state']> = {
 }
 const fixture = params.get('fixture') ?? ''
 const vm: ViewModel = {
-  ...(({ edited, keep }[fixture] ?? fresh) as unknown as ViewModel),
+  ...(({ edited, keep, hll }[fixture] ?? fresh) as unknown as ViewModel),
   file_state: fileStates[params.get('state') ?? ''] ?? null,
 }
-// The open account's facts (made-up); every view the mock returns carries them.
+// The open game's view and the open account's facts (made-up); every view the mock returns carries them.
+let open: ViewModel = vm
 let facts: GameFacts | null = null
-const view = (): ViewModel => ({ ...vm, facts: facts && { ...facts, ...profileFacts() } })
+const view = (): ViewModel => ({ ...open, facts: facts && { ...facts, ...profileFacts() } })
 const firstRun = params.get('flow') === 'first-run'
 const dir = 'C:\\Program Files (x86)\\Steam\\userdata\\<account>\\730'
 
@@ -60,6 +63,7 @@ export const home = async (): Promise<HomeView> => ({
     {
       id: 'cs2',
       name: 'Counter-Strike 2',
+      accounts: true,
       installed: true,
       error: null,
       lines: [
@@ -67,22 +71,45 @@ export const home = async (): Promise<HomeView> => ({
         { account: 1002, persona: 'Southpaw Alt', status: { kind: 'NotSetUp' }, file_state: null },
       ],
     },
+    { id: 'hll', name: 'Hell Let Loose', accounts: false, installed: true, error: null, lines: [] },
   ],
 })
-export async function openGame(account: number): Promise<Opened> {
+export async function openGame(game: string, account: number): Promise<Opened> {
+  pinned = null
+  if (game === 'hll') {
+    open = { ...(hll as unknown as ViewModel), file_state: null }
+    facts = {
+      game_name: 'Hell Let Loose',
+      accounts: false,
+      account: 0,
+      persona: null,
+      file_role: 'primary',
+      file_confirmed: true,
+      single_file: 'Input.ini',
+      start: 'fresh',
+      profile_slug: '',
+      profile_name: '',
+      follows_default: true,
+      applied: false,
+    }
+    return { kind: 'NeedsStart', file_confirmed: true, hint: { suggested: 'keep', reason: null } }
+  }
+  open = vm
   const lefty = !firstRun && account === 1001
   facts = {
+    game_name: 'Counter-Strike 2',
+    accounts: true,
     account,
     persona: account === 1001 ? 'Lefty' : 'Southpaw Alt',
     file_role: 'primary',
     file_confirmed: lefty,
+    single_file: null,
     start: fixture === 'keep' ? 'keep' : 'fresh',
     profile_slug: '',
     profile_name: '',
     follows_default: true,
     applied: lefty,
   }
-  pinned = null
   if (lefty) return { kind: 'Ready', ...view() }
   const hint: StartHint = firstRun ? { suggested: 'asis', reason: { label: 'Forward', key: 'KeyO' } } : { suggested: 'keep', reason: null }
   return { kind: 'NeedsStart', file_confirmed: false, hint }

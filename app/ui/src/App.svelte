@@ -16,6 +16,8 @@
   import type { ViewModel } from './lib/bindings/ViewModel'
   import { mouseCapture, wheelCapture } from './lib/capture'
   import { createDrag, keyAt } from './lib/drag'
+  import ContextTabs from './lib/ContextTabs.svelte'
+  import { inContext, trayCounts } from './lib/contexts'
   import FactsStrip from './lib/FactsStrip.svelte'
   import FirstLaunch from './lib/FirstLaunch.svelte'
   import { factsText, setupBanner } from './lib/facts'
@@ -38,7 +40,9 @@
   // Where the user is: Home, a game's panel (setup, editor, preview, which-file), or a sidebar page.
   let place = $state<Place>({ kind: 'home' })
   // The game and account the core has open (a refused open keeps it): what Backups lists and the sidebar returns to.
-  let lastGame = $state<{ game: string; account: number; name: string; who: string } | null>(null)
+  // `who` is null for a game without accounts: no account is ever shown for it.
+  let lastGame = $state<{ game: string; account: number; name: string; who: string | null } | null>(null)
+  const gameLine = (g: { name: string; who: string | null }) => (g.who === null ? g.name : `${g.name} · ${g.who}`)
   let homeView = $state<HomeView | null>(null)
   let profiles = $state<ProfileSummary[]>([])
   let mode = $state<Mode>('edit')
@@ -63,6 +67,10 @@
     }
   }
   let selection = $state<Selection | null>(null)
+  // The editor's context tab (the first until one is picked; reset on open): keyboard, tray and drawer show only it.
+  let context = $state('')
+  const contextId = $derived(vm?.contexts.some((c) => c.id === context) ? context : (vm?.contexts[0]?.id ?? ''))
+  const shown = $derived(vm && inContext(vm, contextId))
   let picking = $state(false)
   // Any Undo, and any other intent that succeeds, makes the undo toast stale.
   // Every intent edits, so none is sent from the read-only defaults view.
@@ -95,7 +103,7 @@
 
   // An opened game replaces the whole game page: setup or editor.
   function show(game: string, account: number, opened: Opened) {
-    ;[vm, selection, fileStateDismissed, setupDismissed, mode] = [null, null, false, false, 'edit']
+    ;[vm, selection, context, fileStateDismissed, setupDismissed, mode] = [null, null, '', false, false, 'edit']
     if (opened.kind === 'Ready') vm = opened
     else startHint = opened.hint
     error = opened.kind === 'Ready' ? opened.notice : null
@@ -123,7 +131,7 @@
       const opened = await openGame(game, account)
       const g = homeView?.games.find((g) => g.id === game)
       const l = g?.lines.find((l) => l.account === account)
-      lastGame = { game, account, name: g?.name ?? game, who: l?.persona ?? String(account) }
+      lastGame = { game, account, name: g?.name ?? game, who: g?.accounts === false ? null : (l?.persona ?? String(account)) }
       show(game, account, opened)
     } catch (e) {
       if (resumable?.game === game && resumable.account === account) resume()
@@ -209,7 +217,7 @@
 
   // Both keydown and keyup: capture takes a lone modifier on release and swallows until all keys are up.
   function onkey(e: KeyboardEvent) {
-    const r = routeKey({ capturing, pending, held, selection, mode, pickerOpen: picking, vm: editing ? vm : null }, e)
+    const r = routeKey({ capturing, pending, held, selection, mode, pickerOpen: picking, vm: editing ? shown : null }, e)
     if (r.next) ({ capturing, pending, held } = r.next)
     if (r.prevent) {
       e.preventDefault()
@@ -247,7 +255,7 @@
   sidebar={booted}
   {vm}
   {act}
-  back={resumable && { label: `${resumable.name} · ${resumable.who}`, onclick: resume }}
+  back={resumable && { label: gameLine(resumable), onclick: resume }}
   gameName={lastGame?.name ?? null}
   onpreview={() => (place = next(place, { kind: 'preview' }))}>
   {#if error}
@@ -291,7 +299,7 @@
   {:else if place.kind === 'backups'}
     {#if lastGame}
       {@const g = lastGame}
-      <h2 class="for">{g.name} · {g.who}</h2>
+      <h2 class="for">{gameLine(g)}</h2>
       <!-- A restore that wrote reopens the game from disk, on its page. -->
       <Backups
         onrestored={(r) => {
@@ -316,7 +324,11 @@
     {#if place.panel !== 'editor' || !vm?.facts}
       <!-- The editor's facts strip has this line; the other panels still name the game and account. -->
       <p class="title">
-        <strong>{vm?.facts ? factsText(vm.facts, vm.game_name).title : `${lastGame?.name ?? place.game} · Steam account ${lastGame?.who ?? place.account}`}</strong>
+        <strong>{vm?.facts
+            ? factsText(vm.facts, vm.game_name).title
+            : lastGame?.who === null
+              ? lastGame.name
+              : `${lastGame?.name ?? place.game} · Steam account ${lastGame?.who ?? place.account}`}</strong>
       </p>
     {/if}
     {#if place.panel === 'setup'}
@@ -372,21 +384,30 @@
           <button onclick={() => (fileStateDismissed = true)} aria-label="Dismiss">×</button>
         </div>
       {/if}
+      <ContextTabs
+        contexts={vm.contexts}
+        trays={trayCounts(vm)}
+        selected={contextId}
+        onselect={(id) => {
+          context = id
+          selection = null
+        }}
+      />
       <Keyboard
-        {vm}
+        vm={shown!}
         {mode}
         bind:selection
         onpick={drag.down}
         oncontext={(kv) => clear(kv.context, kv.key)}
       />
       <Tray
-        {vm}
+        vm={shown!}
         {mode}
         onpick={drag.down}
         onselect={(s) => (selection = s)}
       />
       <ActionList
-        {vm}
+        vm={shown!}
         {mode}
         bind:selection
         bind:picking

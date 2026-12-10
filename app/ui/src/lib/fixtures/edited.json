@@ -739,6 +739,13 @@
       "h": 4
     }
   ],
+  "contexts": [
+    {
+      "id": "default",
+      "label": "All",
+      "tab": null
+    }
+  ],
   "keys": [
     {
       "context": "default",

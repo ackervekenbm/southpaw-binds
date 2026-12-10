@@ -39,9 +39,10 @@ pub struct StartHint {
     pub reason: Option<HintReason>,
 }
 
-/// Which start fits the file now: AsIs when more of the slots the profile would move already
-/// look swapped than default (counted over the slots the file fills), else Keep. The reason is the first action (definition order) found
-/// on a swapped key.
+/// Which start fits the file now: AsIs when, in any one context, more of the slots the profile
+/// would move already look swapped than default (counted over the slots the file fills), else
+/// Keep. Per context, so a game whose player swapped only on foot still reads as swapped. The
+/// reason is the first action (definition order) found on a swapped key in a context that tipped it.
 pub fn start_hint(
     defaults: &BindingSet,
     current: &BindingSet,
@@ -49,25 +50,27 @@ pub fn start_hint(
     game: &GameDef,
 ) -> StartHint {
     let swapped = translate(defaults, profile, game);
-    let (mut sw, mut df) = (0, 0);
+    let mut counts: std::collections::BTreeMap<&str, (u32, u32)> = Default::default();
     for (slot, c) in current.iter() {
         let (d, s) = (defaults.0.get(slot), swapped.0.get(slot));
         if d != s {
-            sw += (Some(c) == s) as u32;
-            df += (Some(c) == d) as u32;
+            let e = counts.entry(slot.0.as_str()).or_default();
+            e.0 += (Some(c) == s) as u32;
+            e.1 += (Some(c) == d) as u32;
         }
     }
-    let keep = StartHint {
-        suggested: Start::Keep,
-        reason: None,
-    };
-    if sw <= df {
-        return keep;
+    let tipped = |ctx: &str| counts.get(ctx).is_some_and(|(sw, df)| sw > df);
+    if !counts.keys().any(|c| tipped(c)) {
+        return StartHint {
+            suggested: Start::Keep,
+            reason: None,
+        };
     }
     let found = game.actions.iter().find_map(|a| {
         current.iter().find_map(|((ctx, key), cmd)| match key {
             BindKey::Known(k)
                 if *cmd == a.internal
+                    && tipped(ctx)
                     && swapped.get(ctx, key) == Some(cmd)
                     && defaults.get(ctx, key) != Some(cmd) =>
             {
@@ -170,6 +173,29 @@ mod tests {
         cur.0.insert(a.clone(), ca.clone());
         cur.0.insert(b.clone(), cb.clone());
         assert_eq!(start_hint(&d, &cur, &okl(), &cs2()).suggested, Start::Keep);
+    }
+    #[test]
+    fn hint_one_swapped_context_suggests_asis() {
+        // "foot" looks swapped (forward on O), "car" still default (two keys on W and A).
+        let d = set(&[
+            ("foot", "KeyW", "+forward"),
+            ("car", "KeyW", "+forward"),
+            ("car", "KeyA", "+left"),
+        ]);
+        let cur = set(&[
+            ("foot", "KeyO", "+forward"),
+            ("car", "KeyW", "+forward"),
+            ("car", "KeyA", "+left"),
+        ]);
+        let h = start_hint(&d, &cur, &okl(), &cs2());
+        assert_eq!(h.suggested, Start::AsIs);
+        assert_eq!(
+            h.reason,
+            Some(HintReason {
+                label: "Forward".into(),
+                key: "KeyO".into()
+            })
+        );
     }
     fn pair(a: &str, b: &str) -> Profile {
         let mut p = okl();

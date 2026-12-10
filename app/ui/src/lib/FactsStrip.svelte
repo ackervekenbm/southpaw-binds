@@ -51,11 +51,11 @@
 <section class="facts" aria-label="This game and account">
   <strong>{t.title}</strong>
   <p>
-    <span>{t.file} <button class="link" onclick={oncheck}>check</button></span>
+    <span>{t.file}{#if !facts.single_file}{' '}<button class="link" onclick={oncheck}>check</button>{/if}</span>
     <span class="sep">·</span>
     <span>{t.start} <button class="link" disabled={readonly} aria-expanded={open === 'start'} onclick={() => toggle('start')}>change</button></span>
     <span class="sep">·</span>
-    <span>{t.profile}{#if profileChangeable(facts)} <button class="link" disabled={readonly} aria-expanded={open === 'profile'} onclick={() => toggle('profile')}>change</button>{/if}</span>
+    <span>{t.profile}{#if profileChangeable(facts)}{' '}<button class="link" disabled={readonly} aria-expanded={open === 'profile'} onclick={() => toggle('profile')}>change</button>{/if}</span>
     <span class="sep">·</span>
     <button class="link" onclick={onbackups}>Backups</button>
   </p>

@@ -2,9 +2,13 @@
 import type { HomeLine } from "./HomeLine";
 
 /**
- * One game on Home, with a line per Steam account.
+ * One game on Home, with a line per Steam account (one line, account 0, without accounts).
  */
-export type GameEntry = { id: string, name: string, installed: boolean, lines: Array<HomeLine>, 
+export type GameEntry = { id: string, name: string, 
+/**
+ * The game keeps its files per Steam account; else the UI never shows an account.
+ */
+accounts: boolean, installed: boolean, lines: Array<HomeLine>, 
 /**
  * Why the accounts couldn't be listed (`lines` is empty then).
  */

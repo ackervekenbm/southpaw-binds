@@ -25,7 +25,7 @@ pub fn overrides_path(data_dir: &Path, game_id: &str, account_id: u32) -> PathBu
 }
 
 /// Keep's snapshot: a byte copy of the keys file as it was when Keep was chosen (read with
-/// `cs2::parse_user_file`), so a profile always swaps the player's own bindings, never an apply's.
+/// `games::parse_user_file`), so a profile always swaps the player's own bindings, never an apply's.
 pub fn keep_base_path(data_dir: &Path, game_id: &str, account_id: u32) -> PathBuf {
     overrides_path(data_dir, game_id, account_id).with_file_name("keep-base.vcfg")
 }

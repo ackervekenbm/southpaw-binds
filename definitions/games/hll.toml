@@ -1,0 +1,305 @@
+id = "hll"
+name = "Hell Let Loose"
+engine = "ue4"
+accounts = "none"
+installed = "{local_appdata}/HLL/Saved/Config/WindowsNoEditor"
+# to verify on the author's PC
+process_names = ["HLL-Win64-Shipping.exe"]
+format = "ue4_ini"
+key_semantics = "character"
+supports_chords = false
+modifier_sided = true
+defaults = { embedded = "hll-defaults.ini" }
+files = [{ path = "{local_appdata}/HLL/Saved/Config/WindowsNoEditor/Input.ini", role = "primary" }]
+
+# Contexts are situations: no key holds two actions inside one. `tab` is the game's own tab.
+# Left out, so never owned: Admin_*, ToggleAdminCamera, ToggleRconConsoleWindowObscure, MoveUp
+# (not in the game's menu), the mouse-motion axes and the controller-only actions.
+contexts = ["general", "chat", "map", "menus", "votes", "dialogs", "onfoot", "aiming", "artillery", "artillery_rotate", "riflegrenade", "dispenser", "driving", "driver_mg", "seats", "gunner", "commander"]
+context_info = [
+  { id = "general", label = "General", tab = "Common" },
+  { id = "chat", label = "Chat", tab = "Common" },
+  { id = "map", label = "Map", tab = "Common" },
+  { id = "menus", label = "Menus", tab = "Common" },
+  { id = "votes", label = "Votes", tab = "Common" },
+  { id = "dialogs", label = "Dialogs", tab = "Common" },
+  { id = "onfoot", label = "On foot", tab = "Infantry" },
+  { id = "aiming", label = "Aiming", tab = "Infantry" },
+  { id = "artillery", label = "Artillery", tab = "Infantry" },
+  { id = "artillery_rotate", label = "Artillery: rotate", tab = "Infantry" },
+  { id = "riflegrenade", label = "Rifle grenade", tab = "Infantry" },
+  { id = "dispenser", label = "Building", tab = "Infantry" },
+  { id = "driving", label = "Driving", tab = "Driver" },
+  { id = "driver_mg", label = "Driver's MG", tab = "Driver" },
+  { id = "seats", label = "Any seat", tab = "Driver" },
+  { id = "gunner", label = "Gunner", tab = "Driver" },
+  { id = "commander", label = "Commander", tab = "Driver" },
+]
+
+actions = [
+  # general
+  { id = "menu", internal = "InGameMenu", label = "Game menu", short = "Menu", category = "interface", context = "general", input_kind = "button" },
+  { id = "editor_menu", internal = "InGameMenu_Editor", label = "Editor menu", short = "Editor", category = "interface", context = "general", input_kind = "button" },
+  { id = "scoreboard", internal = "Scoreboard", label = "Scoreboard", short = "Score", category = "interface", context = "general", input_kind = "button" },
+  { id = "map", internal = "StrategicMap", label = "Map", short = "Map", category = "interface", context = "general", input_kind = "button" },
+  { id = "map_expand", internal = "MapExpand", label = "Expand minimap", short = "Minimap", category = "interface", context = "general", input_kind = "button" },
+  { id = "toggle_hud", internal = "ToggleHUD", label = "Show / hide HUD", short = "HUD", category = "interface", context = "general", input_kind = "button" },
+  { id = "dismiss_hint", internal = "DismissHint", label = "Dismiss hint", short = "Hint", category = "interface", context = "general", input_kind = "button" },
+  { id = "push_to_talk", internal = "PushToTalk", label = "Talk to players nearby", short = "Talk", category = "comms", context = "general", input_kind = "button" },
+  { id = "platoon_radio", internal = "PlatoonRadio", label = "Platoon radio", short = "PltRadio", category = "comms", context = "general", input_kind = "button" },
+  { id = "leadership_radio", internal = "LeadershipRadio", label = "Leadership radio", short = "LdrRadio", category = "comms", context = "general", input_kind = "button" },
+  { id = "ping", internal = "OnPingMarkers", label = "Ping", short = "Ping", category = "comms", context = "general", input_kind = "button" },
+  { id = "chat_all", internal = "ChatAll", label = "Chat: all", short = "ChatAll", category = "comms", context = "general", input_kind = "button" },
+  { id = "chat_team", internal = "ChatTeam", label = "Chat: team", short = "ChatTeam", category = "comms", context = "general", input_kind = "button" },
+  { id = "chat_platoon", internal = "ChatPlatoon", label = "Chat: platoon", short = "ChatPlt", category = "comms", context = "general", input_kind = "button" },
+  { id = "hide_chat", internal = "HideChat", label = "Hide chat", short = "HideChat", category = "comms", context = "general", input_kind = "button" },
+  { id = "cycle_timer", internal = "CycleTimer+", label = "Cycle timer", short = "Timer", category = "other", context = "general", input_kind = "axis_half" },
+  # chat
+  { id = "toggle_chat", internal = "ToggleChat", label = "Toggle chat", short = "Chat", category = "comms", context = "chat", input_kind = "button" },
+  # map
+  { id = "map_key", internal = "Map_MapKeyVisibility", label = "Map: show / hide legend", short = "Legend", category = "interface", context = "map", input_kind = "button" },
+  # menus
+  { id = "pass_screen", internal = "UIPassScreen", label = "Skip screen", short = "Skip", category = "interface", context = "menus", input_kind = "button" },
+  { id = "friend_menu", internal = "FriendMenu", label = "Friends menu", short = "Friends", category = "interface", context = "menus", input_kind = "button" },
+  { id = "war_room_accept", internal = "WarRoomMenuAccept", label = "War room: accept", short = "WRAccept", category = "interface", context = "menus", input_kind = "button" },
+  { id = "war_room_left", internal = "WarRoomMenuLeft", label = "War room: left", short = "WRLeft", category = "interface", context = "menus", input_kind = "button" },
+  { id = "war_room_right", internal = "WarRoomMenuRight", label = "War room: right", short = "WRRight", category = "interface", context = "menus", input_kind = "button" },
+  # votes
+  { id = "vote_yes", internal = "VoteYes", label = "Vote yes", short = "Yes", category = "interface", context = "votes", input_kind = "button" },
+  { id = "vote_no", internal = "VoteNo", label = "Vote no", short = "No", category = "interface", context = "votes", input_kind = "button" },
+  { id = "vote_ignore", internal = "VoteIgnore", label = "Ignore vote", short = "Ignore", category = "interface", context = "votes", input_kind = "button" },
+  { id = "vote_dismiss", internal = "VoteDismiss", label = "Dismiss vote", short = "Dismiss", category = "interface", context = "votes", input_kind = "button" },
+  # dialogs
+  { id = "dialog_ok", internal = "DialogOk", label = "Dialog: OK", short = "OK", category = "interface", context = "dialogs", input_kind = "button" },
+  { id = "dialog_cancel", internal = "DialogCancel", label = "Dialog: cancel", short = "Cancel", category = "interface", context = "dialogs", input_kind = "button" },
+  { id = "dialog_ignore", internal = "DialogIgnore", label = "Dialog: ignore", short = "Ignore", category = "interface", context = "dialogs", input_kind = "button" },
+  # onfoot
+  { id = "move_forward", internal = "MoveForward+", label = "Move forward", short = "Fwd", category = "movement", context = "onfoot", input_kind = "axis_half" },
+  { id = "move_back", internal = "MoveForward-", label = "Move back", short = "Back", category = "movement", context = "onfoot", input_kind = "axis_half" },
+  { id = "move_right", internal = "MoveRight+", label = "Strafe right", short = "Right", category = "movement", context = "onfoot", input_kind = "axis_half" },
+  { id = "move_left", internal = "MoveRight-", label = "Strafe left", short = "Left", category = "movement", context = "onfoot", input_kind = "axis_half" },
+  { id = "jump", internal = "Jump", label = "Jump", short = "Jump", category = "movement", context = "onfoot", input_kind = "button" },
+  { id = "run", internal = "Run", label = "Run", short = "Run", category = "movement", context = "onfoot", input_kind = "button" },
+  { id = "crouch", internal = "ToggleCrouch", label = "Crouch", short = "Crouch", category = "movement", context = "onfoot", input_kind = "button" },
+  { id = "prone", internal = "ToggleProne", label = "Prone", short = "Prone", category = "movement", context = "onfoot", input_kind = "button" },
+  { id = "lean_left", internal = "LeanLeft", label = "Lean left", short = "LeanL", category = "movement", context = "onfoot", input_kind = "button" },
+  { id = "lean_right", internal = "LeanRight", label = "Lean right", short = "LeanR", category = "movement", context = "onfoot", input_kind = "button" },
+  { id = "free_look", internal = "FreeLook", label = "Free look", short = "FreeLook", category = "movement", context = "onfoot", input_kind = "button" },
+  { id = "fire", internal = "Fire", label = "Fire", short = "Fire", category = "combat", context = "onfoot", input_kind = "button" },
+  { id = "aim", internal = "Targeting", label = "Aim down sights", short = "ADS", category = "combat", context = "onfoot", input_kind = "button" },
+  { id = "melee", internal = "Melee", label = "Melee", short = "Melee", category = "combat", context = "onfoot", input_kind = "button" },
+  { id = "reload", internal = "Reload", label = "Reload", short = "Reload", category = "weapons", context = "onfoot", input_kind = "button" },
+  { id = "fire_mode", internal = "ChangeFireMode", label = "Change fire mode", short = "FireMode", category = "weapons", context = "onfoot", input_kind = "button" },
+  { id = "next_weapon", internal = "NextWeapon", label = "Next weapon", short = "NextWpn", category = "weapons", context = "onfoot", input_kind = "button" },
+  { id = "prev_weapon", internal = "PrevWeapon", label = "Previous weapon", short = "PrevWpn", category = "weapons", context = "onfoot", input_kind = "button" },
+  { id = "slot_1", internal = "SelectInventory_1", label = "Inventory slot 1", short = "Slot 1", category = "weapons", context = "onfoot", input_kind = "button" },
+  { id = "slot_2", internal = "SelectInventory_2", label = "Inventory slot 2", short = "Slot 2", category = "weapons", context = "onfoot", input_kind = "button" },
+  { id = "slot_3", internal = "SelectInventory_3", label = "Inventory slot 3", short = "Slot 3", category = "weapons", context = "onfoot", input_kind = "button" },
+  { id = "slot_4", internal = "SelectInventory_4", label = "Inventory slot 4", short = "Slot 4", category = "weapons", context = "onfoot", input_kind = "button" },
+  { id = "slot_5", internal = "SelectInventory_5", label = "Inventory slot 5", short = "Slot 5", category = "weapons", context = "onfoot", input_kind = "button" },
+  { id = "slot_6", internal = "SelectInventory_6", label = "Inventory slot 6", short = "Slot 6", category = "weapons", context = "onfoot", input_kind = "button" },
+  { id = "slot_7", internal = "SelectInventory_7", label = "Inventory slot 7", short = "Slot 7", category = "weapons", context = "onfoot", input_kind = "button" },
+  { id = "slot_8", internal = "SelectInventory_8", label = "Inventory slot 8", short = "Slot 8", category = "weapons", context = "onfoot", input_kind = "button" },
+  { id = "slot_9", internal = "SelectInventory_9", label = "Inventory slot 9", short = "Slot 9", category = "weapons", context = "onfoot", input_kind = "button" },
+  { id = "slot_10", internal = "SelectInventory_10", label = "Inventory slot 10", short = "Slot 10", category = "weapons", context = "onfoot", input_kind = "button" },
+  { id = "grenade", internal = "SelectGrenade", label = "Grenade", short = "Grenade", category = "weapons", context = "onfoot", input_kind = "button" },
+  { id = "binoculars", internal = "SelectBinoculars", label = "Binoculars", short = "Binocs", category = "equipment", context = "onfoot", input_kind = "button" },
+  { id = "use", internal = "Use", label = "Use / interact", short = "Use", category = "other", context = "onfoot", input_kind = "button" },
+  # aiming
+  { id = "steady", internal = "Steady", label = "Steady aim", short = "Steady", category = "combat", context = "aiming", input_kind = "button" },
+  { id = "sight_zoom_in", internal = "ADSZoomIn", label = "Sight: zoom in", short = "ZoomIn", category = "combat", context = "aiming", input_kind = "button" },
+  { id = "sight_zoom_out", internal = "ADSZoomOut", label = "Sight: zoom out", short = "ZoomOut", category = "combat", context = "aiming", input_kind = "button" },
+  # artillery
+  { id = "artillery_fire", internal = "Artillery_Fire", label = "Artillery: fire", short = "Fire", category = "combat", context = "artillery", input_kind = "button" },
+  { id = "artillery_load", internal = "Artillery_LoadShell", label = "Artillery: load shell", short = "Load", category = "weapons", context = "artillery", input_kind = "button" },
+  { id = "artillery_precise", internal = "Artillery_PrecisionAim", label = "Artillery: precise aim", short = "Precise", category = "combat", context = "artillery", input_kind = "button" },
+  { id = "artillery_shell_1", internal = "Artillery_Select1", label = "Artillery: shell 1", short = "Shell 1", category = "weapons", context = "artillery", input_kind = "button" },
+  { id = "artillery_shell_2", internal = "Artillery_Select2", label = "Artillery: shell 2", short = "Shell 2", category = "weapons", context = "artillery", input_kind = "button" },
+  { id = "artillery_shell_3", internal = "Artillery_Select3", label = "Artillery: shell 3", short = "Shell 3", category = "weapons", context = "artillery", input_kind = "button" },
+  { id = "artillery_up", internal = "Artillery_Pitch+", label = "Artillery: aim up", short = "AimUp", category = "combat", context = "artillery", input_kind = "axis_half" },
+  { id = "artillery_down", internal = "Artillery_Pitch-", label = "Artillery: aim down", short = "AimDown", category = "combat", context = "artillery", input_kind = "axis_half" },
+  { id = "artillery_right", internal = "Artillery_Yaw+", label = "Artillery: aim right", short = "AimRight", category = "combat", context = "artillery", input_kind = "axis_half" },
+  { id = "artillery_left", internal = "Artillery_Yaw-", label = "Artillery: aim left", short = "AimLeft", category = "combat", context = "artillery", input_kind = "axis_half" },
+  # artillery_rotate
+  { id = "artillery_rotate_right", internal = "Artillery_Rotate+", label = "Artillery: rotate right", short = "RotRight", category = "movement", context = "artillery_rotate", input_kind = "axis_half" },
+  { id = "artillery_rotate_left", internal = "Artillery_Rotate-", label = "Artillery: rotate left", short = "RotLeft", category = "movement", context = "artillery_rotate", input_kind = "axis_half" },
+  # riflegrenade
+  { id = "rifle_grenade_up", internal = "RifleGrenadePitch+", label = "Rifle grenade: aim up", short = "AimUp", category = "combat", context = "riflegrenade", input_kind = "axis_half" },
+  { id = "rifle_grenade_down", internal = "RifleGrenadePitch-", label = "Rifle grenade: aim down", short = "AimDown", category = "combat", context = "riflegrenade", input_kind = "axis_half" },
+  { id = "rifle_grenade_right", internal = "RifleGrenadeYaw+", label = "Rifle grenade: aim right", short = "AimRight", category = "combat", context = "riflegrenade", input_kind = "axis_half" },
+  { id = "rifle_grenade_left", internal = "RifleGrenadeYaw-", label = "Rifle grenade: aim left", short = "AimLeft", category = "combat", context = "riflegrenade", input_kind = "axis_half" },
+  # dispenser
+  { id = "build_next", internal = "Dispenser_NextItem", label = "Building: next item", short = "NextItem", category = "equipment", context = "dispenser", input_kind = "button" },
+  { id = "build_prev", internal = "Dispenser_PrevItem", label = "Building: previous item", short = "PrevItem", category = "equipment", context = "dispenser", input_kind = "button" },
+  { id = "build_snap", internal = "DispenserToggleSnaps", label = "Building: toggle snapping", short = "Snap", category = "equipment", context = "dispenser", input_kind = "button" },
+  # driving
+  { id = "throttle", internal = "Accelerate+", label = "Throttle", short = "Throttle", category = "movement", context = "driving", input_kind = "axis_half" },
+  { id = "brake", internal = "Accelerate-", label = "Brake / reverse", short = "Brake", category = "movement", context = "driving", input_kind = "axis_half" },
+  { id = "steer_right", internal = "VehicleSteerRight+", label = "Steer right", short = "SteerR", category = "movement", context = "driving", input_kind = "axis_half" },
+  { id = "steer_left", internal = "VehicleSteerRight-", label = "Steer left", short = "SteerL", category = "movement", context = "driving", input_kind = "axis_half" },
+  { id = "handbrake", internal = "Handbrake", label = "Handbrake", short = "Handbrk", category = "movement", context = "driving", input_kind = "button" },
+  { id = "gear_up", internal = "GearUp", label = "Gear up", short = "GearUp", category = "movement", context = "driving", input_kind = "button" },
+  { id = "gear_down", internal = "GearDown", label = "Gear down", short = "GearDn", category = "movement", context = "driving", input_kind = "button" },
+  { id = "clutch", internal = "Clutch", label = "Clutch", short = "Clutch", category = "movement", context = "driving", input_kind = "button" },
+  { id = "engine", internal = "StartEngine", label = "Start / stop engine", short = "Engine", category = "movement", context = "driving", input_kind = "button" },
+  { id = "horn", internal = "Horn", label = "Horn", short = "Horn", category = "comms", context = "driving", input_kind = "button" },
+  { id = "driver_alt_fire", internal = "VehicleDriver_AltFire", label = "Driver: alternate fire", short = "AltFire", category = "combat", context = "driving", input_kind = "button" },
+  # driver_mg
+  { id = "driver_fire_mg", internal = "VehicleDriver_FireMG", label = "Driver: fire machine gun", short = "FireMG", category = "combat", context = "driver_mg", input_kind = "button" },
+  # seats
+  { id = "seat_1", internal = "SwitchSeat_0", label = "Switch to seat 1", short = "Seat 1", category = "other", context = "seats", input_kind = "button" },
+  { id = "seat_2", internal = "SwitchSeat_1", label = "Switch to seat 2", short = "Seat 2", category = "other", context = "seats", input_kind = "button" },
+  { id = "seat_3", internal = "SwitchSeat_2", label = "Switch to seat 3", short = "Seat 3", category = "other", context = "seats", input_kind = "button" },
+  { id = "seat_4", internal = "SwitchSeat_3", label = "Switch to seat 4", short = "Seat 4", category = "other", context = "seats", input_kind = "button" },
+  { id = "seat_5", internal = "SwitchSeat_4", label = "Switch to seat 5", short = "Seat 5", category = "other", context = "seats", input_kind = "button" },
+  { id = "seat_6", internal = "SwitchSeat_5", label = "Switch to seat 6", short = "Seat 6", category = "other", context = "seats", input_kind = "button" },
+  { id = "seat_7", internal = "SwitchSeat_6", label = "Switch to seat 7", short = "Seat 7", category = "other", context = "seats", input_kind = "button" },
+  { id = "seat_8", internal = "SwitchSeat_7", label = "Switch to seat 8", short = "Seat 8", category = "other", context = "seats", input_kind = "button" },
+  { id = "seat_9", internal = "SwitchSeat_8", label = "Switch to seat 9", short = "Seat 9", category = "other", context = "seats", input_kind = "button" },
+  { id = "seat_10", internal = "SwitchSeat_9", label = "Switch to seat 10", short = "Seat 10", category = "other", context = "seats", input_kind = "button" },
+  { id = "seat_11", internal = "SwitchSeat_10", label = "Switch to seat 11", short = "Seat 11", category = "other", context = "seats", input_kind = "button" },
+  { id = "seat_12", internal = "SwitchSeat_11", label = "Switch to seat 12", short = "Seat 12", category = "other", context = "seats", input_kind = "button" },
+  { id = "seat_zoom_in", internal = "SeatZoomIn", label = "Seat: zoom in", short = "ZoomIn", category = "combat", context = "seats", input_kind = "button" },
+  { id = "seat_zoom_out", internal = "SeatZoomOut", label = "Seat: zoom out", short = "ZoomOut", category = "combat", context = "seats", input_kind = "button" },
+  { id = "vehicle_reload", internal = "VehicleReload", label = "Vehicle: reload", short = "Reload", category = "weapons", context = "seats", input_kind = "button" },
+  # gunner
+  { id = "gunner_fire", internal = "VehicleGunner_Fire", label = "Gunner: fire", short = "Fire", category = "combat", context = "gunner", input_kind = "button" },
+  { id = "gunner_alt_fire", internal = "VehicleGunner_AltFire", label = "Gunner: alternate fire", short = "AltFire", category = "combat", context = "gunner", input_kind = "button" },
+  { id = "gunner_precise", internal = "VehicleGunner_PrecisionAim", label = "Gunner: precise aim", short = "Precise", category = "combat", context = "gunner", input_kind = "button" },
+  { id = "gunner_load", internal = "VehicleGunner_LoadShell", label = "Gunner: load shell", short = "Load", category = "weapons", context = "gunner", input_kind = "button" },
+  { id = "gunner_shell_1", internal = "VehicleGunner_Shell0", label = "Gunner: shell 1", short = "Shell 1", category = "weapons", context = "gunner", input_kind = "button" },
+  { id = "gunner_shell_2", internal = "VehicleGunner_Shell1", label = "Gunner: shell 2", short = "Shell 2", category = "weapons", context = "gunner", input_kind = "button" },
+  { id = "gunner_shell_3", internal = "VehicleGunner_Shell2", label = "Gunner: shell 3", short = "Shell 3", category = "weapons", context = "gunner", input_kind = "button" },
+  { id = "gunner_crouch", internal = "VehicleGunner_Crouch", label = "Gunner: duck", short = "Duck", category = "movement", context = "gunner", input_kind = "button" },
+  { id = "gunner_up", internal = "VehicleGunner_ElevateUp+", label = "Gunner: aim up", short = "AimUp", category = "combat", context = "gunner", input_kind = "axis_half" },
+  { id = "gunner_down", internal = "VehicleGunner_ElevateUp-", label = "Gunner: aim down", short = "AimDown", category = "combat", context = "gunner", input_kind = "axis_half" },
+  { id = "gunner_right", internal = "VehicleGunner_TraverseRight+", label = "Gunner: turn right", short = "TurnR", category = "combat", context = "gunner", input_kind = "axis_half" },
+  { id = "gunner_left", internal = "VehicleGunner_TraverseRight-", label = "Gunner: turn left", short = "TurnL", category = "combat", context = "gunner", input_kind = "axis_half" },
+  # commander
+  { id = "commander_fire", internal = "VehicleCommander_Fire", label = "Commander: fire", short = "Fire", category = "combat", context = "commander", input_kind = "button" },
+]
+
+# Unreal engine key name = canonical KeyId.
+# shortcut: UE names keys by the character they type; this maps them as US positions (Tilde = the
+# key left of 1). Upgrade for AZERTY/QWERTZ players, where the game's name follows the character.
+[aliases]
+A = "KeyA"
+B = "KeyB"
+C = "KeyC"
+D = "KeyD"
+E = "KeyE"
+F = "KeyF"
+G = "KeyG"
+H = "KeyH"
+I = "KeyI"
+J = "KeyJ"
+K = "KeyK"
+L = "KeyL"
+M = "KeyM"
+N = "KeyN"
+O = "KeyO"
+P = "KeyP"
+Q = "KeyQ"
+R = "KeyR"
+S = "KeyS"
+T = "KeyT"
+U = "KeyU"
+V = "KeyV"
+W = "KeyW"
+X = "KeyX"
+Y = "KeyY"
+Z = "KeyZ"
+Zero = "Digit0"
+One = "Digit1"
+Two = "Digit2"
+Three = "Digit3"
+Four = "Digit4"
+Five = "Digit5"
+Six = "Digit6"
+Seven = "Digit7"
+Eight = "Digit8"
+Nine = "Digit9"
+F1 = "F1"
+F2 = "F2"
+F3 = "F3"
+F4 = "F4"
+F5 = "F5"
+F6 = "F6"
+F7 = "F7"
+F8 = "F8"
+F9 = "F9"
+F10 = "F10"
+F11 = "F11"
+F12 = "F12"
+F13 = "F13"
+F14 = "F14"
+F15 = "F15"
+F16 = "F16"
+F17 = "F17"
+F18 = "F18"
+F19 = "F19"
+F20 = "F20"
+F21 = "F21"
+F22 = "F22"
+F23 = "F23"
+F24 = "F24"
+NumPadZero = "Numpad0"
+NumPadOne = "Numpad1"
+NumPadTwo = "Numpad2"
+NumPadThree = "Numpad3"
+NumPadFour = "Numpad4"
+NumPadFive = "Numpad5"
+NumPadSix = "Numpad6"
+NumPadSeven = "Numpad7"
+NumPadEight = "Numpad8"
+NumPadNine = "Numpad9"
+Add = "NumpadAdd"
+Subtract = "NumpadSubtract"
+Multiply = "NumpadMultiply"
+Divide = "NumpadDivide"
+Decimal = "NumpadDecimal"
+SpaceBar = "Space"
+Enter = "Enter"
+Tab = "Tab"
+Escape = "Escape"
+BackSpace = "Backspace"
+CapsLock = "CapsLock"
+LeftShift = "ShiftLeft"
+RightShift = "ShiftRight"
+LeftControl = "ControlLeft"
+RightControl = "ControlRight"
+LeftAlt = "AltLeft"
+RightAlt = "AltRight"
+LeftCommand = "MetaLeft"
+RightCommand = "MetaRight"
+Tilde = "Backquote"
+Hyphen = "Minus"
+Equals = "Equal"
+LeftBracket = "BracketLeft"
+RightBracket = "BracketRight"
+Backslash = "Backslash"
+Semicolon = "Semicolon"
+Apostrophe = "Quote"
+Comma = "Comma"
+Period = "Period"
+Slash = "Slash"
+Insert = "Insert"
+Delete = "Delete"
+Home = "Home"
+End = "End"
+PageUp = "PageUp"
+PageDown = "PageDown"
+Up = "ArrowUp"
+Down = "ArrowDown"
+Left = "ArrowLeft"
+Right = "ArrowRight"
+NumLock = "NumLock"
+ScrollLock = "ScrollLock"
+Pause = "Pause"
+LeftMouseButton = "Mouse1"
+RightMouseButton = "Mouse2"
+MiddleMouseButton = "Mouse3"
+ThumbMouseButton = "Mouse4"
+ThumbMouseButton2 = "Mouse5"
+MouseScrollUp = "WheelUp"
+MouseScrollDown = "WheelDown"

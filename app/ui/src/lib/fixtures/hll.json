@@ -1,0 +1,4138 @@
+{
+  "game": "hll",
+  "game_name": "Hell Let Loose",
+  "layout": "ISO",
+  "caps": [
+    {
+      "key": "Escape",
+      "x": 0,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F1",
+      "x": 8,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F2",
+      "x": 12,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F3",
+      "x": 16,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F4",
+      "x": 20,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F5",
+      "x": 26,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F6",
+      "x": 30,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F7",
+      "x": 34,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F8",
+      "x": 38,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F9",
+      "x": 44,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F10",
+      "x": 48,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F11",
+      "x": 52,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "F12",
+      "x": 56,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "PrintScreen",
+      "x": 61,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "ScrollLock",
+      "x": 65,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Pause",
+      "x": 69,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Backquote",
+      "x": 0,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit1",
+      "x": 4,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit2",
+      "x": 8,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit3",
+      "x": 12,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit4",
+      "x": 16,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit5",
+      "x": 20,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit6",
+      "x": 24,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit7",
+      "x": 28,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit8",
+      "x": 32,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit9",
+      "x": 36,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Digit0",
+      "x": 40,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Minus",
+      "x": 44,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Equal",
+      "x": 48,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Backspace",
+      "x": 52,
+      "y": 6,
+      "w": 8,
+      "h": 4
+    },
+    {
+      "key": "Tab",
+      "x": 0,
+      "y": 10,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "key": "KeyQ",
+      "x": 6,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyW",
+      "x": 10,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyE",
+      "x": 14,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyR",
+      "x": 18,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyT",
+      "x": 22,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyY",
+      "x": 26,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyU",
+      "x": 30,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyI",
+      "x": 34,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyO",
+      "x": 38,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyP",
+      "x": 42,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "BracketLeft",
+      "x": 46,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "BracketRight",
+      "x": 50,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "CapsLock",
+      "x": 0,
+      "y": 14,
+      "w": 7,
+      "h": 4
+    },
+    {
+      "key": "KeyA",
+      "x": 7,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyS",
+      "x": 11,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyD",
+      "x": 15,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyF",
+      "x": 19,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyG",
+      "x": 23,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyH",
+      "x": 27,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyJ",
+      "x": 31,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyK",
+      "x": 35,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyL",
+      "x": 39,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Semicolon",
+      "x": 43,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Quote",
+      "x": 47,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "ControlLeft",
+      "x": 0,
+      "y": 22,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "key": "MetaLeft",
+      "x": 5,
+      "y": 22,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "key": "AltLeft",
+      "x": 10,
+      "y": 22,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "key": "Space",
+      "x": 15,
+      "y": 22,
+      "w": 25,
+      "h": 4
+    },
+    {
+      "key": "AltRight",
+      "x": 40,
+      "y": 22,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "key": "MetaRight",
+      "x": 45,
+      "y": 22,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "key": "ContextMenu",
+      "x": 50,
+      "y": 22,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "key": "ControlRight",
+      "x": 55,
+      "y": 22,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "key": "Enter",
+      "x": 55,
+      "y": 10,
+      "w": 5,
+      "h": 8
+    },
+    {
+      "key": "Backslash",
+      "x": 51,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "ShiftLeft",
+      "x": 0,
+      "y": 18,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "key": "IntlBackslash",
+      "x": 5,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyZ",
+      "x": 9,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyX",
+      "x": 13,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyC",
+      "x": 17,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyV",
+      "x": 21,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyB",
+      "x": 25,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyN",
+      "x": 29,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "KeyM",
+      "x": 33,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Comma",
+      "x": 37,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Period",
+      "x": 41,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Slash",
+      "x": 45,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "ShiftRight",
+      "x": 49,
+      "y": 18,
+      "w": 11,
+      "h": 4
+    },
+    {
+      "key": "Insert",
+      "x": 61,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Home",
+      "x": 65,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "PageUp",
+      "x": 69,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Delete",
+      "x": 61,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "End",
+      "x": 65,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "PageDown",
+      "x": 69,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "ArrowUp",
+      "x": 65,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "ArrowLeft",
+      "x": 61,
+      "y": 22,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "ArrowDown",
+      "x": 65,
+      "y": 22,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "ArrowRight",
+      "x": 69,
+      "y": 22,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "NumLock",
+      "x": 74,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "NumpadDivide",
+      "x": 78,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "NumpadMultiply",
+      "x": 82,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "NumpadSubtract",
+      "x": 86,
+      "y": 6,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Numpad7",
+      "x": 74,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Numpad8",
+      "x": 78,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Numpad9",
+      "x": 82,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "NumpadAdd",
+      "x": 86,
+      "y": 10,
+      "w": 4,
+      "h": 8
+    },
+    {
+      "key": "Numpad4",
+      "x": 74,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Numpad5",
+      "x": 78,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Numpad6",
+      "x": 82,
+      "y": 14,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Numpad1",
+      "x": 74,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Numpad2",
+      "x": 78,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "Numpad3",
+      "x": 82,
+      "y": 18,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "key": "NumpadEnter",
+      "x": 86,
+      "y": 18,
+      "w": 4,
+      "h": 8
+    },
+    {
+      "key": "Numpad0",
+      "x": 74,
+      "y": 22,
+      "w": 8,
+      "h": 4
+    },
+    {
+      "key": "NumpadDecimal",
+      "x": 82,
+      "y": 22,
+      "w": 4,
+      "h": 4
+    }
+  ],
+  "contexts": [
+    {
+      "id": "general",
+      "label": "General",
+      "tab": "Common"
+    },
+    {
+      "id": "chat",
+      "label": "Chat",
+      "tab": "Common"
+    },
+    {
+      "id": "map",
+      "label": "Map",
+      "tab": "Common"
+    },
+    {
+      "id": "menus",
+      "label": "Menus",
+      "tab": "Common"
+    },
+    {
+      "id": "votes",
+      "label": "Votes",
+      "tab": "Common"
+    },
+    {
+      "id": "dialogs",
+      "label": "Dialogs",
+      "tab": "Common"
+    },
+    {
+      "id": "onfoot",
+      "label": "On foot",
+      "tab": "Infantry"
+    },
+    {
+      "id": "aiming",
+      "label": "Aiming",
+      "tab": "Infantry"
+    },
+    {
+      "id": "artillery",
+      "label": "Artillery",
+      "tab": "Infantry"
+    },
+    {
+      "id": "artillery_rotate",
+      "label": "Artillery: rotate",
+      "tab": "Infantry"
+    },
+    {
+      "id": "riflegrenade",
+      "label": "Rifle grenade",
+      "tab": "Infantry"
+    },
+    {
+      "id": "dispenser",
+      "label": "Building",
+      "tab": "Infantry"
+    },
+    {
+      "id": "driving",
+      "label": "Driving",
+      "tab": "Driver"
+    },
+    {
+      "id": "driver_mg",
+      "label": "Driver's MG",
+      "tab": "Driver"
+    },
+    {
+      "id": "seats",
+      "label": "Any seat",
+      "tab": "Driver"
+    },
+    {
+      "id": "gunner",
+      "label": "Gunner",
+      "tab": "Driver"
+    },
+    {
+      "id": "commander",
+      "label": "Commander",
+      "tab": "Driver"
+    }
+  ],
+  "keys": [
+    {
+      "context": "aiming",
+      "key": "ShiftRight",
+      "command": "Steady",
+      "label": "Steady aim",
+      "short": "Steady",
+      "category": "combat",
+      "default_keys": [
+        "ShiftLeft"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "aiming",
+      "key": "WheelDown",
+      "command": "ADSZoomOut",
+      "label": "Sight: zoom out",
+      "short": "ZoomOut",
+      "category": "combat",
+      "default_keys": [
+        "WheelDown"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "aiming",
+      "key": "WheelUp",
+      "command": "ADSZoomIn",
+      "label": "Sight: zoom in",
+      "short": "ZoomIn",
+      "category": "combat",
+      "default_keys": [
+        "WheelUp"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "artillery",
+      "key": "Digit7",
+      "command": "Artillery_Select1",
+      "label": "Artillery: shell 1",
+      "short": "Shell 1",
+      "category": "weapons",
+      "default_keys": [
+        "Digit1"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "artillery",
+      "key": "Digit8",
+      "command": "Artillery_Select2",
+      "label": "Artillery: shell 2",
+      "short": "Shell 2",
+      "category": "weapons",
+      "default_keys": [
+        "Digit2"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "artillery",
+      "key": "Digit9",
+      "command": "Artillery_Select3",
+      "label": "Artillery: shell 3",
+      "short": "Shell 3",
+      "category": "weapons",
+      "default_keys": [
+        "Digit3"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "artillery",
+      "key": "KeyK",
+      "command": "Artillery_Yaw-",
+      "label": "Artillery: aim left",
+      "short": "AimLeft",
+      "category": "combat",
+      "default_keys": [
+        "KeyA"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "artillery",
+      "key": "KeyL",
+      "command": "Artillery_Pitch-",
+      "label": "Artillery: aim down",
+      "short": "AimDown",
+      "category": "combat",
+      "default_keys": [
+        "KeyS"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "artillery",
+      "key": "KeyO",
+      "command": "Artillery_Pitch+",
+      "label": "Artillery: aim up",
+      "short": "AimUp",
+      "category": "combat",
+      "default_keys": [
+        "KeyW"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "artillery",
+      "key": "KeyU",
+      "command": "Artillery_LoadShell",
+      "label": "Artillery: load shell",
+      "short": "Load",
+      "category": "weapons",
+      "default_keys": [
+        "KeyR"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "artillery",
+      "key": "Mouse1",
+      "command": "Artillery_Fire",
+      "label": "Artillery: fire",
+      "short": "Fire",
+      "category": "combat",
+      "default_keys": [
+        "Mouse1"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "artillery",
+      "key": "Semicolon",
+      "command": "Artillery_Yaw+",
+      "label": "Artillery: aim right",
+      "short": "AimRight",
+      "category": "combat",
+      "default_keys": [
+        "KeyD"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "artillery",
+      "key": "ShiftRight",
+      "command": "Artillery_PrecisionAim",
+      "label": "Artillery: precise aim",
+      "short": "Precise",
+      "category": "combat",
+      "default_keys": [
+        "ShiftLeft"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "artillery_rotate",
+      "key": "KeyK",
+      "command": "Artillery_Rotate-",
+      "label": "Artillery: rotate left",
+      "short": "RotLeft",
+      "category": "movement",
+      "default_keys": [
+        "KeyA"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "artillery_rotate",
+      "key": "Semicolon",
+      "command": "Artillery_Rotate+",
+      "label": "Artillery: rotate right",
+      "short": "RotRight",
+      "category": "movement",
+      "default_keys": [
+        "KeyD"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "chat",
+      "key": "Slash",
+      "command": "ToggleChat",
+      "label": "Toggle chat",
+      "short": "Chat",
+      "category": "comms",
+      "default_keys": [
+        "KeyC"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "commander",
+      "key": "Space",
+      "command": "VehicleCommander_Fire",
+      "label": "Commander: fire",
+      "short": "Fire",
+      "category": "combat",
+      "default_keys": [
+        "Space"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "dialogs",
+      "key": "KeyB",
+      "command": "DialogCancel",
+      "label": "Dialog: cancel",
+      "short": "Cancel",
+      "category": "interface",
+      "default_keys": [
+        "KeyN"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "dialogs",
+      "key": "KeyQ",
+      "command": "DialogIgnore",
+      "label": "Dialog: ignore",
+      "short": "Ignore",
+      "category": "interface",
+      "default_keys": [
+        "KeyI"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "dialogs",
+      "key": "KeyT",
+      "command": "DialogOk",
+      "label": "Dialog: OK",
+      "short": "OK",
+      "category": "interface",
+      "default_keys": [
+        "KeyY"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "dispenser",
+      "key": "AltRight",
+      "command": "DispenserToggleSnaps",
+      "label": "Building: toggle snapping",
+      "short": "Snap",
+      "category": "equipment",
+      "default_keys": [
+        "AltLeft"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "dispenser",
+      "key": "WheelDown",
+      "command": "Dispenser_NextItem",
+      "label": "Building: next item",
+      "short": "NextItem",
+      "category": "equipment",
+      "default_keys": [
+        "WheelDown"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "dispenser",
+      "key": "WheelUp",
+      "command": "Dispenser_PrevItem",
+      "label": "Building: previous item",
+      "short": "PrevItem",
+      "category": "equipment",
+      "default_keys": [
+        "WheelUp"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "driver_mg",
+      "key": "Mouse2",
+      "command": "VehicleDriver_FireMG",
+      "label": "Driver: fire machine gun",
+      "short": "FireMG",
+      "category": "combat",
+      "default_keys": [
+        "Mouse2"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "driving",
+      "key": "AltRight",
+      "command": "Clutch",
+      "label": "Clutch",
+      "short": "Clutch",
+      "category": "movement",
+      "default_keys": [
+        "AltLeft"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "driving",
+      "key": "ControlRight",
+      "command": "GearDown",
+      "label": "Gear down",
+      "short": "GearDn",
+      "category": "movement",
+      "default_keys": [
+        "ControlLeft"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "driving",
+      "key": "KeyK",
+      "command": "VehicleSteerRight-",
+      "label": "Steer left",
+      "short": "SteerL",
+      "category": "movement",
+      "default_keys": [
+        "KeyA"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "driving",
+      "key": "KeyL",
+      "command": "Accelerate-",
+      "label": "Brake / reverse",
+      "short": "Brake",
+      "category": "movement",
+      "default_keys": [
+        "KeyS"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "driving",
+      "key": "KeyO",
+      "command": "Accelerate+",
+      "label": "Throttle",
+      "short": "Throttle",
+      "category": "movement",
+      "default_keys": [
+        "KeyW"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "driving",
+      "key": "KeyP",
+      "command": "StartEngine",
+      "label": "Start / stop engine",
+      "short": "Engine",
+      "category": "movement",
+      "default_keys": [
+        "KeyE"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "driving",
+      "key": "Mouse1",
+      "command": "Horn",
+      "label": "Horn",
+      "short": "Horn",
+      "category": "comms",
+      "default_keys": [
+        "Mouse1"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "driving",
+      "key": "Mouse2",
+      "command": "VehicleDriver_AltFire",
+      "label": "Driver: alternate fire",
+      "short": "AltFire",
+      "category": "combat",
+      "default_keys": [
+        "Mouse2"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "driving",
+      "key": "Semicolon",
+      "command": "VehicleSteerRight+",
+      "label": "Steer right",
+      "short": "SteerR",
+      "category": "movement",
+      "default_keys": [
+        "KeyD"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "driving",
+      "key": "ShiftRight",
+      "command": "GearUp",
+      "label": "Gear up",
+      "short": "GearUp",
+      "category": "movement",
+      "default_keys": [
+        "ShiftLeft"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "driving",
+      "key": "Space",
+      "command": "Handbrake",
+      "label": "Handbrake",
+      "short": "Handbrk",
+      "category": "movement",
+      "default_keys": [
+        "Space"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "general",
+      "key": "Enter",
+      "command": "MapExpand",
+      "label": "Expand minimap",
+      "short": "Minimap",
+      "category": "interface",
+      "default_keys": [
+        "Enter"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "general",
+      "key": "Escape",
+      "command": "InGameMenu",
+      "label": "Game menu",
+      "short": "Menu",
+      "category": "interface",
+      "default_keys": [
+        "Escape"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "general",
+      "key": "KeyA",
+      "command": "ChatTeam",
+      "label": "Chat: team",
+      "short": "ChatTeam",
+      "category": "comms",
+      "default_keys": [
+        "KeyK"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "general",
+      "key": "KeyE",
+      "command": "InGameMenu_Editor",
+      "label": "Editor menu",
+      "short": "Editor",
+      "category": "interface",
+      "default_keys": [
+        "KeyP"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "general",
+      "key": "KeyF",
+      "command": "ChatAll",
+      "label": "Chat: all",
+      "short": "ChatAll",
+      "category": "comms",
+      "default_keys": [
+        "KeyJ"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "general",
+      "key": "KeyM",
+      "command": "PushToTalk",
+      "label": "Talk to players nearby",
+      "short": "Talk",
+      "category": "comms",
+      "default_keys": [
+        "KeyV"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "general",
+      "key": "KeyS",
+      "command": "ChatPlatoon",
+      "label": "Chat: platoon",
+      "short": "ChatPlt",
+      "category": "comms",
+      "default_keys": [
+        "KeyL"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "general",
+      "key": "KeyV",
+      "command": "StrategicMap",
+      "label": "Map",
+      "short": "Map",
+      "category": "interface",
+      "default_keys": [
+        "KeyM"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "general",
+      "key": "KeyW",
+      "command": "DismissHint",
+      "label": "Dismiss hint",
+      "short": "Hint",
+      "category": "interface",
+      "default_keys": [
+        "KeyO"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "general",
+      "key": "KeyY",
+      "command": "ToggleHUD",
+      "label": "Show / hide HUD",
+      "short": "HUD",
+      "category": "interface",
+      "default_keys": [
+        "KeyT"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "general",
+      "key": "Mouse3",
+      "command": "OnPingMarkers",
+      "label": "Ping",
+      "short": "Ping",
+      "category": "comms",
+      "default_keys": [
+        "Mouse3"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "general",
+      "key": "PageUp",
+      "command": "HideChat",
+      "label": "Hide chat",
+      "short": "HideChat",
+      "category": "comms",
+      "default_keys": [
+        "PageUp"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "general",
+      "key": "Period",
+      "command": "LeadershipRadio",
+      "label": "Leadership radio",
+      "short": "LdrRadio",
+      "category": "comms",
+      "default_keys": [
+        "KeyX"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "general",
+      "key": "Slash",
+      "command": "PlatoonRadio",
+      "label": "Platoon radio",
+      "short": "PltRadio",
+      "category": "comms",
+      "default_keys": [
+        "KeyC"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "general",
+      "key": "Tab",
+      "command": "Scoreboard",
+      "label": "Scoreboard",
+      "short": "Score",
+      "category": "interface",
+      "default_keys": [
+        "Tab"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "gunner",
+      "key": "ControlRight",
+      "command": "VehicleGunner_Crouch",
+      "label": "Gunner: duck",
+      "short": "Duck",
+      "category": "movement",
+      "default_keys": [
+        "ControlLeft"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "gunner",
+      "key": "Digit7",
+      "command": "VehicleGunner_Shell0",
+      "label": "Gunner: shell 1",
+      "short": "Shell 1",
+      "category": "weapons",
+      "default_keys": [
+        "Digit1"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "gunner",
+      "key": "Digit8",
+      "command": "VehicleGunner_Shell1",
+      "label": "Gunner: shell 2",
+      "short": "Shell 2",
+      "category": "weapons",
+      "default_keys": [
+        "Digit2"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "gunner",
+      "key": "Digit9",
+      "command": "VehicleGunner_Shell2",
+      "label": "Gunner: shell 3",
+      "short": "Shell 3",
+      "category": "weapons",
+      "default_keys": [
+        "Digit3"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "gunner",
+      "key": "KeyK",
+      "command": "VehicleGunner_TraverseRight-",
+      "label": "Gunner: turn left",
+      "short": "TurnL",
+      "category": "combat",
+      "default_keys": [
+        "KeyA"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "gunner",
+      "key": "KeyL",
+      "command": "VehicleGunner_ElevateUp-",
+      "label": "Gunner: aim down",
+      "short": "AimDown",
+      "category": "combat",
+      "default_keys": [
+        "KeyS"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "gunner",
+      "key": "KeyO",
+      "command": "VehicleGunner_ElevateUp+",
+      "label": "Gunner: aim up",
+      "short": "AimUp",
+      "category": "combat",
+      "default_keys": [
+        "KeyW"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "gunner",
+      "key": "KeyU",
+      "command": "VehicleGunner_LoadShell",
+      "label": "Gunner: load shell",
+      "short": "Load",
+      "category": "weapons",
+      "default_keys": [
+        "KeyR"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "gunner",
+      "key": "Mouse1",
+      "command": "VehicleGunner_Fire",
+      "label": "Gunner: fire",
+      "short": "Fire",
+      "category": "combat",
+      "default_keys": [
+        "Mouse1"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "gunner",
+      "key": "Mouse2",
+      "command": "VehicleGunner_AltFire",
+      "label": "Gunner: alternate fire",
+      "short": "AltFire",
+      "category": "combat",
+      "default_keys": [
+        "Mouse2"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "gunner",
+      "key": "Semicolon",
+      "command": "VehicleGunner_TraverseRight+",
+      "label": "Gunner: turn right",
+      "short": "TurnR",
+      "category": "combat",
+      "default_keys": [
+        "KeyD"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "gunner",
+      "key": "ShiftRight",
+      "command": "VehicleGunner_PrecisionAim",
+      "label": "Gunner: precise aim",
+      "short": "Precise",
+      "category": "combat",
+      "default_keys": [
+        "ShiftLeft"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "map",
+      "key": "Enter",
+      "command": "Map_MapKeyVisibility",
+      "label": "Map: show / hide legend",
+      "short": "Legend",
+      "category": "interface",
+      "default_keys": [
+        "Enter"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "menus",
+      "key": "Enter",
+      "command": "WarRoomMenuAccept",
+      "label": "War room: accept",
+      "short": "WRAccept",
+      "category": "interface",
+      "default_keys": [
+        "Enter"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "menus",
+      "key": "KeyK",
+      "command": "WarRoomMenuLeft",
+      "label": "War room: left",
+      "short": "WRLeft",
+      "category": "interface",
+      "default_keys": [
+        "KeyA"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "menus",
+      "key": "KeyW",
+      "command": "FriendMenu",
+      "label": "Friends menu",
+      "short": "Friends",
+      "category": "interface",
+      "default_keys": [
+        "KeyO"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "menus",
+      "key": "Semicolon",
+      "command": "WarRoomMenuRight",
+      "label": "War room: right",
+      "short": "WRRight",
+      "category": "interface",
+      "default_keys": [
+        "KeyD"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "menus",
+      "key": "Space",
+      "command": "UIPassScreen",
+      "label": "Skip screen",
+      "short": "Skip",
+      "category": "interface",
+      "default_keys": [
+        "Space"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "onfoot",
+      "key": "AltRight",
+      "command": "FreeLook",
+      "label": "Free look",
+      "short": "FreeLook",
+      "category": "movement",
+      "default_keys": [
+        "AltLeft"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "Comma",
+      "command": "ToggleProne",
+      "label": "Prone",
+      "short": "Prone",
+      "category": "movement",
+      "default_keys": [
+        "KeyZ"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "ControlRight",
+      "command": "ToggleCrouch",
+      "label": "Crouch",
+      "short": "Crouch",
+      "category": "movement",
+      "default_keys": [
+        "ControlLeft"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "Digit0",
+      "command": "SelectInventory_4",
+      "label": "Inventory slot 4",
+      "short": "Slot 4",
+      "category": "weapons",
+      "default_keys": [
+        "Digit4"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "Digit1",
+      "command": "SelectInventory_7",
+      "label": "Inventory slot 7",
+      "short": "Slot 7",
+      "category": "weapons",
+      "default_keys": [
+        "Digit7"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "Digit2",
+      "command": "SelectInventory_8",
+      "label": "Inventory slot 8",
+      "short": "Slot 8",
+      "category": "weapons",
+      "default_keys": [
+        "Digit8"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "Digit3",
+      "command": "SelectInventory_9",
+      "label": "Inventory slot 9",
+      "short": "Slot 9",
+      "category": "weapons",
+      "default_keys": [
+        "Digit9"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "Digit4",
+      "command": "SelectInventory_10",
+      "label": "Inventory slot 10",
+      "short": "Slot 10",
+      "category": "weapons",
+      "default_keys": [
+        "Digit0"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "Digit7",
+      "command": "SelectInventory_1",
+      "label": "Inventory slot 1",
+      "short": "Slot 1",
+      "category": "weapons",
+      "default_keys": [
+        "Digit1"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "Digit8",
+      "command": "SelectInventory_2",
+      "label": "Inventory slot 2",
+      "short": "Slot 2",
+      "category": "weapons",
+      "default_keys": [
+        "Digit2"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "Digit9",
+      "command": "SelectInventory_3",
+      "label": "Inventory slot 3",
+      "short": "Slot 3",
+      "category": "weapons",
+      "default_keys": [
+        "Digit3"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "Equal",
+      "command": "SelectInventory_6",
+      "label": "Inventory slot 6",
+      "short": "Slot 6",
+      "category": "weapons",
+      "default_keys": [
+        "Digit6"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "KeyG",
+      "command": "SelectBinoculars",
+      "label": "Binoculars",
+      "short": "Binocs",
+      "category": "equipment",
+      "default_keys": [
+        "KeyH"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "KeyH",
+      "command": "SelectGrenade",
+      "label": "Grenade",
+      "short": "Grenade",
+      "category": "weapons",
+      "default_keys": [
+        "KeyG"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "KeyI",
+      "command": "LeanLeft",
+      "label": "Lean left",
+      "short": "LeanL",
+      "category": "movement",
+      "default_keys": [
+        "KeyQ"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "KeyJ",
+      "command": "Use",
+      "label": "Use / interact",
+      "short": "Use",
+      "category": "other",
+      "default_keys": [
+        "KeyF"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "KeyK",
+      "command": "MoveRight-",
+      "label": "Strafe left",
+      "short": "Left",
+      "category": "movement",
+      "default_keys": [
+        "KeyA"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "KeyL",
+      "command": "MoveForward-",
+      "label": "Move back",
+      "short": "Back",
+      "category": "movement",
+      "default_keys": [
+        "KeyS"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "KeyN",
+      "command": "Melee",
+      "label": "Melee",
+      "short": "Melee",
+      "category": "combat",
+      "default_keys": [
+        "KeyB"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "KeyO",
+      "command": "MoveForward+",
+      "label": "Move forward",
+      "short": "Fwd",
+      "category": "movement",
+      "default_keys": [
+        "KeyW"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "KeyP",
+      "command": "LeanRight",
+      "label": "Lean right",
+      "short": "LeanR",
+      "category": "movement",
+      "default_keys": [
+        "KeyE"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "KeyU",
+      "command": "Reload",
+      "label": "Reload",
+      "short": "Reload",
+      "category": "weapons",
+      "default_keys": [
+        "KeyR"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "Minus",
+      "command": "SelectInventory_5",
+      "label": "Inventory slot 5",
+      "short": "Slot 5",
+      "category": "weapons",
+      "default_keys": [
+        "Digit5"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "Mouse1",
+      "command": "Fire",
+      "label": "Fire",
+      "short": "Fire",
+      "category": "combat",
+      "default_keys": [
+        "Mouse1"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "onfoot",
+      "key": "Mouse2",
+      "command": "Targeting",
+      "label": "Aim down sights",
+      "short": "ADS",
+      "category": "combat",
+      "default_keys": [
+        "Mouse2"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "onfoot",
+      "key": "Quote",
+      "command": "ChangeFireMode",
+      "label": "Change fire mode",
+      "short": "FireMode",
+      "category": "weapons",
+      "default_keys": [
+        "CapsLock"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "Semicolon",
+      "command": "MoveRight+",
+      "label": "Strafe right",
+      "short": "Right",
+      "category": "movement",
+      "default_keys": [
+        "KeyD"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "ShiftRight",
+      "command": "Run",
+      "label": "Run",
+      "short": "Run",
+      "category": "movement",
+      "default_keys": [
+        "ShiftLeft"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "onfoot",
+      "key": "Space",
+      "command": "Jump",
+      "label": "Jump",
+      "short": "Jump",
+      "category": "movement",
+      "default_keys": [
+        "Space"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "onfoot",
+      "key": "WheelDown",
+      "command": "NextWeapon",
+      "label": "Next weapon",
+      "short": "NextWpn",
+      "category": "weapons",
+      "default_keys": [
+        "WheelDown"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "onfoot",
+      "key": "WheelUp",
+      "command": "PrevWeapon",
+      "label": "Previous weapon",
+      "short": "PrevWpn",
+      "category": "weapons",
+      "default_keys": [
+        "WheelUp"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "riflegrenade",
+      "key": "KeyK",
+      "command": "RifleGrenadeYaw-",
+      "label": "Rifle grenade: aim left",
+      "short": "AimLeft",
+      "category": "combat",
+      "default_keys": [
+        "KeyA"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "riflegrenade",
+      "key": "KeyL",
+      "command": "RifleGrenadePitch-",
+      "label": "Rifle grenade: aim down",
+      "short": "AimDown",
+      "category": "combat",
+      "default_keys": [
+        "KeyS"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "riflegrenade",
+      "key": "KeyO",
+      "command": "RifleGrenadePitch+",
+      "label": "Rifle grenade: aim up",
+      "short": "AimUp",
+      "category": "combat",
+      "default_keys": [
+        "KeyW"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "riflegrenade",
+      "key": "Semicolon",
+      "command": "RifleGrenadeYaw+",
+      "label": "Rifle grenade: aim right",
+      "short": "AimRight",
+      "category": "combat",
+      "default_keys": [
+        "KeyD"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "seats",
+      "key": "F1",
+      "command": "SwitchSeat_0",
+      "label": "Switch to seat 1",
+      "short": "Seat 1",
+      "category": "other",
+      "default_keys": [
+        "F1"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "seats",
+      "key": "F10",
+      "command": "SwitchSeat_9",
+      "label": "Switch to seat 10",
+      "short": "Seat 10",
+      "category": "other",
+      "default_keys": [
+        "F10"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "seats",
+      "key": "F2",
+      "command": "SwitchSeat_1",
+      "label": "Switch to seat 2",
+      "short": "Seat 2",
+      "category": "other",
+      "default_keys": [
+        "F2"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "seats",
+      "key": "F3",
+      "command": "SwitchSeat_2",
+      "label": "Switch to seat 3",
+      "short": "Seat 3",
+      "category": "other",
+      "default_keys": [
+        "F3"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "seats",
+      "key": "F4",
+      "command": "SwitchSeat_3",
+      "label": "Switch to seat 4",
+      "short": "Seat 4",
+      "category": "other",
+      "default_keys": [
+        "F4"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "seats",
+      "key": "F5",
+      "command": "SwitchSeat_4",
+      "label": "Switch to seat 5",
+      "short": "Seat 5",
+      "category": "other",
+      "default_keys": [
+        "F5"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "seats",
+      "key": "F6",
+      "command": "SwitchSeat_5",
+      "label": "Switch to seat 6",
+      "short": "Seat 6",
+      "category": "other",
+      "default_keys": [
+        "F6"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "seats",
+      "key": "F7",
+      "command": "SwitchSeat_6",
+      "label": "Switch to seat 7",
+      "short": "Seat 7",
+      "category": "other",
+      "default_keys": [
+        "F7"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "seats",
+      "key": "F8",
+      "command": "SwitchSeat_7",
+      "label": "Switch to seat 8",
+      "short": "Seat 8",
+      "category": "other",
+      "default_keys": [
+        "F8"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "seats",
+      "key": "F9",
+      "command": "SwitchSeat_8",
+      "label": "Switch to seat 9",
+      "short": "Seat 9",
+      "category": "other",
+      "default_keys": [
+        "F9"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "seats",
+      "key": "KeyU",
+      "command": "VehicleReload",
+      "label": "Vehicle: reload",
+      "short": "Reload",
+      "category": "weapons",
+      "default_keys": [
+        "KeyR"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "seats",
+      "key": "WheelDown",
+      "command": "SeatZoomOut",
+      "label": "Seat: zoom out",
+      "short": "ZoomOut",
+      "category": "combat",
+      "default_keys": [
+        "WheelDown"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "seats",
+      "key": "WheelUp",
+      "command": "SeatZoomIn",
+      "label": "Seat: zoom in",
+      "short": "ZoomIn",
+      "category": "combat",
+      "default_keys": [
+        "WheelUp"
+      ],
+      "status": "Unchanged"
+    },
+    {
+      "context": "votes",
+      "key": "KeyB",
+      "command": "VoteNo",
+      "label": "Vote no",
+      "short": "No",
+      "category": "interface",
+      "default_keys": [
+        "KeyN"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "votes",
+      "key": "KeyQ",
+      "command": "VoteIgnore",
+      "label": "Ignore vote",
+      "short": "Ignore",
+      "category": "interface",
+      "default_keys": [
+        "KeyI"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "votes",
+      "key": "KeyR",
+      "command": "VoteDismiss",
+      "label": "Dismiss vote",
+      "short": "Dismiss",
+      "category": "interface",
+      "default_keys": [
+        "KeyU"
+      ],
+      "status": "Moved"
+    },
+    {
+      "context": "votes",
+      "key": "KeyT",
+      "command": "VoteYes",
+      "label": "Vote yes",
+      "short": "Yes",
+      "category": "interface",
+      "default_keys": [
+        "KeyY"
+      ],
+      "status": "Moved"
+    }
+  ],
+  "tray": [
+    {
+      "context": "general",
+      "command": "CycleTimer+",
+      "label": "Cycle timer",
+      "category": "other",
+      "reason": "UnboundByDefault"
+    },
+    {
+      "context": "seats",
+      "command": "SwitchSeat_10",
+      "label": "Switch to seat 11",
+      "category": "other",
+      "reason": "UnboundByDefault"
+    },
+    {
+      "context": "seats",
+      "command": "SwitchSeat_11",
+      "label": "Switch to seat 12",
+      "category": "other",
+      "reason": "UnboundByDefault"
+    }
+  ],
+  "actions": [
+    {
+      "context": "artillery_rotate",
+      "command": "Artillery_Rotate-",
+      "label": "Artillery: rotate left",
+      "short": "RotLeft",
+      "category": "movement",
+      "default_keys": [
+        "KeyA"
+      ],
+      "keys": [
+        "KeyK"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "artillery_rotate",
+      "command": "Artillery_Rotate+",
+      "label": "Artillery: rotate right",
+      "short": "RotRight",
+      "category": "movement",
+      "default_keys": [
+        "KeyD"
+      ],
+      "keys": [
+        "Semicolon"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "driving",
+      "command": "Accelerate-",
+      "label": "Brake / reverse",
+      "short": "Brake",
+      "category": "movement",
+      "default_keys": [
+        "KeyS"
+      ],
+      "keys": [
+        "KeyL"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "driving",
+      "command": "Clutch",
+      "label": "Clutch",
+      "short": "Clutch",
+      "category": "movement",
+      "default_keys": [
+        "AltLeft"
+      ],
+      "keys": [
+        "AltRight"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "ToggleCrouch",
+      "label": "Crouch",
+      "short": "Crouch",
+      "category": "movement",
+      "default_keys": [
+        "ControlLeft"
+      ],
+      "keys": [
+        "ControlRight"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "FreeLook",
+      "label": "Free look",
+      "short": "FreeLook",
+      "category": "movement",
+      "default_keys": [
+        "AltLeft"
+      ],
+      "keys": [
+        "AltRight"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "driving",
+      "command": "GearDown",
+      "label": "Gear down",
+      "short": "GearDn",
+      "category": "movement",
+      "default_keys": [
+        "ControlLeft"
+      ],
+      "keys": [
+        "ControlRight"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "driving",
+      "command": "GearUp",
+      "label": "Gear up",
+      "short": "GearUp",
+      "category": "movement",
+      "default_keys": [
+        "ShiftLeft"
+      ],
+      "keys": [
+        "ShiftRight"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "gunner",
+      "command": "VehicleGunner_Crouch",
+      "label": "Gunner: duck",
+      "short": "Duck",
+      "category": "movement",
+      "default_keys": [
+        "ControlLeft"
+      ],
+      "keys": [
+        "ControlRight"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "driving",
+      "command": "Handbrake",
+      "label": "Handbrake",
+      "short": "Handbrk",
+      "category": "movement",
+      "default_keys": [
+        "Space"
+      ],
+      "keys": [
+        "Space"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "Jump",
+      "label": "Jump",
+      "short": "Jump",
+      "category": "movement",
+      "default_keys": [
+        "Space"
+      ],
+      "keys": [
+        "Space"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "LeanLeft",
+      "label": "Lean left",
+      "short": "LeanL",
+      "category": "movement",
+      "default_keys": [
+        "KeyQ"
+      ],
+      "keys": [
+        "KeyI"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "LeanRight",
+      "label": "Lean right",
+      "short": "LeanR",
+      "category": "movement",
+      "default_keys": [
+        "KeyE"
+      ],
+      "keys": [
+        "KeyP"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "MoveForward-",
+      "label": "Move back",
+      "short": "Back",
+      "category": "movement",
+      "default_keys": [
+        "KeyS"
+      ],
+      "keys": [
+        "KeyL"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "MoveForward+",
+      "label": "Move forward",
+      "short": "Fwd",
+      "category": "movement",
+      "default_keys": [
+        "KeyW"
+      ],
+      "keys": [
+        "KeyO"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "ToggleProne",
+      "label": "Prone",
+      "short": "Prone",
+      "category": "movement",
+      "default_keys": [
+        "KeyZ"
+      ],
+      "keys": [
+        "Comma"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "Run",
+      "label": "Run",
+      "short": "Run",
+      "category": "movement",
+      "default_keys": [
+        "ShiftLeft"
+      ],
+      "keys": [
+        "ShiftRight"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "driving",
+      "command": "StartEngine",
+      "label": "Start / stop engine",
+      "short": "Engine",
+      "category": "movement",
+      "default_keys": [
+        "KeyE"
+      ],
+      "keys": [
+        "KeyP"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "driving",
+      "command": "VehicleSteerRight-",
+      "label": "Steer left",
+      "short": "SteerL",
+      "category": "movement",
+      "default_keys": [
+        "KeyA"
+      ],
+      "keys": [
+        "KeyK"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "driving",
+      "command": "VehicleSteerRight+",
+      "label": "Steer right",
+      "short": "SteerR",
+      "category": "movement",
+      "default_keys": [
+        "KeyD"
+      ],
+      "keys": [
+        "Semicolon"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "MoveRight-",
+      "label": "Strafe left",
+      "short": "Left",
+      "category": "movement",
+      "default_keys": [
+        "KeyA"
+      ],
+      "keys": [
+        "KeyK"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "MoveRight+",
+      "label": "Strafe right",
+      "short": "Right",
+      "category": "movement",
+      "default_keys": [
+        "KeyD"
+      ],
+      "keys": [
+        "Semicolon"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "driving",
+      "command": "Accelerate+",
+      "label": "Throttle",
+      "short": "Throttle",
+      "category": "movement",
+      "default_keys": [
+        "KeyW"
+      ],
+      "keys": [
+        "KeyO"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "Targeting",
+      "label": "Aim down sights",
+      "short": "ADS",
+      "category": "combat",
+      "default_keys": [
+        "Mouse2"
+      ],
+      "keys": [
+        "Mouse2"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "artillery",
+      "command": "Artillery_Pitch-",
+      "label": "Artillery: aim down",
+      "short": "AimDown",
+      "category": "combat",
+      "default_keys": [
+        "KeyS"
+      ],
+      "keys": [
+        "KeyL"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "artillery",
+      "command": "Artillery_Yaw-",
+      "label": "Artillery: aim left",
+      "short": "AimLeft",
+      "category": "combat",
+      "default_keys": [
+        "KeyA"
+      ],
+      "keys": [
+        "KeyK"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "artillery",
+      "command": "Artillery_Yaw+",
+      "label": "Artillery: aim right",
+      "short": "AimRight",
+      "category": "combat",
+      "default_keys": [
+        "KeyD"
+      ],
+      "keys": [
+        "Semicolon"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "artillery",
+      "command": "Artillery_Pitch+",
+      "label": "Artillery: aim up",
+      "short": "AimUp",
+      "category": "combat",
+      "default_keys": [
+        "KeyW"
+      ],
+      "keys": [
+        "KeyO"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "artillery",
+      "command": "Artillery_Fire",
+      "label": "Artillery: fire",
+      "short": "Fire",
+      "category": "combat",
+      "default_keys": [
+        "Mouse1"
+      ],
+      "keys": [
+        "Mouse1"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "artillery",
+      "command": "Artillery_PrecisionAim",
+      "label": "Artillery: precise aim",
+      "short": "Precise",
+      "category": "combat",
+      "default_keys": [
+        "ShiftLeft"
+      ],
+      "keys": [
+        "ShiftRight"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "commander",
+      "command": "VehicleCommander_Fire",
+      "label": "Commander: fire",
+      "short": "Fire",
+      "category": "combat",
+      "default_keys": [
+        "Space"
+      ],
+      "keys": [
+        "Space"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "driving",
+      "command": "VehicleDriver_AltFire",
+      "label": "Driver: alternate fire",
+      "short": "AltFire",
+      "category": "combat",
+      "default_keys": [
+        "Mouse2"
+      ],
+      "keys": [
+        "Mouse2"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "driver_mg",
+      "command": "VehicleDriver_FireMG",
+      "label": "Driver: fire machine gun",
+      "short": "FireMG",
+      "category": "combat",
+      "default_keys": [
+        "Mouse2"
+      ],
+      "keys": [
+        "Mouse2"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "Fire",
+      "label": "Fire",
+      "short": "Fire",
+      "category": "combat",
+      "default_keys": [
+        "Mouse1"
+      ],
+      "keys": [
+        "Mouse1"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "gunner",
+      "command": "VehicleGunner_ElevateUp-",
+      "label": "Gunner: aim down",
+      "short": "AimDown",
+      "category": "combat",
+      "default_keys": [
+        "KeyS"
+      ],
+      "keys": [
+        "KeyL"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "gunner",
+      "command": "VehicleGunner_ElevateUp+",
+      "label": "Gunner: aim up",
+      "short": "AimUp",
+      "category": "combat",
+      "default_keys": [
+        "KeyW"
+      ],
+      "keys": [
+        "KeyO"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "gunner",
+      "command": "VehicleGunner_AltFire",
+      "label": "Gunner: alternate fire",
+      "short": "AltFire",
+      "category": "combat",
+      "default_keys": [
+        "Mouse2"
+      ],
+      "keys": [
+        "Mouse2"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "gunner",
+      "command": "VehicleGunner_Fire",
+      "label": "Gunner: fire",
+      "short": "Fire",
+      "category": "combat",
+      "default_keys": [
+        "Mouse1"
+      ],
+      "keys": [
+        "Mouse1"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "gunner",
+      "command": "VehicleGunner_PrecisionAim",
+      "label": "Gunner: precise aim",
+      "short": "Precise",
+      "category": "combat",
+      "default_keys": [
+        "ShiftLeft"
+      ],
+      "keys": [
+        "ShiftRight"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "gunner",
+      "command": "VehicleGunner_TraverseRight-",
+      "label": "Gunner: turn left",
+      "short": "TurnL",
+      "category": "combat",
+      "default_keys": [
+        "KeyA"
+      ],
+      "keys": [
+        "KeyK"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "gunner",
+      "command": "VehicleGunner_TraverseRight+",
+      "label": "Gunner: turn right",
+      "short": "TurnR",
+      "category": "combat",
+      "default_keys": [
+        "KeyD"
+      ],
+      "keys": [
+        "Semicolon"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "Melee",
+      "label": "Melee",
+      "short": "Melee",
+      "category": "combat",
+      "default_keys": [
+        "KeyB"
+      ],
+      "keys": [
+        "KeyN"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "riflegrenade",
+      "command": "RifleGrenadePitch-",
+      "label": "Rifle grenade: aim down",
+      "short": "AimDown",
+      "category": "combat",
+      "default_keys": [
+        "KeyS"
+      ],
+      "keys": [
+        "KeyL"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "riflegrenade",
+      "command": "RifleGrenadeYaw-",
+      "label": "Rifle grenade: aim left",
+      "short": "AimLeft",
+      "category": "combat",
+      "default_keys": [
+        "KeyA"
+      ],
+      "keys": [
+        "KeyK"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "riflegrenade",
+      "command": "RifleGrenadeYaw+",
+      "label": "Rifle grenade: aim right",
+      "short": "AimRight",
+      "category": "combat",
+      "default_keys": [
+        "KeyD"
+      ],
+      "keys": [
+        "Semicolon"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "riflegrenade",
+      "command": "RifleGrenadePitch+",
+      "label": "Rifle grenade: aim up",
+      "short": "AimUp",
+      "category": "combat",
+      "default_keys": [
+        "KeyW"
+      ],
+      "keys": [
+        "KeyO"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "seats",
+      "command": "SeatZoomIn",
+      "label": "Seat: zoom in",
+      "short": "ZoomIn",
+      "category": "combat",
+      "default_keys": [
+        "WheelUp"
+      ],
+      "keys": [
+        "WheelUp"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "seats",
+      "command": "SeatZoomOut",
+      "label": "Seat: zoom out",
+      "short": "ZoomOut",
+      "category": "combat",
+      "default_keys": [
+        "WheelDown"
+      ],
+      "keys": [
+        "WheelDown"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "aiming",
+      "command": "ADSZoomIn",
+      "label": "Sight: zoom in",
+      "short": "ZoomIn",
+      "category": "combat",
+      "default_keys": [
+        "WheelUp"
+      ],
+      "keys": [
+        "WheelUp"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "aiming",
+      "command": "ADSZoomOut",
+      "label": "Sight: zoom out",
+      "short": "ZoomOut",
+      "category": "combat",
+      "default_keys": [
+        "WheelDown"
+      ],
+      "keys": [
+        "WheelDown"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "aiming",
+      "command": "Steady",
+      "label": "Steady aim",
+      "short": "Steady",
+      "category": "combat",
+      "default_keys": [
+        "ShiftLeft"
+      ],
+      "keys": [
+        "ShiftRight"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "artillery",
+      "command": "Artillery_LoadShell",
+      "label": "Artillery: load shell",
+      "short": "Load",
+      "category": "weapons",
+      "default_keys": [
+        "KeyR"
+      ],
+      "keys": [
+        "KeyU"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "artillery",
+      "command": "Artillery_Select1",
+      "label": "Artillery: shell 1",
+      "short": "Shell 1",
+      "category": "weapons",
+      "default_keys": [
+        "Digit1"
+      ],
+      "keys": [
+        "Digit7"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "artillery",
+      "command": "Artillery_Select2",
+      "label": "Artillery: shell 2",
+      "short": "Shell 2",
+      "category": "weapons",
+      "default_keys": [
+        "Digit2"
+      ],
+      "keys": [
+        "Digit8"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "artillery",
+      "command": "Artillery_Select3",
+      "label": "Artillery: shell 3",
+      "short": "Shell 3",
+      "category": "weapons",
+      "default_keys": [
+        "Digit3"
+      ],
+      "keys": [
+        "Digit9"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "ChangeFireMode",
+      "label": "Change fire mode",
+      "short": "FireMode",
+      "category": "weapons",
+      "default_keys": [
+        "CapsLock"
+      ],
+      "keys": [
+        "Quote"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "SelectGrenade",
+      "label": "Grenade",
+      "short": "Grenade",
+      "category": "weapons",
+      "default_keys": [
+        "KeyG"
+      ],
+      "keys": [
+        "KeyH"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "gunner",
+      "command": "VehicleGunner_LoadShell",
+      "label": "Gunner: load shell",
+      "short": "Load",
+      "category": "weapons",
+      "default_keys": [
+        "KeyR"
+      ],
+      "keys": [
+        "KeyU"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "gunner",
+      "command": "VehicleGunner_Shell0",
+      "label": "Gunner: shell 1",
+      "short": "Shell 1",
+      "category": "weapons",
+      "default_keys": [
+        "Digit1"
+      ],
+      "keys": [
+        "Digit7"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "gunner",
+      "command": "VehicleGunner_Shell1",
+      "label": "Gunner: shell 2",
+      "short": "Shell 2",
+      "category": "weapons",
+      "default_keys": [
+        "Digit2"
+      ],
+      "keys": [
+        "Digit8"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "gunner",
+      "command": "VehicleGunner_Shell2",
+      "label": "Gunner: shell 3",
+      "short": "Shell 3",
+      "category": "weapons",
+      "default_keys": [
+        "Digit3"
+      ],
+      "keys": [
+        "Digit9"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "SelectInventory_1",
+      "label": "Inventory slot 1",
+      "short": "Slot 1",
+      "category": "weapons",
+      "default_keys": [
+        "Digit1"
+      ],
+      "keys": [
+        "Digit7"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "SelectInventory_10",
+      "label": "Inventory slot 10",
+      "short": "Slot 10",
+      "category": "weapons",
+      "default_keys": [
+        "Digit0"
+      ],
+      "keys": [
+        "Digit4"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "SelectInventory_2",
+      "label": "Inventory slot 2",
+      "short": "Slot 2",
+      "category": "weapons",
+      "default_keys": [
+        "Digit2"
+      ],
+      "keys": [
+        "Digit8"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "SelectInventory_3",
+      "label": "Inventory slot 3",
+      "short": "Slot 3",
+      "category": "weapons",
+      "default_keys": [
+        "Digit3"
+      ],
+      "keys": [
+        "Digit9"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "SelectInventory_4",
+      "label": "Inventory slot 4",
+      "short": "Slot 4",
+      "category": "weapons",
+      "default_keys": [
+        "Digit4"
+      ],
+      "keys": [
+        "Digit0"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "SelectInventory_5",
+      "label": "Inventory slot 5",
+      "short": "Slot 5",
+      "category": "weapons",
+      "default_keys": [
+        "Digit5"
+      ],
+      "keys": [
+        "Minus"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "SelectInventory_6",
+      "label": "Inventory slot 6",
+      "short": "Slot 6",
+      "category": "weapons",
+      "default_keys": [
+        "Digit6"
+      ],
+      "keys": [
+        "Equal"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "SelectInventory_7",
+      "label": "Inventory slot 7",
+      "short": "Slot 7",
+      "category": "weapons",
+      "default_keys": [
+        "Digit7"
+      ],
+      "keys": [
+        "Digit1"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "SelectInventory_8",
+      "label": "Inventory slot 8",
+      "short": "Slot 8",
+      "category": "weapons",
+      "default_keys": [
+        "Digit8"
+      ],
+      "keys": [
+        "Digit2"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "SelectInventory_9",
+      "label": "Inventory slot 9",
+      "short": "Slot 9",
+      "category": "weapons",
+      "default_keys": [
+        "Digit9"
+      ],
+      "keys": [
+        "Digit3"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "NextWeapon",
+      "label": "Next weapon",
+      "short": "NextWpn",
+      "category": "weapons",
+      "default_keys": [
+        "WheelDown"
+      ],
+      "keys": [
+        "WheelDown"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "PrevWeapon",
+      "label": "Previous weapon",
+      "short": "PrevWpn",
+      "category": "weapons",
+      "default_keys": [
+        "WheelUp"
+      ],
+      "keys": [
+        "WheelUp"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "Reload",
+      "label": "Reload",
+      "short": "Reload",
+      "category": "weapons",
+      "default_keys": [
+        "KeyR"
+      ],
+      "keys": [
+        "KeyU"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "seats",
+      "command": "VehicleReload",
+      "label": "Vehicle: reload",
+      "short": "Reload",
+      "category": "weapons",
+      "default_keys": [
+        "KeyR"
+      ],
+      "keys": [
+        "KeyU"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "SelectBinoculars",
+      "label": "Binoculars",
+      "short": "Binocs",
+      "category": "equipment",
+      "default_keys": [
+        "KeyH"
+      ],
+      "keys": [
+        "KeyG"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "dispenser",
+      "command": "Dispenser_NextItem",
+      "label": "Building: next item",
+      "short": "NextItem",
+      "category": "equipment",
+      "default_keys": [
+        "WheelDown"
+      ],
+      "keys": [
+        "WheelDown"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "dispenser",
+      "command": "Dispenser_PrevItem",
+      "label": "Building: previous item",
+      "short": "PrevItem",
+      "category": "equipment",
+      "default_keys": [
+        "WheelUp"
+      ],
+      "keys": [
+        "WheelUp"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "dispenser",
+      "command": "DispenserToggleSnaps",
+      "label": "Building: toggle snapping",
+      "short": "Snap",
+      "category": "equipment",
+      "default_keys": [
+        "AltLeft"
+      ],
+      "keys": [
+        "AltRight"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "general",
+      "command": "ChatAll",
+      "label": "Chat: all",
+      "short": "ChatAll",
+      "category": "comms",
+      "default_keys": [
+        "KeyJ"
+      ],
+      "keys": [
+        "KeyF"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "general",
+      "command": "ChatPlatoon",
+      "label": "Chat: platoon",
+      "short": "ChatPlt",
+      "category": "comms",
+      "default_keys": [
+        "KeyL"
+      ],
+      "keys": [
+        "KeyS"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "general",
+      "command": "ChatTeam",
+      "label": "Chat: team",
+      "short": "ChatTeam",
+      "category": "comms",
+      "default_keys": [
+        "KeyK"
+      ],
+      "keys": [
+        "KeyA"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "general",
+      "command": "HideChat",
+      "label": "Hide chat",
+      "short": "HideChat",
+      "category": "comms",
+      "default_keys": [
+        "PageUp"
+      ],
+      "keys": [
+        "PageUp"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "driving",
+      "command": "Horn",
+      "label": "Horn",
+      "short": "Horn",
+      "category": "comms",
+      "default_keys": [
+        "Mouse1"
+      ],
+      "keys": [
+        "Mouse1"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "general",
+      "command": "LeadershipRadio",
+      "label": "Leadership radio",
+      "short": "LdrRadio",
+      "category": "comms",
+      "default_keys": [
+        "KeyX"
+      ],
+      "keys": [
+        "Period"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "general",
+      "command": "OnPingMarkers",
+      "label": "Ping",
+      "short": "Ping",
+      "category": "comms",
+      "default_keys": [
+        "Mouse3"
+      ],
+      "keys": [
+        "Mouse3"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "general",
+      "command": "PlatoonRadio",
+      "label": "Platoon radio",
+      "short": "PltRadio",
+      "category": "comms",
+      "default_keys": [
+        "KeyC"
+      ],
+      "keys": [
+        "Slash"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "general",
+      "command": "PushToTalk",
+      "label": "Talk to players nearby",
+      "short": "Talk",
+      "category": "comms",
+      "default_keys": [
+        "KeyV"
+      ],
+      "keys": [
+        "KeyM"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "chat",
+      "command": "ToggleChat",
+      "label": "Toggle chat",
+      "short": "Chat",
+      "category": "comms",
+      "default_keys": [
+        "KeyC"
+      ],
+      "keys": [
+        "Slash"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "dialogs",
+      "command": "DialogOk",
+      "label": "Dialog: OK",
+      "short": "OK",
+      "category": "interface",
+      "default_keys": [
+        "KeyY"
+      ],
+      "keys": [
+        "KeyT"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "dialogs",
+      "command": "DialogCancel",
+      "label": "Dialog: cancel",
+      "short": "Cancel",
+      "category": "interface",
+      "default_keys": [
+        "KeyN"
+      ],
+      "keys": [
+        "KeyB"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "dialogs",
+      "command": "DialogIgnore",
+      "label": "Dialog: ignore",
+      "short": "Ignore",
+      "category": "interface",
+      "default_keys": [
+        "KeyI"
+      ],
+      "keys": [
+        "KeyQ"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "general",
+      "command": "DismissHint",
+      "label": "Dismiss hint",
+      "short": "Hint",
+      "category": "interface",
+      "default_keys": [
+        "KeyO"
+      ],
+      "keys": [
+        "KeyW"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "votes",
+      "command": "VoteDismiss",
+      "label": "Dismiss vote",
+      "short": "Dismiss",
+      "category": "interface",
+      "default_keys": [
+        "KeyU"
+      ],
+      "keys": [
+        "KeyR"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "general",
+      "command": "InGameMenu_Editor",
+      "label": "Editor menu",
+      "short": "Editor",
+      "category": "interface",
+      "default_keys": [
+        "KeyP"
+      ],
+      "keys": [
+        "KeyE"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "general",
+      "command": "MapExpand",
+      "label": "Expand minimap",
+      "short": "Minimap",
+      "category": "interface",
+      "default_keys": [
+        "Enter"
+      ],
+      "keys": [
+        "Enter"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "menus",
+      "command": "FriendMenu",
+      "label": "Friends menu",
+      "short": "Friends",
+      "category": "interface",
+      "default_keys": [
+        "KeyO"
+      ],
+      "keys": [
+        "KeyW"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "general",
+      "command": "InGameMenu",
+      "label": "Game menu",
+      "short": "Menu",
+      "category": "interface",
+      "default_keys": [
+        "Escape"
+      ],
+      "keys": [
+        "Escape"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "votes",
+      "command": "VoteIgnore",
+      "label": "Ignore vote",
+      "short": "Ignore",
+      "category": "interface",
+      "default_keys": [
+        "KeyI"
+      ],
+      "keys": [
+        "KeyQ"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "general",
+      "command": "StrategicMap",
+      "label": "Map",
+      "short": "Map",
+      "category": "interface",
+      "default_keys": [
+        "KeyM"
+      ],
+      "keys": [
+        "KeyV"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "map",
+      "command": "Map_MapKeyVisibility",
+      "label": "Map: show / hide legend",
+      "short": "Legend",
+      "category": "interface",
+      "default_keys": [
+        "Enter"
+      ],
+      "keys": [
+        "Enter"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "general",
+      "command": "Scoreboard",
+      "label": "Scoreboard",
+      "short": "Score",
+      "category": "interface",
+      "default_keys": [
+        "Tab"
+      ],
+      "keys": [
+        "Tab"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "general",
+      "command": "ToggleHUD",
+      "label": "Show / hide HUD",
+      "short": "HUD",
+      "category": "interface",
+      "default_keys": [
+        "KeyT"
+      ],
+      "keys": [
+        "KeyY"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "menus",
+      "command": "UIPassScreen",
+      "label": "Skip screen",
+      "short": "Skip",
+      "category": "interface",
+      "default_keys": [
+        "Space"
+      ],
+      "keys": [
+        "Space"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "votes",
+      "command": "VoteNo",
+      "label": "Vote no",
+      "short": "No",
+      "category": "interface",
+      "default_keys": [
+        "KeyN"
+      ],
+      "keys": [
+        "KeyB"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "votes",
+      "command": "VoteYes",
+      "label": "Vote yes",
+      "short": "Yes",
+      "category": "interface",
+      "default_keys": [
+        "KeyY"
+      ],
+      "keys": [
+        "KeyT"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "menus",
+      "command": "WarRoomMenuAccept",
+      "label": "War room: accept",
+      "short": "WRAccept",
+      "category": "interface",
+      "default_keys": [
+        "Enter"
+      ],
+      "keys": [
+        "Enter"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "menus",
+      "command": "WarRoomMenuLeft",
+      "label": "War room: left",
+      "short": "WRLeft",
+      "category": "interface",
+      "default_keys": [
+        "KeyA"
+      ],
+      "keys": [
+        "KeyK"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "menus",
+      "command": "WarRoomMenuRight",
+      "label": "War room: right",
+      "short": "WRRight",
+      "category": "interface",
+      "default_keys": [
+        "KeyD"
+      ],
+      "keys": [
+        "Semicolon"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    },
+    {
+      "context": "general",
+      "command": "CycleTimer+",
+      "label": "Cycle timer",
+      "short": "Timer",
+      "category": "other",
+      "default_keys": [],
+      "keys": [],
+      "status": "InTray",
+      "tray_reason": "UnboundByDefault"
+    },
+    {
+      "context": "seats",
+      "command": "SwitchSeat_0",
+      "label": "Switch to seat 1",
+      "short": "Seat 1",
+      "category": "other",
+      "default_keys": [
+        "F1"
+      ],
+      "keys": [
+        "F1"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "seats",
+      "command": "SwitchSeat_9",
+      "label": "Switch to seat 10",
+      "short": "Seat 10",
+      "category": "other",
+      "default_keys": [
+        "F10"
+      ],
+      "keys": [
+        "F10"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "seats",
+      "command": "SwitchSeat_10",
+      "label": "Switch to seat 11",
+      "short": "Seat 11",
+      "category": "other",
+      "default_keys": [],
+      "keys": [],
+      "status": "InTray",
+      "tray_reason": "UnboundByDefault"
+    },
+    {
+      "context": "seats",
+      "command": "SwitchSeat_11",
+      "label": "Switch to seat 12",
+      "short": "Seat 12",
+      "category": "other",
+      "default_keys": [],
+      "keys": [],
+      "status": "InTray",
+      "tray_reason": "UnboundByDefault"
+    },
+    {
+      "context": "seats",
+      "command": "SwitchSeat_1",
+      "label": "Switch to seat 2",
+      "short": "Seat 2",
+      "category": "other",
+      "default_keys": [
+        "F2"
+      ],
+      "keys": [
+        "F2"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "seats",
+      "command": "SwitchSeat_2",
+      "label": "Switch to seat 3",
+      "short": "Seat 3",
+      "category": "other",
+      "default_keys": [
+        "F3"
+      ],
+      "keys": [
+        "F3"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "seats",
+      "command": "SwitchSeat_3",
+      "label": "Switch to seat 4",
+      "short": "Seat 4",
+      "category": "other",
+      "default_keys": [
+        "F4"
+      ],
+      "keys": [
+        "F4"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "seats",
+      "command": "SwitchSeat_4",
+      "label": "Switch to seat 5",
+      "short": "Seat 5",
+      "category": "other",
+      "default_keys": [
+        "F5"
+      ],
+      "keys": [
+        "F5"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "seats",
+      "command": "SwitchSeat_5",
+      "label": "Switch to seat 6",
+      "short": "Seat 6",
+      "category": "other",
+      "default_keys": [
+        "F6"
+      ],
+      "keys": [
+        "F6"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "seats",
+      "command": "SwitchSeat_6",
+      "label": "Switch to seat 7",
+      "short": "Seat 7",
+      "category": "other",
+      "default_keys": [
+        "F7"
+      ],
+      "keys": [
+        "F7"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "seats",
+      "command": "SwitchSeat_7",
+      "label": "Switch to seat 8",
+      "short": "Seat 8",
+      "category": "other",
+      "default_keys": [
+        "F8"
+      ],
+      "keys": [
+        "F8"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "seats",
+      "command": "SwitchSeat_8",
+      "label": "Switch to seat 9",
+      "short": "Seat 9",
+      "category": "other",
+      "default_keys": [
+        "F9"
+      ],
+      "keys": [
+        "F9"
+      ],
+      "status": "Unchanged",
+      "tray_reason": null
+    },
+    {
+      "context": "onfoot",
+      "command": "Use",
+      "label": "Use / interact",
+      "short": "Use",
+      "category": "other",
+      "default_keys": [
+        "KeyF"
+      ],
+      "keys": [
+        "KeyJ"
+      ],
+      "status": "Moved",
+      "tray_reason": null
+    }
+  ],
+  "summary": {
+    "changed": 154,
+    "in_tray": 3
+  },
+  "can_undo": false,
+  "can_redo": false,
+  "file_state": null,
+  "notice": null,
+  "facts": null
+}
