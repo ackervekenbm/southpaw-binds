@@ -8,7 +8,7 @@ use crate::discover::steam::{
     find_app_dir, parse_libraryfolders, parse_loginusers, pick_account, steam_root, PickedBy,
 };
 use crate::editor::{Overrides, Session, Start};
-use crate::formats::source2_vcfg::{read_bindings, write_bindings, Vcfg};
+use crate::formats::Doc;
 use crate::game::{Defaults, FileRole, GameDef};
 use crate::model::{diff, BindingSet, Change};
 use crate::platform::paths::{resolve, PathContext};
@@ -191,15 +191,19 @@ pub fn which_file_finish(e: &Cs2Env) -> Result<WhichFileResult> {
 
 /// The game's own default bindings, from its defaults file.
 pub fn defaults(e: &Cs2Env) -> Result<BindingSet> {
+    Ok(defaults_doc(e)?.read(&e.game))
+}
+
+fn defaults_doc(e: &Cs2Env) -> Result<Doc> {
     let Defaults::File { file: tpl } = &e.game.defaults else {
         bail!("game definition has no defaults file")
     };
     let p = resolve(tpl, &e.ctx)?;
-    let d = Vcfg::parse(
+    Ok(Doc::parse(
+        &e.game.format,
         std::fs::read_to_string(&p)
             .with_context(|| format!("cannot read defaults {}", p.display()))?,
-    )?;
-    Ok(read_bindings(&d, &e.game))
+    )?)
 }
 
 /// How the file this account last applied to compares with that apply (spec 8.2), and how many
@@ -233,15 +237,15 @@ pub fn file_state(e: &Cs2Env) -> Result<Option<(FileState, usize)>> {
 pub fn current(e: &Cs2Env, file: &Path) -> Result<BindingSet> {
     let text =
         std::fs::read_to_string(file).with_context(|| format!("cannot read {}", file.display()))?;
-    Ok(read_bindings(&parse_user_file(e, text)?, &e.game))
+    Ok(parse_user_file(e, text)?.read(&e.game))
 }
 
 /// Parses a user bindings file. An empty one (a never-customised account) means the game's
 /// defaults, so its block is filled with them and is written out in full, as CS2 writes it.
-pub fn parse_user_file(e: &Cs2Env, text: String) -> Result<Vcfg> {
-    let mut v = Vcfg::parse(text)?;
-    if v.was_empty() {
-        write_bindings(&mut v, &e.game, &defaults(e)?)?;
+pub fn parse_user_file(e: &Cs2Env, text: String) -> Result<Doc> {
+    let mut v = Doc::parse(&e.game.format, text)?;
+    if !v.missing().is_empty() {
+        v.fill_missing(&e.game, &defaults_doc(e)?)?;
     }
     Ok(v)
 }

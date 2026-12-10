@@ -3,6 +3,10 @@
 
 pub mod kv1;
 pub mod source2_vcfg;
+pub mod ue4_ini;
+
+use crate::game::GameDef;
+use crate::model::BindingSet;
 
 #[derive(Debug, thiserror::Error)]
 pub enum FormatError {
@@ -16,6 +20,69 @@ pub enum FormatError {
     DuplicateKey(String),
 }
 
+/// A parsed game file, whatever its format.
+pub enum Doc {
+    Vcfg(source2_vcfg::Vcfg),
+    UeIni(ue4_ini::UeIni),
+}
+
+impl Doc {
+    pub fn parse(format: &str, text: String) -> Result<Doc, FormatError> {
+        match format {
+            "source2_vcfg" => Ok(Doc::Vcfg(source2_vcfg::Vcfg::parse(text)?)),
+            "ue4_ini" => Ok(Doc::UeIni(ue4_ini::UeIni::parse(text)?)),
+            other => Err(FormatError::InvalidValue(format!(
+                "unknown file format {other}"
+            ))),
+        }
+    }
+
+    pub fn read(&self, g: &GameDef) -> BindingSet {
+        match self {
+            Doc::Vcfg(v) => source2_vcfg::read_bindings(v, g),
+            Doc::UeIni(_) => BindingSet::default(),
+        }
+    }
+
+    pub fn write(&mut self, g: &GameDef, desired: &BindingSet) -> Result<(), FormatError> {
+        match self {
+            Doc::Vcfg(v) => source2_vcfg::write_bindings(v, g, desired),
+            Doc::UeIni(_) => Err(FormatError::InvalidValue("ue4_ini not ready".into())),
+        }
+    }
+
+    pub fn text(&self) -> &str {
+        match self {
+            Doc::Vcfg(v) => v.text(),
+            Doc::UeIni(_) => "",
+        }
+    }
+
+    pub fn outside_bindings(&self) -> String {
+        match self {
+            Doc::Vcfg(v) => v.outside_bindings(),
+            Doc::UeIni(_) => String::new(),
+        }
+    }
+
+    /// The file lacks bindings the game then takes from its own copy (CS2's empty `"config" { }`,
+    /// an HLL list left out). Names what is missing, for the warning; empty when nothing is.
+    pub fn missing(&self) -> Vec<String> {
+        match self {
+            Doc::Vcfg(v) if v.was_empty() => vec!["bindings".into()],
+            _ => vec![],
+        }
+    }
+
+    /// Fills what `missing` names from the game's defaults, so the text holds a complete file.
+    pub fn fill_missing(&mut self, g: &GameDef, defaults: &Doc) -> Result<(), FormatError> {
+        if self.missing().is_empty() {
+            return Ok(());
+        }
+        self.write(g, &defaults.read(g))
+    }
+}
+
 #[cfg(test)]
 pub(crate) fn fx(name: &str) -> String {
     std::fs::read_to_string(format!(
@@ -23,4 +90,19 @@ pub(crate) fn fx(name: &str) -> String {
         env!("CARGO_MANIFEST_DIR")
     ))
     .unwrap()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn doc_vcfg_matches_direct_calls() {
+        let g = crate::game::GameDef::from_toml(crate::GAME_CS2).unwrap();
+        let t = fx("user_keys_default.vcfg");
+        let d = Doc::parse("source2_vcfg", t.clone()).unwrap();
+        let v = source2_vcfg::Vcfg::parse(t).unwrap();
+        assert_eq!(d.read(&g), source2_vcfg::read_bindings(&v, &g));
+        assert!(Doc::parse("nope", String::new()).is_err());
+    }
 }

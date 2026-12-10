@@ -6,7 +6,7 @@
 use super::{candidates, parse_user_file, target_file, Cs2Env};
 use crate::discover::steam::PickedBy;
 use crate::editor::key_str;
-use crate::formats::source2_vcfg::{read_bindings, write_bindings, Vcfg};
+use crate::formats::Doc;
 use crate::game::GameDef;
 use crate::model::BindingSet;
 use crate::platform::guard::{self, GuardError, GuardFn, Warning};
@@ -95,11 +95,11 @@ pub fn preview_file(e: &Cs2Env, file: &Path, desired: &BindingSet) -> Result<Pre
         std::fs::read_to_string(file).with_context(|| format!("cannot read {}", file.display()))?;
     let read_sha = hex::encode(Sha256::digest(text.as_bytes()));
     let mut vcfg = parse_user_file(e, text)?;
-    let current = read_bindings(&vcfg, &e.game);
-    write_bindings(&mut vcfg, &e.game, desired)?;
+    let current = vcfg.read(&e.game);
+    vcfg.write(&e.game, desired)?;
     let new_text = vcfg.text().to_string();
     // Apply verifies against `new_text`'s bindings, so they must be exactly `desired`.
-    if read_bindings(&Vcfg::parse(new_text.clone())?, &e.game) != *desired {
+    if Doc::parse(&e.game.format, new_text.clone())?.read(&e.game) != *desired {
         bail!(
             "{}: these bindings cannot be written exactly; nothing was changed",
             file.display()
@@ -209,7 +209,7 @@ pub fn apply_desired(
     if also.contains(&p.file) {
         bail!("{} is the target file itself", p.file.display());
     }
-    let desired = read_bindings(&Vcfg::parse(p.new_text.clone())?, &e.game);
+    let desired = Doc::parse(&e.game.format, p.new_text.clone())?.read(&e.game);
     let mut targets = vec![WriteTarget {
         path: p.file.clone(),
         new_text: p.new_text.clone(),
@@ -219,7 +219,7 @@ pub fn apply_desired(
     // If the file is gone or unparsable it changed since the preview; safety::apply refuses it.
     if let Some(v) = std::fs::read_to_string(&p.file)
         .ok()
-        .and_then(|t| Vcfg::parse(t).ok())
+        .and_then(|t| parse_user_file(e, t).ok())
     {
         outside.push((p.file.clone(), v.outside_bindings()));
     }
@@ -232,7 +232,7 @@ pub fn apply_desired(
         let read_sha = hex::encode(Sha256::digest(text.as_bytes()));
         let mut v = parse_user_file(e, text)?;
         outside.push((f.clone(), v.outside_bindings()));
-        write_bindings(&mut v, &e.game, &desired)?;
+        v.write(&e.game, &desired)?;
         targets.push(WriteTarget {
             path: f.clone(),
             new_text: v.text().to_string(),
@@ -241,8 +241,8 @@ pub fn apply_desired(
     }
     let backup_files: Vec<PathBuf> = candidates(e).into_iter().map(|(_, p)| p).collect();
     let verify = |path: &Path, text: &str| -> Result<(), String> {
-        let v = Vcfg::parse(text.to_string()).map_err(|x| x.to_string())?;
-        if read_bindings(&v, &e.game) != desired {
+        let v = Doc::parse(&e.game.format, text.to_string()).map_err(|x| x.to_string())?;
+        if v.read(&e.game) != desired {
             return Err(format!("{}: bindings differ from plan", path.display()));
         }
         match outside.iter().find(|(f, _)| f == path) {
