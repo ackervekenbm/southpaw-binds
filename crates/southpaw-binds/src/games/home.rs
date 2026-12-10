@@ -45,10 +45,12 @@ pub fn installed(
     steam_root_arg: Option<PathBuf>,
     local_appdata: Option<PathBuf>,
 ) -> bool {
+    // A game that isn't on Steam never looks for Steam.
     let steam_app_dir = (|| {
+        let app_id = game.steam_app_id?;
         let root = steam_root_arg.clone().or_else(steam_root)?;
         let libs = std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf")).ok()?;
-        find_app_dir(&parse_libraryfolders(&libs).ok()?, game.steam_app_id?)
+        find_app_dir(&parse_libraryfolders(&libs).ok()?, app_id)
     })();
     let ctx = PathContext {
         steam_root: steam_root_arg.unwrap_or_default(),
@@ -316,11 +318,14 @@ mod tests {
     fn hll_home_line_without_account() {
         let t = Env::new();
         let hll = GameDef::from_toml(crate::GAME_HLL).unwrap();
-        let lines = || home_lines(&hll, None, Some(t.local_appdata()), t.data.path()).unwrap();
-        assert!(!installed(&hll, None, Some(t.local_appdata())));
+        // Never the real Steam install, should the game ever look for Steam.
+        let no_steam = || Some(t.root.path().join("no-steam"));
+        let lines =
+            || home_lines(&hll, no_steam(), Some(t.local_appdata()), t.data.path()).unwrap();
+        assert!(!installed(&hll, no_steam(), Some(t.local_appdata())));
         assert_eq!(lines(), vec![]);
         t.hll();
-        assert!(installed(&hll, None, Some(t.local_appdata())));
+        assert!(installed(&hll, no_steam(), Some(t.local_appdata())));
         assert_eq!(
             lines(),
             vec![HomeLine {

@@ -86,19 +86,22 @@ impl std::fmt::Display for PreviewWarning {
             PreviewWarning::GameRunning(n) => {
                 write!(f, "{n} is running; close the game before applying")
             }
-            PreviewWarning::MissingList { game, lists } => write!(
-                f,
-                "{game} hasn't saved its {} yet, so the app writes the list it knows (captured 2026-12-10). After a game update, check your controller and mouse-look keys in game.",
-                lists
+            PreviewWarning::MissingList { game, lists } => {
+                let names = lists
                     .iter()
                     .map(|l| match l.as_str() {
-                        "ActionMappings" => "action list",
-                        "AxisMappings" => "axis list",
+                        "ActionMappings" => "action",
+                        "AxisMappings" => "movement",
                         l => l,
                     })
                     .collect::<Vec<_>>()
-                    .join(" and ")
-            ),
+                    .join(" and ");
+                let list = if lists.len() > 1 { "lists" } else { "list" };
+                write!(
+                    f,
+                    "{game} hasn't saved its {names} {list} yet, so the app writes the {list} it knows (captured 2026-12-10). After a game update, check your controller and mouse-look keys in game."
+                )
+            }
         }
     }
 }
@@ -619,13 +622,22 @@ mod tests {
             .find(|w| matches!(w, PreviewWarning::MissingList { .. }))
             .unwrap()
             .to_string();
-        assert!(w.starts_with("Hell Let Loose hasn't saved its axis list yet, so the app writes the list it knows (captured 2026-12-10)."), "{w}");
+        assert!(w.starts_with("Hell Let Loose hasn't saved its movement list yet, so the app writes the list it knows (captured 2026-12-10)."), "{w}");
         apply_desired(&e, &p, &[], &no_game).unwrap();
         let axes = read(&t.hll_file())
             .lines()
             .filter(|l| l.starts_with("AxisMappings="))
             .count();
         assert_eq!(axes, 77);
+    }
+
+    #[test]
+    fn missing_list_text_is_plural_for_two_lists() {
+        let w = PreviewWarning::MissingList {
+            game: "Hell Let Loose".into(),
+            lists: vec!["ActionMappings".into(), "AxisMappings".into()],
+        };
+        assert!(w.to_string().starts_with("Hell Let Loose hasn't saved its action and movement lists yet, so the app writes the lists it knows (captured 2026-12-10)."), "{w}");
     }
 
     #[test]
