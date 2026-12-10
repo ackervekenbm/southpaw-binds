@@ -221,7 +221,7 @@ pub fn apply_desired(
         .ok()
         .and_then(|t| parse_user_file(e, t).ok())
     {
-        outside.push((p.file.clone(), v.outside_bindings()));
+        outside.push((p.file.clone(), v.outside_bindings(&e.game)));
     }
     for f in also {
         if targets.iter().any(|t| t.path == *f) {
@@ -231,7 +231,7 @@ pub fn apply_desired(
             std::fs::read_to_string(f).with_context(|| format!("cannot read {}", f.display()))?;
         let read_sha = hex::encode(Sha256::digest(text.as_bytes()));
         let mut v = parse_user_file(e, text)?;
-        outside.push((f.clone(), v.outside_bindings()));
+        outside.push((f.clone(), v.outside_bindings(&e.game)));
         v.write(&e.game, &desired)?;
         targets.push(WriteTarget {
             path: f.clone(),
@@ -246,7 +246,7 @@ pub fn apply_desired(
             return Err(format!("{}: bindings differ from plan", path.display()));
         }
         match outside.iter().find(|(f, _)| f == path) {
-            Some((_, o)) if *o == v.outside_bindings() => Ok(()),
+            Some((_, o)) if *o == v.outside_bindings(&e.game) => Ok(()),
             _ => Err(format!(
                 "{}: content outside bindings changed",
                 path.display()

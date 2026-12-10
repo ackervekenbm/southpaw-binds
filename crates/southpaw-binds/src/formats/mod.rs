@@ -40,28 +40,28 @@ impl Doc {
     pub fn read(&self, g: &GameDef) -> BindingSet {
         match self {
             Doc::Vcfg(v) => source2_vcfg::read_bindings(v, g),
-            Doc::UeIni(_) => BindingSet::default(),
+            Doc::UeIni(u) => u.read(g),
         }
     }
 
     pub fn write(&mut self, g: &GameDef, desired: &BindingSet) -> Result<(), FormatError> {
         match self {
             Doc::Vcfg(v) => source2_vcfg::write_bindings(v, g, desired),
-            Doc::UeIni(_) => Err(FormatError::InvalidValue("ue4_ini not ready".into())),
+            Doc::UeIni(u) => u.write(g, desired),
         }
     }
 
     pub fn text(&self) -> &str {
         match self {
             Doc::Vcfg(v) => v.text(),
-            Doc::UeIni(_) => "",
+            Doc::UeIni(u) => u.text(),
         }
     }
 
-    pub fn outside_bindings(&self) -> String {
+    pub fn outside_bindings(&self, g: &GameDef) -> String {
         match self {
             Doc::Vcfg(v) => v.outside_bindings(),
-            Doc::UeIni(_) => String::new(),
+            Doc::UeIni(u) => u.outside_bindings(g),
         }
     }
 
@@ -70,7 +70,8 @@ impl Doc {
     pub fn missing(&self) -> Vec<String> {
         match self {
             Doc::Vcfg(v) if v.was_empty() => vec!["bindings".into()],
-            _ => vec![],
+            Doc::Vcfg(_) => vec![],
+            Doc::UeIni(u) => u.missing(),
         }
     }
 
@@ -79,7 +80,13 @@ impl Doc {
         if self.missing().is_empty() {
             return Ok(());
         }
-        self.write(g, &defaults.read(g))
+        match (&mut *self, defaults) {
+            (Doc::UeIni(u), Doc::UeIni(d)) => {
+                u.fill_missing(d);
+                Ok(())
+            }
+            _ => self.write(g, &defaults.read(g)),
+        }
     }
 }
 
@@ -104,5 +111,15 @@ mod tests {
         let v = source2_vcfg::Vcfg::parse(t).unwrap();
         assert_eq!(d.read(&g), source2_vcfg::read_bindings(&v, &g));
         assert!(Doc::parse("nope", String::new()).is_err());
+    }
+
+    #[test]
+    fn doc_ue_ini_fills_missing_lists_from_defaults() {
+        let g = crate::game::GameDef::from_toml(crate::GAME_CS2).unwrap();
+        let defaults = Doc::parse("ue4_ini", fx("hll_defaults.ini")).unwrap();
+        let mut d = Doc::parse("ue4_ini", fx("hll_no_axes.ini")).unwrap();
+        assert_eq!(d.missing(), vec!["AxisMappings".to_string()]);
+        d.fill_missing(&g, &defaults).unwrap();
+        assert_eq!(d.text(), defaults.text());
     }
 }
