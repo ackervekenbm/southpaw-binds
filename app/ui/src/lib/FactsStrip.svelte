@@ -5,7 +5,7 @@
   import type { GameFacts } from './bindings/GameFacts'
   import type { ProfileSummary } from './bindings/ProfileSummary'
   import type { Start } from './bindings/Start'
-  import { factsText, startText } from './facts'
+  import { factsText, profileChangeable, startText } from './facts'
 
   const STARTS: Start[] = ['keep', 'asis', 'fresh']
   // onprofile(null): follow the default profile again.
@@ -55,7 +55,7 @@
     <span class="sep">·</span>
     <span>{t.start} <button class="link" disabled={readonly} aria-expanded={open === 'start'} onclick={() => toggle('start')}>change</button></span>
     <span class="sep">·</span>
-    <span>{t.profile} <button class="link" disabled={readonly} aria-expanded={open === 'profile'} onclick={() => toggle('profile')}>change</button></span>
+    <span>{t.profile}{#if profileChangeable(facts)} <button class="link" disabled={readonly} aria-expanded={open === 'profile'} onclick={() => toggle('profile')}>change</button>{/if}</span>
     <span class="sep">·</span>
     <button class="link" onclick={onbackups}>Backups</button>
   </p>

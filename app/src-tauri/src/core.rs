@@ -355,8 +355,9 @@ struct Game {
     file_state: Option<FileStateView>,
     /// Why the file couldn't be classified; shown once, with the first view.
     notice: Option<String>,
-    /// Keep's snapshot (`store::keep_base_path`), once Keep was chosen; `None` on Keep means
-    /// there is none to be had: the file is shown as is, and preview and apply refuse.
+    /// The snapshot (`store::keep_base_path`), once Keep or AsIs was chosen; `None` on Keep means
+    /// there is none to be had: the file is shown as is, and preview and apply refuse. On AsIs
+    /// the base is the snapshot, else the file as it is.
     keep_base: Option<BindingSet>,
 }
 
@@ -386,14 +387,16 @@ impl Game {
                 .is_some_and(|s| s.overrides().start == Start::Keep)
     }
 
-    /// Loads Keep's snapshot into `keep_base`, taking it again from the target file when
-    /// `retake` and the account has no apply. Says so when there is none to be had.
-    fn load_keep_base(&mut self, retake: bool) -> Result<(), String> {
+    /// Loads the snapshot (Keep and AsIs) into `keep_base`, taking it again from the target file
+    /// when `retake` and the account has no apply. A Keep game says so when there is none to be
+    /// had; an AsIs game doesn't need to (its file is shown as is, and nothing is swapped).
+    fn load_keep_base(&mut self, start: Start, retake: bool) -> Result<(), String> {
         let (target, _, applied, broken) = target(&self.env)?;
         // An unreadable state.json hides whether the file was applied: only read the snapshot.
         let applied = broken.is_none().then_some(applied);
         self.keep_base = keep_base(&self.env, &target, applied, retake)?;
-        if self.keep_base.is_none() && applied.is_some() && target.exists() {
+        if start == Start::Keep && self.keep_base.is_none() && applied.is_some() && target.exists()
+        {
             self.notice = join(self.notice.take(), Some(SET_UP_AGAIN.into()));
         }
         Ok(())
@@ -419,7 +422,8 @@ impl Game {
     }
 
     /// Rebuilds the session on the profile and keyboard: Fresh re-translates the defaults, Keep
-    /// its snapshot (never the file on disk); the ops replay unchanged. The new view, once a start was chosen.
+    /// its snapshot (never the file on disk), AsIs ignores the profile; the ops replay unchanged.
+    /// The new view, once a start was chosen.
     /// Says so when the user's own edits were replayed on the new `what`.
     fn rebuild(&mut self, what: &str) -> Option<ViewModel> {
         // translate reads the profile's layout: the player's keyboard decides which keys exist.
@@ -450,9 +454,9 @@ impl Game {
     }
 }
 
-const SET_UP_AGAIN: &str = "This game was set up before profiles became swaps. Start it fresh from the game's defaults to set it up again.";
+const SET_UP_AGAIN: &str = "This game was set up before profiles became swaps. Start over from the game's defaults to set it up again.";
 
-/// Keep's snapshot for this account, as bindings. A new one is copied from `target` when
+/// The Keep/AsIs snapshot for this account, as bindings. A new one is copied from `target` when
 /// `retake` and the account has no apply; else the stored one; else (games set up before
 /// snapshots) the oldest backup of `target` after an apply, or `target` itself before one.
 /// `applied` is `None` when state.json can't be read: then only the stored one is used.
@@ -793,8 +797,8 @@ impl AppCore {
             .is_some_and(|o| matches!(o.start, Start::Keep | Start::AsIs))
         {
             // Before an apply the file is still the player's own: changes made in game since
-            // Keep was chosen belong in the snapshot. After one, the stored snapshot stays.
-            g.load_keep_base(true)?;
+            // Keep or AsIs was chosen belong in the snapshot. After one, the stored snapshot stays.
+            g.load_keep_base(saved.as_ref().map_or(Start::Keep, |o| o.start), true)?;
         }
         if let Some(o) = saved.as_mut().filter(|_| set_aside) {
             let copy = backup_copy_path(&g.path);
@@ -834,7 +838,7 @@ impl AppCore {
             return Err("edits already exist; use Reset to start over".into());
         }
         if matches!(start, Start::Keep | Start::AsIs) {
-            g.load_keep_base(true)?;
+            g.load_keep_base(start, true)?;
         }
         let s = g.session(Overrides::new(start));
         let error = save(&g.path, &mut g.dirty, &s, true);
@@ -867,9 +871,9 @@ impl AppCore {
         // The file as it is now: an apply or the game may have changed it.
         let target = cs2::target_file(&g.env).map_err(msg)?;
         g.current = cs2::current(&g.env, &target).map_err(msg)?;
-        // Before an apply Keep takes a new snapshot; after one it keeps its own.
+        // Before an apply Keep and AsIs take a new snapshot; after one it keeps its own.
         if matches!(start, Start::Keep | Start::AsIs) {
-            g.load_keep_base(true)?;
+            g.load_keep_base(start, true)?;
         }
         if g.path.exists() {
             let copy = backup_copy_path(&g.path);
@@ -907,12 +911,10 @@ impl AppCore {
         g.file_role = role(&g.env, &target);
         g.file_confirmed = confirmed;
         g.current = cs2::current(&g.env, &target).map_err(msg)?;
-        // The confirmed file may be another one: before an apply, Keep snapshots it again.
-        if g.session
-            .as_ref()
-            .is_some_and(|s| matches!(s.overrides().start, Start::Keep | Start::AsIs))
-        {
-            g.load_keep_base(true)?;
+        // The confirmed file may be another one: before an apply, Keep and AsIs snapshot it again.
+        let start = g.session.as_ref().map(|s| s.overrides().start);
+        if let Some(start @ (Start::Keep | Start::AsIs)) = start {
+            g.load_keep_base(start, true)?;
         }
         // shortcut: rebuilding drops undo history; fine while this only runs right after a start.
         let rebuilt = g.session.as_ref().map(|s| g.session(s.overrides().clone()));
@@ -2851,7 +2853,7 @@ mod tests {
         store::keep_base_path(e.data.path(), "cs2", 42)
     }
 
-    const SET_UP_AGAIN: &str = "This game was set up before profiles became swaps. Start it fresh from the game's defaults to set it up again.";
+    const SET_UP_AGAIN: &str = "This game was set up before profiles became swaps. Start over from the game's defaults to set it up again.";
 
     #[test]
     fn keep_start_snapshots_file() {
@@ -2940,6 +2942,21 @@ mod tests {
         e.w(&e.primary(), &read(&e.defaults_file()));
         let h = hint_of(core(&e).open("cs2".into(), 42).unwrap());
         assert!(h.suggested == Start::Keep && h.reason.is_none());
+    }
+
+    #[test]
+    fn asis_game_without_snapshot_needs_no_setup_again() {
+        let e = Env::new();
+        drop(applied(&e));
+        std::fs::remove_file(keep_base(&e)).unwrap();
+        std::fs::remove_dir_all(backup::game_dir(e.data.path(), "cs2")).unwrap();
+        let (mut c, _) = reopen(&e);
+        let v = c.restart(Start::AsIs).unwrap().view;
+        assert!(!v.notice.unwrap_or_default().contains("set it up again"));
+        drop(c);
+        let (c, v) = reopen(&e);
+        assert!(!v.notice.unwrap_or_default().contains("set it up again"));
+        assert!(c.preview().is_ok());
     }
 
     #[test]

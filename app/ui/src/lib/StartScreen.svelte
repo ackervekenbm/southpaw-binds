@@ -14,13 +14,13 @@
   <h2 id="start-title">How are your {gameName} keys set up now?</h2>
   <div class="cards">
     <button class="card" onclick={() => onstart('keep')}>
-      {#if hint.suggested === 'keep'}<span class="tag">Suggested</span>{#if why}<span class="muted">{why}</span>{/if}{/if}
       <strong>For the left hand (WASD), maybe with my own changes</strong>
+      {#if hint.suggested === 'keep'}<span class="hint"><span class="tag">Suggested</span>{#if why}<span class="muted">{why}</span>{/if}</span>{/if}
       <span class="muted">The app swaps them to the right side.</span>
     </button>
     <button class="card" onclick={() => onstart('asis')}>
-      {#if hint.suggested === 'asis'}<span class="tag">Suggested</span>{#if why}<span class="muted">{why}</span>{/if}{/if}
       <strong>Already set up for my right hand</strong>
+      {#if hint.suggested === 'asis'}<span class="hint"><span class="tag">Suggested</span>{#if why}<span class="muted">{why}</span>{/if}</span>{/if}
       <span class="muted">The app swaps nothing; you fine-tune from here.</span>
     </button>
   </div>

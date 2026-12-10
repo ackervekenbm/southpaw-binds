@@ -157,12 +157,18 @@ mod tests {
     fn hint_tie_suggests_keep() {
         let d = defaults();
         let s = translate(&d, &okl(), &cs2());
-        let mut moved = d.iter().filter(|(slot, c)| s.0.get(*slot) != Some(*c));
-        let (a, _) = moved.next().unwrap();
-        let (b, _) = moved.next().unwrap();
+        // One slot the swap fills differently (file has the swapped side), one it moves away (file has the default).
+        let (a, ca) = s
+            .iter()
+            .find(|(slot, c)| d.0.get(*slot) != Some(*c))
+            .unwrap();
+        let (b, cb) = d
+            .iter()
+            .find(|(slot, c)| *slot != a && s.0.get(*slot) != Some(*c))
+            .unwrap();
         let mut cur = BindingSet::default();
-        cur.0.insert(a.clone(), s.0[a].clone());
-        cur.0.insert(b.clone(), d.0[b].clone());
+        cur.0.insert(a.clone(), ca.clone());
+        cur.0.insert(b.clone(), cb.clone());
         assert_eq!(start_hint(&d, &cur, &okl(), &cs2()).suggested, Start::Keep);
     }
     fn pair(a: &str, b: &str) -> Profile {

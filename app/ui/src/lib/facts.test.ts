@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GameFacts } from './bindings/GameFacts'
 import type { HomeLine } from './bindings/HomeLine'
-import { factsText, hintText, lineStatusText, setupBanner, startText } from './facts'
+import { factsText, hintText, profileChangeable, lineStatusText, setupBanner, startText } from './facts'
 
 const facts: GameFacts = {
   account: 1001,
@@ -52,6 +52,10 @@ describe('start words', () => {
   it('words the hint reason, or nothing', () => {
     expect(hintText({ suggested: 'asis', reason: { label: 'Forward', key: 'KeyO' } })).toBe('Forward is on O')
     expect(hintText({ suggested: 'keep', reason: null })).toBeNull()
+  })
+  it('offers no profile change with asis', () => {
+    expect(profileChangeable({ ...facts, start: 'asis' })).toBe(false)
+    expect(profileChangeable({ ...facts, start: 'keep' })).toBe(true)
   })
   it('says the profile is not used with asis', () => {
     expect(factsText({ ...facts, start: 'asis' }, 'CS2').profile).toBe('Profile: not used (your keys are taken as they are)')

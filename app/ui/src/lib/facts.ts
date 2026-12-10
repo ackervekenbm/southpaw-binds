@@ -15,6 +15,9 @@ export const startText = (s: Start): string =>
 /** Why a start is suggested ("Forward is on O"), or null without a reason. */
 export const hintText = (h: StartHint): string | null => (h.reason ? `${h.reason.label} is on ${keyName(h.reason.key)}` : null)
 
+/** The profile can be changed unless the start ignores it (asis). */
+export const profileChangeable = (f: GameFacts): boolean => f.start !== 'asis'
+
 export function factsText(f: GameFacts, gameName: string) {
   return {
     title: `${gameName} · Steam account ${f.persona ?? f.account}`,
