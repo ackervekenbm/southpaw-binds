@@ -10,9 +10,12 @@ use crate::platform::guard::{self, GuardFn, Warning};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
+/// Checks a written file, read back from disk.
+pub type VerifyFn<'a> = dyn Fn(&Path, &[u8]) -> Result<(), String> + 'a;
+
 pub struct WriteTarget {
     pub path: PathBuf,
-    pub new_text: String,
+    pub new_bytes: Vec<u8>,
     /// sha256 of the file when it was read; empty string if the file did not exist.
     pub read_sha: String,
 }
@@ -92,7 +95,7 @@ fn rollback(
             written
                 .iter()
                 .find(|t| t.path == f.original)
-                .map(|t| hex::encode(Sha256::digest(t.new_text.as_bytes())))
+                .map(|t| hex::encode(Sha256::digest(&t.new_bytes)))
                 .unwrap_or_default()
         })
     };
@@ -114,7 +117,7 @@ pub fn apply(
     process_names: &[String],
     backup_files: &[PathBuf],
     targets: &[WriteTarget],
-    verify: &dyn Fn(&Path, &str) -> Result<(), String>,
+    verify: &VerifyFn<'_>,
     // `guard::check` in production; injected so tests never depend on real processes.
     check: &GuardFn,
 ) -> Result<ApplyReport, SafetyError> {
@@ -137,7 +140,7 @@ pub fn apply(
     }
     let mut written: Vec<&WriteTarget> = Vec::new();
     for t in targets {
-        match atomic_write(&t.path, t.new_text.as_bytes(), &t.read_sha) {
+        match atomic_write(&t.path, &t.new_bytes, &t.read_sha) {
             Ok(()) => written.push(t),
             Err(e) => {
                 return Err(
@@ -150,9 +153,9 @@ pub fn apply(
         }
     }
     for t in targets {
-        let verdict = std::fs::read_to_string(&t.path)
+        let verdict = std::fs::read(&t.path)
             .map_err(|e| e.to_string())
-            .and_then(|text| verify(&t.path, &text));
+            .and_then(|b| verify(&t.path, &b));
         if let Err(msg) = verdict {
             return Err(rollback(data_dir, game_id, &m, &written, msg));
         }
@@ -287,7 +290,7 @@ mod tests {
     use std::fs;
 
     const NONE: &[String] = &[];
-    fn ok(_: &Path, _: &str) -> Result<(), String> {
+    fn ok(_: &Path, _: &[u8]) -> Result<(), String> {
         Ok(())
     }
     fn setup(d: &Path) -> (PathBuf, String) {
@@ -299,7 +302,7 @@ mod tests {
     fn target(p: &Path, sha: &str) -> WriteTarget {
         WriteTarget {
             path: p.into(),
-            new_text: "new".into(),
+            new_bytes: "new".into(),
             read_sha: sha.into(),
         }
     }
@@ -331,6 +334,26 @@ mod tests {
             .join(&l[0].backup_id)
             .join(l[0].files[0].stored.as_ref().unwrap());
         assert_eq!(fs::read_to_string(stored).unwrap(), "old");
+    }
+    #[test]
+    fn writes_and_verifies_bytes_that_are_not_text() {
+        let d = tempfile::tempdir().unwrap();
+        let (p, sha) = setup(d.path());
+        let mut t = target(&p, &sha);
+        t.new_bytes = vec![0xff, 0, 0xfe];
+        let same =
+            |_: &Path, b: &[u8]| (b == [0xff, 0, 0xfe]).then_some(()).ok_or("differs".into());
+        apply(
+            &d.path().join("data"),
+            "g",
+            NONE,
+            &[],
+            &[t],
+            &same,
+            &guard::check,
+        )
+        .unwrap();
+        assert_eq!(fs::read(&p).unwrap(), [0xff, 0, 0xfe]);
     }
     #[test]
     fn aborts_if_changed_since_read() {
@@ -394,7 +417,7 @@ mod tests {
         let p = d.path().join("new.vcfg");
         let t = WriteTarget {
             path: p.clone(),
-            new_text: "x".into(),
+            new_bytes: "x".into(),
             read_sha: String::new(),
         };
         let rep = apply(&data, "g", NONE, &[], &[t], &ok, &guard::check).unwrap();
@@ -583,7 +606,7 @@ mod tests {
         let p2 = d.path().join("no-such-dir").join("b.vcfg"); // passes the pre-check (absent), fails to persist
         let t2 = WriteTarget {
             path: p2.clone(),
-            new_text: "new".into(),
+            new_bytes: "new".into(),
             read_sha: String::new(),
         };
         let r = apply(

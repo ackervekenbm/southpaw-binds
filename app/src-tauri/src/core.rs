@@ -706,12 +706,12 @@ fn save(path: &Path, dirty: &mut bool, s: &Session, changed: bool) -> Option<Str
     None
 }
 
-/// sha256 of the file as read and the text Apply would write.
+/// sha256 of the file as read and the bytes Apply would write.
 fn token(p: &games::Preview) -> String {
     let mut h = Sha256::new();
     h.update(p.read_sha.as_bytes());
     h.update([0]);
-    h.update(p.new_text.as_bytes());
+    h.update(&p.new_bytes);
     hex::encode(h.finalize())
 }
 
@@ -2420,7 +2420,10 @@ mod tests {
         let (g, p) = c.fresh_preview().unwrap();
         let game = &g.env.game;
         assert_eq!(
-            read_bindings(&Vcfg::parse(p.new_text).unwrap(), game),
+            read_bindings(
+                &Vcfg::parse(String::from_utf8(p.new_bytes).unwrap()).unwrap(),
+                game
+            ),
             read_bindings(&Vcfg::parse(read(&e.primary())).unwrap(), game)
         );
         // Undone in one step, and saved, so a reopen keeps it.

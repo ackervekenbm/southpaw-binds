@@ -23,14 +23,14 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// What an apply would do, shown to the user before anything is written.
-/// Build it only with `preview`/`preview_file`: `apply_desired` trusts its `new_text`
+/// Build it only with `preview`/`preview_file`: `apply_desired` trusts its `new_bytes`
 /// (what gets written and verified) and `read_sha` (the stale-file check).
 #[derive(Debug, Clone)]
 pub struct Preview {
     pub file: PathBuf,
     /// sha256 of `file` when previewed; apply refuses if it no longer matches.
     pub read_sha: String,
-    pub new_text: String,
+    pub new_bytes: Vec<u8>,
     pub rows: Vec<DiffRow>,
     /// Existing Cloud/Mirror copies that this apply does not write by itself.
     pub others: Vec<PathBuf>,
@@ -113,22 +113,19 @@ pub fn preview(e: &GameEnv, desired: &BindingSet) -> Result<Preview> {
 
 /// Like `preview`, for an explicit file (the CLI's `--file`).
 pub fn preview_file(e: &GameEnv, file: &Path, desired: &BindingSet) -> Result<Preview> {
-    let text =
-        std::fs::read_to_string(file).with_context(|| format!("cannot read {}", file.display()))?;
-    let read_sha = hex::encode(Sha256::digest(text.as_bytes()));
-    let mut doc = Doc::parse(&e.game.format, text)?;
+    let bytes = std::fs::read(file).with_context(|| format!("cannot read {}", file.display()))?;
+    let read_sha = hex::encode(Sha256::digest(&bytes));
+    let mut doc = Doc::parse(&e.game.format, bytes)?;
     let missing = doc.missing();
     fill_missing(e, &mut doc)?;
-    if let Doc::UeIni(u) = &doc {
-        if let Some(clash) = u.clash(&e.game) {
-            bail!(clash);
-        }
+    if let Some(clash) = doc.clash(&e.game) {
+        bail!(clash);
     }
     let current = doc.read(&e.game);
     doc.write(&e.game, desired)?;
-    let new_text = doc.text().to_string();
-    // Apply verifies against `new_text`'s bindings, so they must be exactly `desired`.
-    if Doc::parse(&e.game.format, new_text.clone())?.read(&e.game) != *desired {
+    let new_bytes = doc.bytes().to_vec();
+    // Apply verifies against `new_bytes`' bindings, so they must be exactly `desired`.
+    if Doc::parse(&e.game.format, new_bytes.clone())?.read(&e.game) != *desired {
         bail!(
             "{}: these bindings cannot be written exactly; nothing was changed",
             file.display()
@@ -175,7 +172,7 @@ pub fn preview_file(e: &GameEnv, file: &Path, desired: &BindingSet) -> Result<Pr
     Ok(Preview {
         file: file.to_path_buf(),
         read_sha,
-        new_text,
+        new_bytes,
         rows: rows(&e.game, &current, desired),
         others,
         backup_root: backup::game_dir(&e.data_dir, &e.game.id),
@@ -248,17 +245,17 @@ pub fn apply_desired(
     if also.contains(&p.file) {
         bail!("{} is the target file itself", p.file.display());
     }
-    let desired = Doc::parse(&e.game.format, p.new_text.clone())?.read(&e.game);
+    let desired = Doc::parse(&e.game.format, p.new_bytes.clone())?.read(&e.game);
     let mut targets = vec![WriteTarget {
         path: p.file.clone(),
-        new_text: p.new_text.clone(),
+        new_bytes: p.new_bytes.clone(),
         read_sha: p.read_sha.clone(),
     }];
     let mut outside = vec![];
     // If the file is gone or unparsable it changed since the preview; safety::apply refuses it.
-    if let Some(v) = std::fs::read_to_string(&p.file)
+    if let Some(v) = std::fs::read(&p.file)
         .ok()
-        .and_then(|t| parse_user_file(e, t).ok())
+        .and_then(|b| parse_user_file(e, b).ok())
     {
         outside.push((p.file.clone(), v.outside_bindings(&e.game)));
     }
@@ -266,21 +263,20 @@ pub fn apply_desired(
         if targets.iter().any(|t| t.path == *f) {
             continue;
         }
-        let text =
-            std::fs::read_to_string(f).with_context(|| format!("cannot read {}", f.display()))?;
-        let read_sha = hex::encode(Sha256::digest(text.as_bytes()));
-        let mut v = parse_user_file(e, text)?;
+        let bytes = std::fs::read(f).with_context(|| format!("cannot read {}", f.display()))?;
+        let read_sha = hex::encode(Sha256::digest(&bytes));
+        let mut v = parse_user_file(e, bytes)?;
         outside.push((f.clone(), v.outside_bindings(&e.game)));
         v.write(&e.game, &desired)?;
         targets.push(WriteTarget {
             path: f.clone(),
-            new_text: v.text().to_string(),
+            new_bytes: v.bytes().to_vec(),
             read_sha,
         });
     }
     let backup_files: Vec<PathBuf> = candidates(e).into_iter().map(|(_, p)| p).collect();
-    let verify = |path: &Path, text: &str| -> Result<(), String> {
-        let v = Doc::parse(&e.game.format, text.to_string()).map_err(|x| x.to_string())?;
+    let verify = |path: &Path, bytes: &[u8]| -> Result<(), String> {
+        let v = Doc::parse(&e.game.format, bytes).map_err(|x| x.to_string())?;
         if v.read(&e.game) != desired {
             return Err(format!("{}: bindings differ from plan", path.display()));
         }
@@ -400,7 +396,10 @@ mod tests {
             .iter()
             .any(|w| matches!(w, PreviewWarning::AutoexecBinds(_))));
         assert_eq!(
-            read_bindings(&Vcfg::parse(p.new_text.clone()).unwrap(), &e.game),
+            read_bindings(
+                &Vcfg::parse(String::from_utf8(p.new_bytes.clone()).unwrap()).unwrap(),
+                &e.game
+            ),
             fresh(&e)
         );
     }

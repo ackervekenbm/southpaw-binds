@@ -514,7 +514,7 @@ mod tests {
     #[test]
     fn writes_hll_ui_fixture() {
         let g = GameDef::from_toml(crate::GAME_HLL).unwrap();
-        let d = crate::formats::Doc::parse("ue4_ini", crate::HLL_DEFAULTS.into())
+        let d = crate::formats::Doc::parse("ue4_ini", crate::HLL_DEFAULTS)
             .unwrap()
             .read(&g);
         let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use crate::keys::{KeyId, Layout};
-use crate::model::BindKey;
+use crate::model::{BindKey, BindingSet};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 
@@ -194,6 +194,9 @@ impl GameDef {
             if let Some(b) = v.iter().find(|b| !ctx_ok(&b.context)) {
                 return Err(GameDefError::UnknownContext(b.context.clone()));
             }
+            if let Some(b) = v.iter().find(|b| KeyId::parse(&b.key).is_err()) {
+                return Err(GameDefError::BadKey(b.key.clone()));
+            }
         }
         let (mut by_lower, mut by_key): (HashMap<String, KeyId>, HashMap<KeyId, String>) =
             Default::default();
@@ -214,6 +217,22 @@ impl GameDef {
         g.by_lower = by_lower;
         g.by_key = by_key;
         Ok(g)
+    }
+
+    /// The defaults written in the definition itself, if that is where they are. Formats that
+    /// store only the player's changes read these for every other key.
+    pub fn inline_defaults(&self) -> Option<BindingSet> {
+        let Defaults::Inline(v) = &self.defaults else {
+            return None;
+        };
+        let mut set = BindingSet::default();
+        for b in v {
+            // `from_toml` refused a definition with an invalid key.
+            if let Ok(k) = KeyId::parse(&b.key) {
+                set.insert(&b.context, BindKey::Known(k), b.command.clone());
+            }
+        }
+        Some(set)
     }
 
     pub fn key_from_engine(&self, name: &str) -> BindKey {
@@ -348,15 +367,22 @@ mod tests {
         assert_eq!(g.installed, "{steam_app_dir}");
     }
     #[test]
-    fn inline_defaults_expressible() {
-        let s = crate::GAME_CS2.replacen(
-            "defaults = { file = \"{steam_app_dir}/game/csgo/cfg/user_keys_default.vcfg\" }",
-            "defaults = [{ context = \"default\", key = \"w\", command = \"+forward\" }]",
-            1,
-        );
-        assert!(
-            matches!(GameDef::from_toml(&s).unwrap().defaults, Defaults::Inline(v) if v.len() == 1)
-        );
+    fn inline_defaults_are_read_and_checked() {
+        let with = |key: &str| {
+            crate::GAME_CS2.replacen(
+                "defaults = { file = \"{steam_app_dir}/game/csgo/cfg/user_keys_default.vcfg\" }",
+                &format!("defaults = [{{ context = \"default\", key = \"{key}\", command = \"+forward\" }}]"),
+                1,
+            )
+        };
+        let set = GameDef::from_toml(&with("KeyW")).unwrap().inline_defaults();
+        let w = BindKey::Known(KeyId::parse("KeyW").unwrap());
+        assert_eq!(set.unwrap().get("default", &w).unwrap(), "+forward");
+        assert!(matches!(
+            GameDef::from_toml(&with("w")),
+            Err(GameDefError::BadKey(k)) if k == "w"
+        ));
+        assert_eq!(cs2().inline_defaults(), None);
     }
 
     mod hll {
