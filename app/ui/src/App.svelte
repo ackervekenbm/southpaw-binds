@@ -321,6 +321,9 @@
     />
   {:else}
     <button class="link back" onclick={() => (place = next(place, { kind: 'home' }))}>← Home</button>
+    {#if place.panel === 'preview'}
+      <button class="link back" onclick={() => (place = next(place, { kind: 'back' }))}>← Back to editor</button>
+    {/if}
     {#if place.panel !== 'editor' || !vm?.facts}
       <!-- The editor's facts strip has this line; the other panels still name the game and account. -->
       <p class="title">
@@ -339,6 +342,7 @@
       <WhichFile onview={(v) => (vm = v)} oncontinue={() => (place = next(place, { kind: 'which-file-done' }))} />
     {:else if place.panel === 'preview'}
       <Preview
+        contexts={vm.contexts}
         onback={() => (place = next(place, { kind: 'back' }))}
         onbackups={() => (place = next(place, { kind: 'nav', to: 'backups' }))}
         onapplied={(a) => {
@@ -471,8 +475,7 @@
 
 <style>
   .back {
-    display: block;
-    margin-bottom: 0.6rem;
+    margin: 0 1rem 0.6rem 0;
   }
   .title {
     margin: 0 0 1rem;

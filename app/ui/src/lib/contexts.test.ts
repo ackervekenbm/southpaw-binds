@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest'
 import type { ViewModel } from './bindings/ViewModel'
-import { groupTabs, inContext, trayCounts } from './contexts'
+import { groupRows, groupTabs, inContext, trayCounts } from './contexts'
 import hll from './fixtures/hll.json'
 
 const c = (id: string, tab: string | null) => ({ id, label: id, tab })
@@ -25,6 +25,21 @@ describe('groupTabs', () => {
   })
   it('groups Hell Let Loose under its three tabs', () => {
     expect(groupTabs((hll as unknown as ViewModel).contexts).map((g) => g.tab)).toEqual(['Common', 'Infantry', 'Driver'])
+  })
+})
+
+describe('groupRows', () => {
+  it('names each group after its tab, in tab order, and leaves empty ones out', () => {
+    const rows = [{ context: 'd', n: 1 }, { context: 'b', n: 2 }, { context: 'd', n: 3 }]
+    const g = groupRows(rows, [c('a', 'Infantry'), c('b', 'Driver'), c('d', 'Infantry'), c('e', null)])
+    expect(g.map((x) => [x.name, x.rows.map((r) => r.n)])).toEqual([
+      ['Infantry · d', [1, 3]],
+      ['Driver · b', [2]],
+    ])
+  })
+  it('loses no Hell Let Loose action', () => {
+    const vm = hll as unknown as ViewModel
+    expect(groupRows(vm.actions, vm.contexts).flatMap((g) => g.rows).length).toBe(vm.actions.length)
   })
 })
 
