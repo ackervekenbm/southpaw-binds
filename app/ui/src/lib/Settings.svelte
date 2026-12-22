@@ -33,7 +33,7 @@
     <section>
       <div class="shead">
         <h2>Your keyboard</h2>
-        <p class="muted small">Every keyboard in the app is drawn like yours, and keys you don't have are never used.</p>
+        <p class="muted small">Every keyboard in the app is drawn like yours.</p>
       </div>
       <KeyboardPick value={keyboard} onpick={onkeyboard} />
     </section>

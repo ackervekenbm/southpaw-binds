@@ -29,21 +29,44 @@
 </script>
 
 <script lang="ts">
+  import { layoutCaps } from './api'
+  import type { Cap } from './bindings/Cap'
   import Icon from './Icon.svelte'
+  import { resize, setSize, size, SIZES } from './size.svelte'
 
   // The player's keyboard: in Settings and in the first launch.
   let { value, onpick }: { value: Layout | null; onpick: (l: Layout) => void } = $props()
+
+  // Each size is drawn from the real keyboard. A drawing that can't load is left empty.
+  let full = $state<Cap[]>([])
+  $effect(() => void layoutCaps(value ?? 'ISO').then((c) => (full = c), () => {}))
 </script>
 
-<div class="picks">
-  {#each SHAPES as s (s.id)}
-    <button class="card pick" aria-pressed={value === s.id} onclick={() => onpick(s.id)}>
-      <svg class="mini" viewBox="0 0 210 56" aria-hidden="true">
-        {#each s.keys as k (`${k.x} ${k.y}`)}<rect class:on={k.on} x={k.x * U + 1} y={k.y * U + 1} width={k.w * U - 2} height={U - 2} rx="2.5" />{/each}
-        {#if s.id === 'ISO'}<path class="on" d="M192 15H207a2 2 0 0 1 2 2V39a2 2 0 0 1-2 2H195.500a2 2 0 0 1-2-2V27H192a2 2 0 0 1-2-2V17a2 2 0 0 1 2-2z" />{/if}
-      </svg>
-      <span class="at"><b>{s.id}</b><span class="on"><Icon name="check" class="sm" /></span></span>
-      <span class="small muted">{s.text}</span>
-    </button>
-  {/each}
+<div>
+  <h3>Shape</h3>
+  <div class="picks">
+    {#each SHAPES as s (s.id)}
+      <button class="card pick" aria-pressed={value === s.id} onclick={() => onpick(s.id)}>
+        <svg class="mini" viewBox="0 0 210 56" aria-hidden="true">
+          {#each s.keys as k (`${k.x} ${k.y}`)}<rect class:on={k.on} x={k.x * U + 1} y={k.y * U + 1} width={k.w * U - 2} height={U - 2} rx="2.5" />{/each}
+          {#if s.id === 'ISO'}<path class="on" d="M192 15H207a2 2 0 0 1 2 2V39a2 2 0 0 1-2 2H195.500a2 2 0 0 1-2-2V27H192a2 2 0 0 1-2-2V17a2 2 0 0 1 2-2z" />{/if}
+        </svg>
+        <span class="at"><b>{s.id}</b><span class="on"><Icon name="check" class="sm" /></span></span>
+        <span class="small muted">{s.text}</span>
+      </button>
+    {/each}
+  </div>
+  <h3 class="next">Size</h3>
+  <div class="picks five">
+    {#each SIZES as s (s.id)}
+      <button class="card pick" aria-pressed={size.now === s.id} onclick={() => setSize(s.id)}>
+        <svg class="mini" viewBox="0 0 90 26" aria-hidden="true">
+          {#each resize(full, s.id) as c (c.key)}<rect x={c.x + 0.4} y={c.y + 0.4} width={c.w - 0.8} height={c.h - 0.8} rx="0.6" />{/each}
+        </svg>
+        <span class="at"><b>{s.name}</b><span class="on"><Icon name="check" class="sm" /></span></span>
+        <span class="small muted">{s.text}</span>
+      </button>
+    {/each}
+  </div>
+  <p class="small muted note">The size only changes the drawing. Actions on keys you don't have stay where they are, and the game page lists them.</p>
 </div>

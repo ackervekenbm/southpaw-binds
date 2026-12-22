@@ -28,7 +28,7 @@ to look at.
 
 ## Highlights
 
-- 👋 **A two-step welcome.** The first time you start it, pick your keyboard (ISO or ANSI), then see where your left-hand keys go on it. **Go to your games**, or **Change keys first**.
+- 👋 **A two-step welcome.** The first time you start it, pick your keyboard (ISO or ANSI, and its size), then see where your left-hand keys go on it. **Go to your games**, or **Change keys first**.
 - 👥 **The same keys on another Steam account.** Copy them from an account you already set up; after that each account has its own. It never happens by itself.
 - 🕹️ **Your games, as covers or as a list.** The app finds the supported games on your PC and shows each with its status, per Steam account. Search, sort, **Scan** again, or **Add game** when one is missing. Covers come from Steam on your own PC (also a picture you gave a non-Steam game there), or pick your own.
 - 🎮 **A visual keyboard editor.** Your keyboard and mouse on screen, every action on its key. Drag an action onto another key to move it, or select it and use **Change key**.
@@ -39,6 +39,7 @@ to look at.
 - 🛟 **Preview & Apply, with backups.** See every change before it's written, and drop any one of them with **Keep as it is**. Every apply takes a backup first, and **Backups** on the game's page puts your files back.
 - ☁️ **Notices when Steam puts the old keys back.** When you open a game the app checks its file and offers to apply again, or to take over keys you changed in game.
 - 🪞 **Your layout, not a fixed one.** The built-in profile, Southpaw, moves WASD, QERF and the number keys to the right side of the keyboard. Duplicate it and drag a key onto another to pair them (or press Enter on one, then on the other). A profile is a starting point: a game you already set up never changes when you edit one.
+- ⌨️ **Drawn like your keyboard.** Full size, no numpad, 75%, 65% or 60%. The size only changes the drawing: actions on keys you don't have stay where they are, listed under the keyboard, ready to drag onto a key you do have.
 - 🎨 **Themes.** Neon, and a High Contrast theme with colour-blind-safe colours.
 - 🚦 **Safe by default.** It won't touch your files while the game is running, re-checks a file right before writing it, and verifies the result afterwards.
 

@@ -9,12 +9,13 @@
   import Icon from './Icon.svelte'
   import { keyName, sidedName } from './labels'
   import { press } from './profile'
+  import { resize, size } from './size.svelte'
 
   // A profile on a keyboard: each paired key names its partner. The pair that is hovered (`lit`), else the
   // selected key's, lights up with a line between them. Read only without `onselect`. With `onpair`,
   // dragging a key onto another, or Enter/Space on one key and then on the other, pairs them.
   let {
-    caps,
+    caps: full,
     pairs,
     selected = null,
     lit = $bindable(null),
@@ -24,6 +25,7 @@
     onpair,
     onlocked,
   }: {
+    /** The whole keyboard; the size the player has is drawn. */
     caps: Cap[]
     pairs: [string, string][]
     selected?: string | null
@@ -40,6 +42,7 @@
   } = $props()
 
   let box = $state(0)
+  const caps = $derived(resize(full, size.now))
   const width = $derived(Math.max(1, ...caps.map((c) => c.x + c.w)))
   const height = $derived(Math.max(1, ...caps.map((c) => c.y + c.h)))
   const u = $derived(Math.max(7, Math.min(22, box / width)))
@@ -72,7 +75,7 @@
 <div class="fit" bind:clientWidth={box}>
   <div
     class="kb"
-    class:small={box < 900}
+    class:small={u < 10}
     role={onselect ? 'group' : 'img'}
     aria-label={onselect ? 'Keyboard' : 'The profile on your keyboard'}
     style:--u="{u}px"
@@ -93,7 +96,7 @@
         class:empty={!mate}
         class:lit={on && (on === cap.key || partners.get(on) === cap.key)}
         class:picked={selected === cap.key}
-        class:skip={mate && !capOf(mate)}
+        class:skip={mate && !full.some((c) => c.key === mate)}
         class:from={drag?.from === cap.key}
         class:onto={target === cap.key}
         class:loses={loses.includes(cap.key)}
