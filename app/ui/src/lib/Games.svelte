@@ -7,7 +7,7 @@
   import type { GameEntry } from './bindings/GameEntry'
   import type { HomeLine } from './bindings/HomeLine'
   import type { HomeView } from './bindings/HomeView'
-  import { BAD_PICTURE, changeCover } from './covers.svelte'
+  import { BAD_PICTURE, changeCover, loadCover } from './covers.svelte'
   import { count, lineStatus, mainLine, named, sortGames, who, type Sort } from './facts'
   import GameCover from './GameCover.svelte'
   import Icon from './Icon.svelte'
@@ -60,6 +60,8 @@
     scanning = true
     const [ids] = await Promise.all([onscan(), new Promise((r) => setTimeout(r, 400))])
     scanning = false
+    // Steam may have been found, or have a new picture.
+    home?.games.forEach((g) => loadCover(g.id, true))
     fresh = [...fresh, ...ids]
     clearTimeout(timer)
     if (failed) return

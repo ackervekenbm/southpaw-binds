@@ -150,7 +150,11 @@
     step={place.step}
     keyboard={homeView?.keyboard ?? null}
     onstep={(step) => go({ kind: 'first-launch-step', step })}
-    ondone={(to) => go({ kind: 'first-launch-done', to })}
+    ondone={(to) => {
+      go({ kind: 'first-launch-done', to })
+      // Games reads it itself; elsewhere the keyboard just picked would still be the old one.
+      if (to !== 'games') loadHome()
+    }}
   />
 {:else if booted}
   <Shell page={place.kind === 'game' ? 'games' : place.kind} onnav={nav}>

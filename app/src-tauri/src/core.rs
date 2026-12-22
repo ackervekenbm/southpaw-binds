@@ -96,7 +96,6 @@ pub enum Intent {
     },
     Undo,
     Redo,
-    Reset,
     /// Takes over the bindings changed in game since the last apply; refused unless the file
     /// is ChangedExternally.
     ImportExternal,
@@ -685,7 +684,6 @@ fn key(s: &str) -> Result<BindKey, String> {
     }
 }
 
-/// `app.json` names a keyboard (older ones don't; serde's default hides that).
 fn game_def(id: &str) -> Result<GameDef, String> {
     southpaw_binds::games()
         .into_iter()
@@ -698,6 +696,7 @@ fn own_cover(data: &Path, id: &str) -> PathBuf {
     data.join("covers").join(format!("{id}.jpg"))
 }
 
+/// `app.json` names a keyboard (older ones don't; serde's default hides that).
 fn has_keyboard(data: &Path) -> bool {
     std::fs::read_to_string(settings::settings_path(data))
         .ok()
@@ -1166,7 +1165,6 @@ impl AppCore {
             Intent::Clear { contexts, key: k } => s.clear(&contexts, key(&k)?),
             Intent::Undo => s.undo(),
             Intent::Redo => s.redo(),
-            Intent::Reset => s.reset(),
             Intent::ImportExternal => {
                 if g.file_state.map(|f| f.kind) != Some(FileState::ChangedExternally) {
                     return Err("nothing was changed in game since your last apply".into());
@@ -1248,7 +1246,7 @@ impl AppCore {
             .map(|w| WarningView {
                 kind: kind(w).into(),
                 text: match w {
-                    PreviewWarning::AuthoritativeUnconfirmed => "it is not yet confirmed which file the game reads for this account; use check next to the file on the game page".into(),
+                    PreviewWarning::AuthoritativeUnconfirmed => "it is not yet confirmed which file the game reads for this account; press Keys file on the game page to find out".into(),
                     w => w.to_string(),
                 },
                 blocking: matches!(w, PreviewWarning::GameRunning(_)),
@@ -1849,7 +1847,7 @@ mod tests {
             .iter()
             .any(|w| w.kind == "AuthoritativeUnconfirmed"
                 && w.text
-                    .contains("use check next to the file on the game page")));
+                    .contains("press Keys file on the game page to find out")));
         c.apply(p.token).unwrap();
         let v = c.restart(Start::Keep, None).unwrap().view;
         // Only the edits go: the base is still the swapped snapshot, not the written file.

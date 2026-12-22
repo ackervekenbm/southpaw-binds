@@ -73,6 +73,7 @@
 {#snippet board(keys: string[], cls: string)}
   <svg viewBox="0 0 154 48">{#each DOTS as d (d.at)}<rect x={d.x} y={d.y} width="10" height="10" rx="2" class={keys.includes(d.at) ? cls : ''} />{/each}</svg>
 {/snippet}
+<!-- Only the first time: later the keys in the game may be on either side. -->
 {#snippet nowAfter(fresh: boolean)}
   {@const mine = [...(right ? RIGHT : LEFT), ...OWN]}
   <span class="na" aria-hidden="true">
@@ -103,7 +104,7 @@
     </div>
     <div class="answers">
       <div class="card answer" class:is-suggested={tagged === 'fresh'}>
-        {@render nowAfter(true)}
+        {#if !again}{@render nowAfter(true)}{/if}
         {@render head('Get new keys on the right', 'fresh')}
         <span class="muted">You get the keys the game comes with, moved to your right hand. So WASD moves too.</span>
         {#if profiles.length > 1 && profile}
@@ -140,7 +141,7 @@
         {@render go('Get new keys on the right', 'fresh')}
       </div>
       <div class="card answer" class:is-suggested={tagged === 'asis'}>
-        {@render nowAfter(false)}
+        {#if !again}{@render nowAfter(false)}{/if}
         {@render head('Keep my keys', 'asis')}
         {#if right && why && !again}<span class="why"><Icon name="info" class="sm" />{why}</span>{/if}
         <span class="muted">Nothing moves. You see the keys the game has now, and drag only the ones you want to change.</span>

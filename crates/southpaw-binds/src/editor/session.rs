@@ -330,17 +330,6 @@ impl Session {
         true
     }
 
-    /// Drops every override; undoable.
-    pub fn reset(&mut self) -> bool {
-        if self.overrides.ops.is_empty() {
-            return false;
-        }
-        self.undo.push(std::mem::take(&mut self.overrides.ops));
-        self.redo.clear();
-        self.replay();
-        true
-    }
-
     pub fn desired(&self) -> &BindingSet {
         &self.desired
     }
@@ -726,20 +715,6 @@ mod tests {
         s.clear(&[D], k("KeyK"));
         assert!(!s.can_redo());
         assert!(!s.redo());
-    }
-
-    #[test]
-    fn reset_drops_overrides() {
-        let mut s = fresh();
-        let f = s.desired().clone();
-        s.clear(&[D], k("KeyO"));
-        s.move_command(D, "+jump", None, k("KeyH"), true);
-        let before = s.desired().clone();
-        assert!(s.reset());
-        assert_eq!(s.desired(), &f);
-        assert!(s.overrides().ops.is_empty());
-        assert!(s.undo());
-        assert_eq!(s.desired(), &before);
     }
 
     #[test]

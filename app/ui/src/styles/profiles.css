@@ -22,7 +22,7 @@
 .picker-pop{top:calc(100% + 6px);right:0;width:340px}
 .picker-pop small{display:block;font-size:var(--t-xs);line-height:1.3;color:var(--muted)}
 .gap20{width:20px;flex:none}
-.pop-item>svg.i.warnc{color:var(--warn)}.pop-item.is-off{opacity:.55;cursor:default}
+.pop-item>svg.i.warnc{color:var(--warn)}
 
 /* Keyboard: the game page's caps, without categories. Paired = filled grey, not paired = outline. */
 .kbd-card{padding:var(--s4)}
