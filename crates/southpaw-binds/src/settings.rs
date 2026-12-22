@@ -14,6 +14,9 @@ pub struct Settings {
     pub keyboard: Layout,
     pub default_profile: Option<String>,
     pub first_launch_done: bool,
+    /// Where the player said Steam is, when it wasn't found.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub steam_root: Option<PathBuf>,
 }
 
 impl Default for Settings {
@@ -22,6 +25,7 @@ impl Default for Settings {
             keyboard: Layout::Iso,
             default_profile: None,
             first_launch_done: false,
+            steam_root: None,
         }
     }
 }
@@ -62,6 +66,7 @@ mod tests {
             keyboard: Layout::Ansi,
             default_profile: Some("arrows".into()),
             first_launch_done: true,
+            steam_root: Some("/steam".into()),
         };
         save(d.path(), &s).unwrap();
         assert_eq!(load(d.path()), s);

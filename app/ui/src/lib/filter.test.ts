@@ -7,7 +7,7 @@ import { filterRows } from './filter'
 import { capLabel } from './labels'
 
 const row = (command: string, label: string, keys: string[], status = 'Unchanged', category = 'other', tray_reason: string | null = null) =>
-  ({ context: 'default', command, label, short: label, category, default_keys: keys, keys, status, tray_reason }) as ActionRow
+  ({ context: 'default', command, label, short: label, category, default_keys: keys, from_keys: keys, keys, status, tray_reason }) as ActionRow
 const rows = [
   row('+jump', 'Jump', ['Space'], 'Moved', 'movement'),
   row('buy', 'Buy menu', ['KeyB'], 'InTray', 'interface', 'Bumped'),

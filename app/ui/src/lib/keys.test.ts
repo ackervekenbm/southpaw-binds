@@ -132,6 +132,13 @@ describe('routeKey', () => {
     })
   })
 
+  it('delete_clears_the_key_the_selection_is_about', () => {
+    const s = { ...ed, selection: { ...sel('+attack2'), key: 'raw:L_TRIGGER' } }
+    expect(routeKey(s, ev('Delete', 'Delete')).intent).toMatchObject({ key: 'raw:L_TRIGGER' })
+    // A key the action has lost since: its first one.
+    expect(routeKey({ ...s, selection: { ...sel('+attack2'), key: 'F9' } }, ev('Delete', 'Delete')).intent).toMatchObject({ key: 'Mouse2' })
+  })
+
   it('delete_prefers_the_focused_cap_of_the_selection', () => {
     const s = { ...ed, selection: sel('+attack2') }
     expect(routeKey(s, ev('Delete', 'Delete', false, cap('raw:L_TRIGGER'))).intent).toMatchObject({ key: 'raw:L_TRIGGER' })

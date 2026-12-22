@@ -5,9 +5,9 @@ import type { TrayReason } from './bindings/TrayReason'
 import type { ViewModel } from './bindings/ViewModel'
 
 const TAG: Record<TrayReason, string> = {
-  Bumped: 'bumped',
-  Cleared: 'cleared',
-  UnboundByDefault: 'unbound',
+  Bumped: 'pushed off its key',
+  Cleared: 'you cleared it',
+  UnboundByDefault: 'no key in the game either',
 }
 
 export type TrayChip = { context: string; command: string; label: string; reason: string }

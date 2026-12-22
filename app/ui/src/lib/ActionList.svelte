@@ -5,9 +5,11 @@
   import type { ActionRow } from './bindings/ActionRow'
   import type { Category } from './bindings/Category'
   import type { ViewModel } from './bindings/ViewModel'
+  import { groupRows } from './contexts'
   import { filterRows, type Only } from './filter'
-  import KeyPicker from './KeyPicker.svelte'
-  import { capLabel, keyName } from './labels'
+  import Icon from './Icon.svelte'
+  import { capLabel, sidedName } from './labels'
+  import { pref } from './pref'
   import { rowOf, type Selection } from './selection'
   import type { Mode } from './Shell.svelte'
   import { CATEGORIES } from './themes'
@@ -16,195 +18,89 @@
     vm,
     mode,
     selection = $bindable(null),
-    picking = $bindable(false),
-    onassign,
-    onpick,
+    onchange,
   }: {
     vm: ViewModel
     mode: Mode
     selection?: Selection | null
-    /** The key picker is open; App closes it on Escape. */
-    picking?: boolean
-    /** Enter capture mode for this row. */
-    onassign: (row: ActionRow) => void
-    /** Assign a key that capture mode can't see. */
-    onpick: (row: ActionRow, key: string) => void
+    /** Enter on a row: ask for its new key. */
+    onchange: (row: ActionRow) => void
   } = $props()
 
-  const load = () => {
-    try {
-      return localStorage.getItem('spb.drawer') === 'open'
-    } catch {
-      return false
-    }
-  }
-  let open = $state(load())
-  function toggle(e: Event) {
-    open = (e.currentTarget as HTMLDetailsElement).open
-    try {
-      localStorage.setItem('spb.drawer', open ? 'open' : 'closed')
-    } catch {
-      // Storage off: the drawer just forgets.
-    }
-  }
+  const stored = pref('spb.drawer')
+  let open = $state(stored.get() === 'open')
 
   let text = $state('')
   let category = $state<Category | null>(null)
   let only = $state<Only>('all')
-  let rows = $derived(filterRows(vm.actions, { text, category, only }, capLabel))
+  const rows = $derived(filterRows(vm.actions, { text, category, only }, capLabel))
+  const row = $derived(rowOf(vm, selection))
+  const groups = $derived(groupRows(rows, vm.contexts))
+  // From every row, not only the matching ones, so searching never renames or drops a header.
+  const shown = $derived(groupRows(vm.actions, vm.contexts).map((g) => g.context))
+  const oneTab = $derived(shown.every((c) => c.tab === shown[0].tab))
 
-  let row = $derived(rowOf(vm, selection))
-  let editable = $derived(mode === 'edit' && !!row)
-  // The picker never outlives an editable row (the defaults view is read-only).
-  $effect(() => {
-    if (!editable) picking = false
-  })
-  // Focus goes back to Pick… whenever the picker closes.
-  let pickButton: HTMLButtonElement | undefined = $state()
-  let wasPicking = false
-  $effect(() => {
-    if (wasPicking && !picking) pickButton?.focus()
-    wasPicking = picking
-  })
   const select = (r: ActionRow) => (selection = { context: r.context, command: r.command })
-  // Enter assigns straight away; Space only selects.
+  // Enter asks for the key straight away; Space only selects.
   function rowKey(e: KeyboardEvent, r: ActionRow) {
     if (e.key !== 'Enter' && e.key !== ' ') return
     e.preventDefault()
     select(r)
-    if (e.key === 'Enter' && mode === 'edit') onassign(r)
+    if (e.key === 'Enter' && mode === 'edit') onchange(r)
   }
-  const STATUS: Record<string, string> = { InTray: 'in tray' }
 </script>
 
-<details class="drawer" {open} ontoggle={toggle}>
-  <summary>Actions</summary>
-  <div class="tools">
-    <input type="search" placeholder="Search actions or keys" aria-label="Search" bind:value={text} />
-    <select aria-label="Category" bind:value={category}>
-      <option value={null}>All categories</option>
-      {#each CATEGORIES as c (c)}<option value={c}>{c}</option>{/each}
-    </select>
-    <select aria-label="Show" bind:value={only}>
-      <option value="all">All</option>
-      <option value="unbound">Unbound</option>
-      <option value="issues">Issues</option>
-    </select>
-    <span class="assign">
-      <button disabled={!editable} onclick={() => row && onassign(row)}>Assign</button>
-      <button bind:this={pickButton} disabled={!editable} aria-expanded={picking} onclick={() => (picking = !picking)}>Pick…</button>
-      {#if picking && row}
-        {@const r = row}
-        <KeyPicker
-          onpick={(k) => {
-            picking = false
-            onpick(r, k)
-          }}
-          onclose={() => (picking = false)}
-        />
-      {/if}
-    </span>
-    {#if mode === 'edit'}<small>Enter: assign a key</small>{/if}
-    {#if row && row.keys.length > 1}<small>Assign moves its first key</small>{/if}
-  </div>
-  <table>
-    <thead>
-      <tr><th scope="col">Action</th><th scope="col">Category</th><th scope="col">Default</th><th scope="col">New</th><th scope="col">Status</th></tr>
-    </thead>
-    <tbody>
-      {#each rows as r (r.context + r.command)}
-        <tr
-          tabindex="0"
-          aria-current={r === row ? 'true' : undefined}
-          class:current={r === row}
-          onclick={() => select(r)}
-          onkeydown={(e) => rowKey(e, r)}
-        >
-          <td>{r.label}</td>
-          <td><span class="dot" style:background={`var(--cat-${r.category})`}></span>{r.category}</td>
-          <td>{#each r.default_keys as k (k)}<kbd>{keyName(k)}</kbd>{/each}</td>
-          <td>{#each r.keys as k (k)}<kbd>{keyName(k)}</kbd>{/each}</td>
-          <td><span class="pill {r.status}">{STATUS[r.status] ?? r.status.toLowerCase()}</span></td>
-        </tr>
+{#snippet keys(ks: string[], fresh = false)}
+  <span class="row">{#each ks as k (k)}<kbd class="key" class:new={fresh}>{sidedName(k)}</kbd>{:else}<span class="muted">none</span>{/each}</span>
+{/snippet}
+
+<details class="card drawer" bind:open ontoggle={() => stored.set(open ? 'open' : 'closed')}>
+  <summary><Icon name="chevron" class="chev" />All actions <span class="badge">{vm.actions.length}</span></summary>
+  {#if open}
+    <div class="tools">
+      <label class="search"><Icon name="search" /><input class="input" type="search" placeholder="Search actions or keys" aria-label="Search actions" bind:value={text} /></label>
+      <span class="select">
+        <select aria-label="Category" bind:value={category}>
+          <option value={null}>All categories</option>
+          {#each CATEGORIES as c (c)}<option value={c}>{c[0].toUpperCase() + c.slice(1)}</option>{/each}
+        </select><Icon name="chevron" class="chev sm" />
+      </span>
+      <span class="select">
+        <select aria-label="Status" bind:value={only}>
+          <option value="all">Any status</option>
+          <option value="unbound">Without a key</option>
+          <option value="issues">Lost its key</option>
+        </select><Icon name="chevron" class="chev sm" />
+      </span>
+      {#if mode === 'edit'}<span class="small muted">Enter on a row: press its new key.</span>{/if}
+    </div>
+    <table class="table">
+      <thead><tr><th scope="col">Action</th><th scope="col">Category</th><th scope="col">In the game</th><th scope="col">Now</th><th></th></tr></thead>
+      {#each groups as g (g.context.id)}
+        <tbody>
+          {#if shown.length > 1}<tr class="group"><th colspan="5" scope="rowgroup">{oneTab ? g.context.label : g.name} <span class="badge">{g.rows.length}</span></th></tr>{/if}
+          {#each g.rows as r (r.command)}
+            <tr tabindex="0" aria-selected={r === row} onclick={() => select(r)} onkeydown={(e) => rowKey(e, r)}>
+              <td>{r.label}</td>
+              <td><span class="row"><span class="dot" style:--c="var(--cat-{r.category})"></span>{r.category}</span></td>
+              <td>{@render keys(r.default_keys)}</td>
+              <td>{@render keys(r.keys, r.status !== 'Unchanged')}</td>
+              <td>{#if r.status === 'Edited'}<span class="tag accent">your edit</span>{:else if r.status === 'InTray'}<span class="tag warn">without a key</span>{/if}</td>
+            </tr>
+          {/each}
+        </tbody>
       {:else}
-        <tr><td colspan="5" class="empty">No matching actions</td></tr>
+        <tbody><tr><td colspan="5" class="muted">No actions match.</td></tr></tbody>
       {/each}
-    </tbody>
-  </table>
+    </table>
+  {/if}
 </details>
 
 <style>
-  .drawer {
-    margin-top: 1rem;
-  }
-  summary {
-    cursor: pointer;
-    color: var(--muted);
-    font-size: 0.9rem;
-  }
-  .tools {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    margin: 0.5rem 0;
-  }
-  .assign {
-    position: relative;
-    display: inline-flex;
-    gap: 0.4rem;
-  }
-  small,
-  .empty {
-    color: var(--muted);
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.85rem;
-  }
-  th {
-    text-align: left;
-    color: var(--muted);
-    font-weight: normal;
-  }
-  th,
-  td {
-    padding: 0.25rem 0.5rem;
-    /* Not --cap: it equals --bg in High Contrast. */
-    border-bottom: 1px solid var(--muted);
-  }
-  tbody tr {
+  tbody tr[tabindex] {
     cursor: pointer;
   }
-  tr.current {
-    outline: 1px solid var(--accent);
-  }
-  .dot {
-    display: inline-block;
-    width: 0.6rem;
-    height: 0.6rem;
-    border-radius: 50%;
-    margin-right: 0.4rem;
-  }
-  kbd {
-    font: inherit;
-    background: var(--cap-unchanged);
-    border-radius: 3px;
-    padding: 0 0.3rem;
-    margin-right: 0.2rem;
-  }
-  .pill {
-    border: 1px solid var(--muted);
-    border-radius: 999px;
-    padding: 0 0.5rem;
-    font-size: 0.75rem;
-  }
-  .pill.InTray {
-    border-color: var(--danger);
-  }
-  .pill.Moved,
-  .pill.Edited {
-    border-color: var(--accent);
+  tbody tr:focus-visible {
+    outline-offset: -2px;
   }
 </style>

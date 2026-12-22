@@ -1,0 +1,101 @@
+/* Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm) */
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Profiles and the first launch. */
+.pf{display:flex;flex-direction:column;gap:var(--s4);margin-top:-8px}
+.pf-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3) var(--s2);min-height:calc(var(--h) + 16px);padding:8px 0;margin:0 0 -8px;position:sticky;top:calc(-1*var(--s5));z-index:6;background:var(--bg)}
+.pf-name{display:flex;align-items:center;gap:10px;margin-right:var(--s2);color:var(--muted)}
+.pf-name .input{width:220px}
+.pf-end{margin-left:auto;min-width:0;display:flex;align-items:center;gap:var(--s2)}
+.pf-state{display:inline-flex;align-items:center;gap:var(--s2);margin-right:var(--s2);font-size:var(--t-s);white-space:nowrap}
+.pf-state::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.pf-isdef{display:inline-flex;align-items:center;gap:var(--s2);height:var(--h);padding-right:var(--s2);white-space:nowrap}
+.pf-isdef svg.i{color:var(--accent);fill:currentColor}
+.pf-ro{display:flex;align-items:center;gap:10px;color:var(--muted)}
+.pf-ro b{color:var(--fg);font-size:var(--t-l);font-weight:600}
+.pf-state.bad{color:var(--danger-text)}.pf-state.bad::before{content:none}
+@media (max-width:1080px){.pf-bar{top:calc(-1*var(--s4))}.pf-name{margin-right:0}.pf-name .input{width:138px}.pf-bar .btn{padding:0 11px}.pf-state{margin-right:0}}
+
+/* Picker */
+.pick-wrap{position:relative;display:inline-flex}
+.picker{min-width:300px}.picker>svg.i:first-child{color:var(--muted)}
+.picker-pop{top:calc(100% + 6px);right:0;width:340px}
+.picker-pop small{display:block;font-size:var(--t-xs);line-height:1.3;color:var(--muted)}
+.gap20{width:20px;flex:none}
+.pop-item>svg.i.warnc{color:var(--warn)}
+
+/* Keyboard: the game page's caps, without categories. Paired = filled grey, not paired = outline. */
+.kbd-card{padding:var(--s4)}
+.kbd-card .fit{padding:3px 0 0}
+.kbd-card .cap{border-color:var(--panel);align-items:stretch;gap:0}
+.kbd-card .cap.empty{background:var(--panel)}
+.kbd-card .cap .mate{display:flex;align-items:center;gap:.2em;font-size:clamp(10px,calc(var(--u)*.92),14px);font-weight:400;opacity:.72;line-height:1.05;white-space:nowrap}
+.kbd-card .cap .mate svg.i{width:.85em;height:.85em;stroke-width:2.25;color:var(--muted)}
+.kbd-card .cap .mate.long{font-size:clamp(9px,calc(var(--u)*.8),13px);letter-spacing:-.01em}
+.kbd-card .cap.paired:not(.empty):hover{transform:none;box-shadow:var(--cap-depth)}
+.kbd-card .cap.lit:not(.empty),.kbd-card .cap.lit:not(.empty):hover{background:var(--accent);color:var(--accent-fg);transform:translateY(-3px) scale(1.05);box-shadow:none;z-index:3}
+.kbd-card .cap.lit .mate svg.i{color:inherit}
+.kbd-card .cap.picked{outline:2px solid var(--fg);outline-offset:0;z-index:4}
+.kbd-card .cap.from,.kbd-card .cap.from:hover{background:none;box-shadow:none;color:var(--muted);outline:2px dashed var(--accent);outline-offset:-4px;transform:none}
+.kbd-card .cap.onto .mate svg.i{color:var(--accent)}
+.kbd-card .cap.from .mate{visibility:hidden}
+.kbd-card .cap.onto,.kbd-card .cap.onto:hover{background:var(--accent-soft);color:var(--fg);outline:2px solid var(--accent);outline-offset:-2px;transform:translateY(-3px) scale(1.05);z-index:3}
+.kbd-card .cap.loses,.kbd-card .cap.loses:hover{background:none;outline:1.5px dashed var(--warn);outline-offset:-4px}
+.kbd-card .cap.loses .mate{color:var(--muted);text-decoration:line-through}
+.kbd-card .cap.skip,.kbd-card .cap.skip:hover{background:none;box-shadow:none;outline:1.5px dashed var(--warn);outline-offset:-4px}.kbd-card .cap.skip .mate{color:var(--muted)}
+.kbd-card .cap.show:not(.empty){background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.kbd-card .cap.show .mate svg.i{color:var(--accent)}
+.kbd-card .small .mate{gap:.12em}.kbd-card .small .mate.long svg.i{display:none}
+.kbd-card .cap.iso{background:none !important;box-shadow:none !important;outline-color:transparent}
+.kbd-card .cap .ent path{fill:var(--panel);stroke:var(--cap-unchanged);stroke-width:1;vector-effect:non-scaling-stroke}
+.kbd-card .cap .ent~*{position:relative}
+.kbd-card .cap.paired .ent path{fill:var(--cap-unchanged)}.kbd-card .cap.lit .ent path{fill:var(--accent);stroke:var(--accent)}
+.kbd-card .lines path{stroke-width:5;vector-effect:non-scaling-stroke}.kbd-card .lines path+path{stroke-width:2.5}
+
+.keyinfo.pfi{min-height:64px;padding:var(--s2) var(--s4)}
+.keyinfo.pfi .duo{display:flex;align-items:center;gap:var(--s3)}
+.keyinfo.pfi .duo .big{align-self:center;min-width:42px;height:42px}
+.keyinfo.pfi .duo svg.i{color:var(--muted)}
+.keyinfo.pfi .kb-of{margin-left:auto;color:var(--muted);font-size:var(--t-s);white-space:nowrap}
+
+/* Pairs as a list: rectangles, because they are keys; .chip stays for actions. */
+.pairs h2{font-size:var(--t-m);margin-bottom:var(--s3);display:flex;gap:var(--s2);align-items:center}
+.pairs ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--s2)}
+.pair{display:inline-flex;align-items:center;gap:var(--s2);height:30px;padding:0 10px;border:1px solid var(--control-line);border-radius:var(--radius-s);background:none;font-weight:550;white-space:nowrap;cursor:pointer}
+.pair svg.i{width:14px;height:14px;color:var(--muted)}
+.pair:hover,.pair.lit{background:var(--raise-hover);border-color:var(--accent)}
+.pair[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.pair.off{border-style:dashed;border-color:var(--warn)}.pair.off .why{color:var(--muted);font-weight:400;font-size:var(--t-s)}
+.pair.off svg.warnc{color:var(--warn);width:16px;height:16px}
+svg.i.ib{width:14px;height:14px;vertical-align:-2px}
+
+.broken{max-width:560px;margin:0 auto}.broken>svg.i{color:var(--warn)}
+.broken code{display:block;width:100%;padding:var(--s3) var(--s4);text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);font:13px/20px Consolas,ui-monospace,monospace;color:var(--fg)}
+
+/* Dialog: only for leaving with unsaved changes. A native <dialog> in the app. */
+.dialog.leave{width:min(460px,calc(100vw - 48px));padding:var(--s5)}
+.dialog.leave h2{font-size:18px;margin-bottom:var(--s2)}.dialog.leave p{color:var(--muted)}
+.dialog.leave .acts{display:flex;gap:var(--s2);margin-top:var(--s5)}.dialog.leave .acts :first-child{margin-right:auto}
+
+/* First launch */
+.fl{min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column;overflow:auto}
+.fl-top{display:flex;align-items:center;height:var(--bar-h);flex:none;padding:0 var(--s5)}
+.fl-top .brand{margin:0;padding:0}.fl-top .brand span{display:inline}
+.fl-top .fl-step{margin-left:auto;color:var(--muted);font-size:13px}
+.fl-body{flex:1;display:flex;flex-direction:column;justify-content:safe center;gap:28px;width:100%;max-width:920px;box-sizing:border-box;margin:0 auto;padding:16px 24px 48px}
+.fl h1{font-size:28px;line-height:36px;font-weight:650;margin:0 0 6px}
+.fl .lead{margin:0;color:var(--muted);font-size:15px;line-height:22px;max-width:64ch}
+.fl h3{margin-bottom:10px;color:var(--muted);font-size:var(--t-s)}
+.fl-foot{display:flex;align-items:center;gap:8px}
+.fl-foot .quiet{margin-left:-14px}
+.fl-foot .right{margin-left:auto;display:flex;gap:8px}
+.hero{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.hero .set{display:flex;gap:6px}
+.hero .key{width:44px;height:44px;font-size:18px}
+.hero .key.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.hero>svg{width:28px;height:28px;color:var(--muted)}
+.hero p{margin:0;color:var(--muted);font-size:14px}
+
+/* The key's own name leads; the partner is a note under it. */
+.kbd-card .cap:not(.empty) .lg{font-size:clamp(12px,calc(var(--u)*1.2),18px);font-weight:700}
+.kbd-card .cap.lit .mate{opacity:1}

@@ -3,122 +3,121 @@
 
 <script lang="ts">
   import type { Cap } from './bindings/Cap'
-  import type { KeyStatus } from './bindings/KeyStatus'
-  import CapView from './Cap.svelte'
-  import { pairPath } from './connectors'
+  import { link } from './connectors'
   import { createDrag, keyAt } from './drag'
-  import { sidedName } from './labels'
+  import EnterShape from './EnterShape.svelte'
+  import Icon from './Icon.svelte'
+  import { keyName, sidedName } from './labels'
   import { press } from './profile'
 
-  // A profile drawn on a keyboard: each paired key shows the swap icon and its partner; only the hovered, else the
-  // selected, key's pair gets a line. `scale` fixes the quarter-key size in px; without it the drawing
-  // fits its width. Read-only (no focus, no drag; hover still draws the line) when neither handler is
-  // given. With `onpair`, dragging a key onto another, or Enter/Space on a key while another is
-  // selected, pairs them.
+  // A profile on a keyboard: each paired key names its partner. The pair that is hovered (`lit`), else the
+  // selected key's, lights up with a line between them. Read only without `onselect`. With `onpair`,
+  // dragging a key onto another, or Enter/Space on one key and then on the other, pairs them.
   let {
     caps,
     pairs,
-    scale,
     selected = null,
+    lit = $bindable(null),
+    show = [],
+    drag = $bindable(null),
     onselect,
     onpair,
+    onlocked,
   }: {
     caps: Cap[]
     pairs: [string, string][]
-    scale?: number
     selected?: string | null
+    /** The hovered key, here or in the list of pairs. */
+    lit?: string | null
+    /** Keys to point out in a read-only drawing. */
+    show?: string[]
+    /** The pair a drop would make now. */
+    drag?: { from: string; to: string | null } | null
     onselect?: (key: string | null) => void
     onpair?: (a: string, b: string) => void
+    /** A drag in a profile that can't change. */
+    onlocked?: () => void
   } = $props()
 
-  let readOnly = $derived(!onselect && !onpair)
-  let hovered = $state<string | null>(null)
   let box = $state(0)
-  let width = $derived(Math.max(1, ...caps.map((c) => c.x + c.w)))
-  let height = $derived(Math.max(1, ...caps.map((c) => c.y + c.h)))
-  let u = $derived(scale ?? Math.max(9, Math.min(22, (box - 16) / width)))
-  let partners = $derived(new Map(pairs.flatMap(([a, b]) => [[a, b], [b, a]] as const)))
-  let lit = $derived(hovered && partners.has(hovered) ? hovered : selected)
-  let line = $derived(pairPath(caps, pairs, lit))
+  const width = $derived(Math.max(1, ...caps.map((c) => c.x + c.w)))
+  const height = $derived(Math.max(1, ...caps.map((c) => c.y + c.h)))
+  const u = $derived(Math.max(7, Math.min(22, box / width)))
+  const v = $derived(Math.max(u, Math.min(1.2 * u, 13)))
+  const partners = $derived(new Map(pairs.flatMap(([a, b]) => [[a, b], [b, a]] as const)))
+  const on = $derived(drag ? null : lit && partners.has(lit) ? lit : selected && partners.has(selected) ? selected : null)
+  const capOf = (key: string | null | undefined) => caps.find((c) => c.key === key)
+  const line = $derived(on ? link(capOf(on), capOf(partners.get(on))) : null)
+  const target = $derived(drag && drag.to !== drag.from ? drag.to : null)
+  const loses = $derived(drag && target ? [partners.get(drag.from), partners.get(target)].filter((k) => k !== drag?.from && k !== target) : [])
 
-  function shown(key: string) {
-    const mate = partners.get(key)
-    if (!mate) return []
-    const status: KeyStatus = 'Moved'
-    return [{ label: `${sidedName(key)} swaps with ${sidedName(mate)}`, context: '', short: sidedName(mate), category: 'movement', status, swap: true }]
-  }
-  function onkey(key: string) {
+  function onkey(e: KeyboardEvent, key: string) {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
     const r = press(selected, key, !!onpair)
     if ('pair' in r) onpair?.(...r.pair)
     else onselect?.(r.select)
   }
-
-  const drag = createDrag({
+  const dragger = createDrag({
     threshold: 4,
     hitTest: keyAt,
-    onDrop: (s, to) => s.kind === 'key' && onpair?.(s.key, to),
+    onDrop: (s, to) => (s.kind !== 'key' ? undefined : onpair ? onpair(s.key, to) : onlocked?.()),
     onClick: (s) => s.kind === 'key' && onselect?.(s.key),
+    onOver: (s, to) => (drag = s?.kind === 'key' && onpair ? { from: s.key, to } : null),
   })
 </script>
 
-<svelte:window onpointermove={drag.move} onpointerup={drag.up} onpointercancel={drag.cancel} />
+<svelte:window onpointermove={dragger.move} onpointerup={dragger.up} onpointercancel={dragger.cancel} onblur={dragger.cancel} onkeydown={(e) => e.key === 'Escape' && dragger.cancel()} />
 
-<div class="fit" bind:clientWidth={box} aria-hidden={readOnly || undefined}>
-  <div class="keyboard" style:--u="{u}px" style:width="calc({width} * var(--u))" style:height="calc({height} * var(--u))">
+<div class="fit" bind:clientWidth={box}>
+  <div
+    class="kb"
+    class:small={box < 900}
+    role={onselect ? 'group' : 'img'}
+    aria-label={onselect ? 'Keyboard' : 'The profile on your keyboard'}
+    style:--u="{u}px"
+    style:--v="{v}px"
+    style:width="{width * u}px"
+    style:height="{height * v}px"
+  >
     {#each caps as cap (cap.key)}
-      <CapView
-        {cap}
-        shown={shown(cap.key)}
-        mode="profile"
-        kv={undefined}
-        inert={false}
-        focusable={!readOnly}
-        raised={!!lit && (lit === cap.key || partners.get(lit) === cap.key)}
-        selected={cap.key === selected}
-        onselect={onkey}
-        onhover={(k) => (hovered = k)}
-        onpick={(e, s, label) => !readOnly && drag.down(e, s, label)}
-        oncontext={() => {}}
-      />
+      {@const mate = partners.get(cap.key)}
+      {@const named = target === cap.key ? drag?.from : mate}
+      {@const iso = cap.key === 'Enter' && cap.h === 8}
+      <!-- Read only: just a drawing, so no tab stops. -->
+      <svelte:element
+        this={onselect ? 'button' : 'span'}
+        role={onselect ? 'button' : 'presentation'}
+        class="cap"
+        class:paired={mate}
+        class:empty={!mate}
+        class:lit={on && (on === cap.key || partners.get(on) === cap.key)}
+        class:picked={selected === cap.key}
+        class:skip={mate && !capOf(mate)}
+        class:from={drag?.from === cap.key}
+        class:onto={target === cap.key}
+        class:loses={loses.includes(cap.key)}
+        class:show={show.includes(cap.key)}
+        class:iso
+        data-key={cap.key}
+        style:--x={cap.x}
+        style:--y={cap.y}
+        style:--w={cap.w}
+        style:--h={cap.h}
+        aria-label={onselect && sidedName(cap.key) + (mate ? `, swaps with ${sidedName(mate)}` : ', not paired')}
+        aria-pressed={onselect && selected === cap.key}
+        onpointerenter={() => (lit = cap.key)}
+        onpointerleave={() => (lit = null)}
+        onkeydown={(e: KeyboardEvent) => onselect && onkey(e, cap.key)}
+        onpointerdown={(e: PointerEvent) => onselect && e.button === 0 && dragger.down(e, { kind: 'key', key: cap.key, command: '', context: '' }, sidedName(cap.key))}
+      >
+        {#if iso}<EnterShape />{/if}
+        <span class="lg">{keyName(cap.key)}</span>
+        {#if named}<span class="mate" class:long={sidedName(named).length > 3}><Icon name="swap" />{sidedName(named)}</span>{/if}
+      </svelte:element>
     {/each}
-    {#if line}
-      <svg class="overlay" viewBox="0 0 {width} {height}" aria-hidden="true">
-        <path d={line.d} />
-        <circle cx={line.from.x} cy={line.from.y} r="0.6" />
-        <circle cx={line.to.x} cy={line.to.y} r="0.6" />
-      </svg>
-    {/if}
+    <svg class="lines" viewBox="0 0 {width} {height}" preserveAspectRatio="none" aria-hidden="true">
+      {#if line}<path d={line} /><path d={line} />{/if}
+    </svg>
   </div>
 </div>
-
-<style>
-  .fit {
-    width: 100%;
-    overflow-x: auto;
-    padding: 8px 8px 4px;
-    box-sizing: border-box;
-  }
-  .keyboard {
-    position: relative;
-  }
-  /* The game editor's connector style (Keyboard.svelte). */
-  .overlay {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    pointer-events: none;
-    z-index: 2;
-    filter: drop-shadow(var(--glow));
-  }
-  .overlay path {
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 0.45;
-    stroke-linecap: round;
-  }
-  .overlay circle {
-    fill: var(--accent);
-  }
-</style>

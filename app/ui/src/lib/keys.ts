@@ -8,12 +8,13 @@ import type { ActionRow } from './bindings/ActionRow'
 import type { Intent } from './bindings/Intent'
 import type { ViewModel } from './bindings/ViewModel'
 import { captureKey } from './capture'
-import { rowOf, type Selection } from './selection'
+import { keyOf, rowOf, type Selection } from './selection'
 import type { Mode } from './Shell.svelte'
 
 export type KeyState = {
-  /** The row Assign is capturing for, or null. */
+  /** The row a new key is asked for, or null; `from`: which of its keys moves. */
   capturing: ActionRow | null
+  from?: string | null
   /** A lone modifier pressed during capture: captured on its release if nothing follows it. */
   pending: string | null
   /** Codes pressed since capture began and not yet released; events are swallowed until empty. */
@@ -34,12 +35,12 @@ type KeyLike = { type: string; repeat?: boolean; code: string; key: string; ctrl
 // CS2 has no chords: a modifier is only ever bound on its own.
 const MODIFIER = /^(Shift|Control|Alt|Meta)(Left|Right)$/
 
-/** Assign moves the row's first key; an unbound row moves from nothing. */
-export const assign = (row: ActionRow, to: string): Intent => ({
+/** Moves `from`, else the row's first key; an action without a key moves from nothing. */
+export const assign = (row: ActionRow, to: string, from: string | null = row.keys[0] ?? null): Intent => ({
   kind: 'Move',
   context: row.context,
   command: row.command,
-  from: row.keys[0] ?? null,
+  from,
   to,
   swap: false,
 })
@@ -55,11 +56,11 @@ export function routeKey(s: KeyState, e: KeyLike): Routed {
   if (!s.vm || s.mode !== 'edit' || t?.closest?.('input, textarea, [contenteditable]')) return { prevent: false }
   if (e.key === 'Delete' && !e.ctrlKey && !s.pickerOpen) {
     // A focused cap clears everything on its own key, and only when it holds the selection; elsewhere
-    // (a drawer row) the selection's first key, for that action alone.
+    // (a drawer row, the strip) the key the selection is about, for that action alone.
     const r = rowOf(s.vm, s.selection)
     const focused = t?.dataset?.key
     if (!r?.keys.length || (focused && !r.keys.includes(focused))) return { prevent: false }
-    const key = focused ?? r.keys[0]
+    const key = focused ?? keyOf(s.vm, s.mode, s.selection)!
     const contexts = focused ? s.vm.keys.filter((k) => k.key === key).map((k) => k.context) : [r.context]
     return { intent: { kind: 'Clear', contexts, key }, prevent: true }
   }
@@ -75,7 +76,7 @@ function swallow(s: KeyState, e: KeyLike): Routed {
   const done = (intent: Intent, held: string[]): Routed => ({ intent, prevent: true, next: { capturing: null, pending: null, held } })
   if (e.type === 'keyup') {
     const held = s.held.filter((c) => c !== e.code)
-    if (row && s.pending === e.code) return done(assign(row, e.code), held)
+    if (row && s.pending === e.code) return done(assign(row, e.code, s.from ?? undefined), held)
     return { action: 'none', prevent: true, next: { capturing: row, pending: s.pending, held } }
   }
   // A repeat belongs to a key pressed before capture (Enter on Assign): never captured.
@@ -84,7 +85,7 @@ function swallow(s: KeyState, e: KeyLike): Routed {
   const c = row ? captureKey(e) : ({ kind: 'ignore' } as const)
   if (row && c.kind === 'key') {
     if (MODIFIER.test(c.key)) return { action: 'none', prevent: true, next: { capturing: row, pending: c.key, held } }
-    return done(assign(row, c.key), held)
+    return done(assign(row, c.key, s.from ?? undefined), held)
   }
   if (c.kind === 'cancel') return { action: 'cancel', prevent: true, next: { capturing: null, pending: null, held } }
   return { action: 'none', prevent: true, next: { capturing: row, pending: s.pending, held } }

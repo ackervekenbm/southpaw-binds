@@ -3,43 +3,30 @@
 
 <script lang="ts">
   import { capLabel } from './labels'
+  import { popup } from './popup'
 
   let { onpick, onclose }: { onpick: (key: string) => void; onclose: () => void } = $props()
 
-  // Escape is routed by the window (routeKey), which closes the picker through App.
-  // Keys the OS or the webview takes before capture mode sees them.
-  const KEYS = ['PrintScreen', 'MetaLeft', 'MetaRight', 'ContextMenu', 'Pause']
-  // Focus the first choice so the picker works from the keyboard.
-  const focusFirst = (el: HTMLElement) => el.querySelector('button')?.focus()
+  // Keys that Windows or the webview takes before the app sees them.
+  const KEYS: [string, string][] = [
+    ['PrintScreen', 'Print Screen'],
+    ['MetaLeft', 'Left Windows key'],
+    ['MetaRight', 'Right Windows key'],
+    ['ContextMenu', 'Menu key'],
+    ['Pause', 'Pause'],
+  ]
 </script>
 
-<div
-  class="picker"
-  role="dialog"
-  aria-label="Pick a key"
-  tabindex="-1"
-  use:focusFirst
->
-  {#each KEYS as k (k)}
-    <button onclick={() => onpick(k)}><kbd>{capLabel(k)}</kbd> {k}</button>
+<div class="pop" role="menu" aria-label="Pick a key" use:popup={onclose}>
+  <div class="pop-label">Keys Windows keeps to itself</div>
+  {#each KEYS as [k, name] (k)}
+    <button class="pop-item" role="menuitem" onclick={() => onpick(k)}><kbd class="key">{capLabel(k)}</kbd>{name}</button>
   {/each}
-  <button onclick={onclose}>Cancel</button>
 </div>
 
 <style>
-  .picker {
-    position: absolute;
-    z-index: 4;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    background: var(--panel);
-    border: 1px solid var(--accent);
-    border-radius: var(--radius);
-    box-shadow: var(--glow);
-    padding: 0.4rem;
-  }
-  button {
-    text-align: left;
+  .pop {
+    top: 38px;
+    right: 0;
   }
 </style>

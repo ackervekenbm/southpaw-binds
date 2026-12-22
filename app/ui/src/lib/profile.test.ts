@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { ProfileView } from './bindings/ProfileView'
-import { missingOnKeyboard, noticeText, pair, partnerOf, press, problems, unpair } from './profile'
+import { missingOnKeyboard, noticeText, pair, partnerOf, press, problems, sortPairs, unpair } from './profile'
 
 const p = (pairs: [string, string][], layout: ProfileView['layout'] = 'ISO'): ProfileView => ({ name: 'x', layout, pairs, notices: [] })
 
@@ -91,5 +91,17 @@ describe('noticeText', () => {
       pair: ['L Shift', 'O'],
       rest: 'was left out: L Shift is already paired with R Shift',
     })
+  })
+})
+
+describe('sortPairs', () => {
+  it('follows_the_keyboard_with_missing_keys_first', () => {
+    const cap = (key: string, x: number, y: number) => ({ key, x, y, w: 4, h: 4 })
+    const caps = [cap('KeyW', 10, 10), cap('KeyO', 38, 10), cap('KeyA', 7, 14), cap('KeyK', 35, 14), cap('Backquote', 0, 5)]
+    expect(sortPairs([['KeyK', 'KeyA'], ['KeyO', 'KeyW'], ['Backquote', 'IntlBackslash']], caps)).toEqual([
+      ['IntlBackslash', 'Backquote'],
+      ['KeyW', 'KeyO'],
+      ['KeyA', 'KeyK'],
+    ])
   })
 })

@@ -1,5 +1,7 @@
 id = "hll"
 name = "Hell Let Loose"
+code = "HLL"
+hue = 82
 engine = "ue4"
 accounts = "none"
 installed = "{local_appdata}/HLL/Saved/Config/WindowsNoEditor"

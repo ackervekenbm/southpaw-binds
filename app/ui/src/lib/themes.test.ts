@@ -20,6 +20,24 @@ const VARS = [
   '--glow',
   '--radius',
   '--font',
+  '--raise',
+  '--raise-hover',
+  '--line',
+  '--control-line',
+  '--hover-line',
+  '--accent-fg',
+  '--accent-hover',
+  '--accent-press',
+  '--accent-soft',
+  '--ok',
+  '--warn',
+  '--danger-line',
+  '--danger-text',
+  '--danger-soft',
+  '--shadow',
+  '--cap-depth',
+  '--radius-s',
+  '--radius-l',
   ...CATEGORIES.flatMap((c) => [`--cat-${c}`, `--cat-${c}-fg`]),
 ]
 const ids = Object.keys(THEMES) as ThemeId[]
@@ -55,7 +73,9 @@ describe('themes', () => {
     saveTheme(() => storage, 'high-contrast')
     expect(storage.setItem).toHaveBeenCalledWith('spb.theme', 'high-contrast')
     const setProperty = vi.fn()
-    applyTheme('neon', { style: { setProperty } } as unknown as HTMLElement)
+    const dataset: Record<string, string> = {}
+    applyTheme('neon', { style: { setProperty }, dataset } as unknown as HTMLElement)
+    expect(dataset.theme).toBe('neon')
     expect(setProperty).toHaveBeenCalledTimes(VARS.length)
     expect(setProperty).toHaveBeenCalledWith('--bg', THEMES.neon.vars['--bg'])
   })
@@ -65,6 +85,27 @@ describe('themes', () => {
       const v = THEMES[id].vars
       const pairs = [['--cap-fg', '--cap-unchanged'], ...CATEGORIES.map((c) => [`--cat-${c}-fg`, `--cat-${c}`])]
       for (const [fg, bg] of pairs) expect(contrast(v[fg], v[bg]), `${id} ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('control_contrast', () => {
+    const text = [
+      ...['--bg', '--panel', '--raise', '--raise-hover'].flatMap((bg) => [['--fg', bg], ['--muted', bg]]),
+      ...['--bg', '--panel', '--accent-soft'].map((bg) => ['--accent', bg]),
+      ...['--accent', '--accent-hover', '--accent-press'].map((bg) => ['--accent-fg', bg]),
+      ...['--ok', '--warn', '--danger-text'].map((fg) => [fg, '--panel']),
+      ['--danger-text', '--danger-soft'],
+    ]
+    const edges = ['--bg', '--panel', '--raise'].map((bg) => ['--control-line', bg])
+    // Some values are short (#000): `contrast` wants six digits.
+    const hex = (c: string) => (c.length === 4 ? '#' + [...c.slice(1)].map((x) => x + x).join('') : c)
+    for (const id of ids) {
+      const v = THEMES[id].vars
+      const check = (pairs: string[][], min: number) => {
+        for (const [a, b] of pairs) expect(contrast(hex(v[a]), hex(v[b])), `${id} ${a} on ${b}`).toBeGreaterThanOrEqual(min)
+      }
+      check(text, 4.5)
+      check(edges, 3)
     }
   })
 

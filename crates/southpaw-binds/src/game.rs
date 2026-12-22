@@ -121,6 +121,12 @@ pub struct ActionDef {
 pub struct GameDef {
     pub id: String,
     pub name: String,
+    /// Two to four letters: what players type for it, drawn on its cover when it has no picture.
+    #[serde(default)]
+    pub code: String,
+    /// The hue (0-359) of that cover.
+    #[serde(default)]
+    pub hue: u16,
     pub engine: String,
     pub accounts: Accounts,
     /// Path template whose existence means the game is installed.

@@ -1,0 +1,87 @@
+/* Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm) */
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* The keyboard and the game page. Keyboard.svelte sets --u and --v: a quarter key wide and high. */
+.fit { width: 100%; padding: 6px 0 2px; }
+.kb { position: relative; margin: 0 auto; }
+.cap { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--v)); width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--v)); padding: 3px 3px 4px; border: 2px solid var(--bg); border-radius: calc(var(--radius) + 1px); background: var(--cap-unchanged); box-shadow: var(--cap-depth); color: var(--cap-fg); display: flex; flex-direction: column; justify-content: space-between; text-align: left; font: inherit; overflow: hidden; user-select: none; cursor: grab; touch-action: none; transition: transform .12s ease-out; }
+.cap.empty { background: var(--cap); color: var(--muted); box-shadow: inset 0 0 0 1px var(--cap-unchanged); cursor: default; }
+.cap.filled { background: var(--fill); color: var(--ink); }
+.cap.moved { box-shadow: none; outline: 1.5px dashed var(--outline-default); outline-offset: -4px; }
+.cap .lg { font-size: clamp(10px, calc(var(--u) * .95), 14px); line-height: 1.1; white-space: nowrap; }
+.cap .sh { font-size: clamp(9.5px, calc(var(--u) * 1.04), 15px); font-weight: 650; line-height: 1.02; letter-spacing: -.01em; }
+.cap .sh.lng { font-size: clamp(9px, calc(var(--u) * .86), 14px); letter-spacing: -.045em; margin-right: -3px; }
+
+.cap .n { position: absolute; top: 3px; right: 4px; font-size: clamp(9.5px, calc(var(--u) * .85), 12px); font-weight: 700; line-height: 1.1; background: inherit; }
+.cap .n.low { top: calc(6px + clamp(10px, calc(var(--u) * .95), 14px)); }
+.cap .n svg.i { width: 11px; height: 11px; stroke-width: 2.5; vertical-align: -1px; }
+.cap.up, .cap.sel { transform: translateY(-3px) scale(1.05); box-shadow: var(--cap-depth), var(--glow); z-index: 2; }
+.cap.empty:hover { box-shadow: inset 0 0 0 1px var(--hover-line); color: var(--fg); }
+.cap.empty.up { box-shadow: var(--glow); }
+.cap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; z-index: 3; }
+.cap.drop { box-shadow: var(--glow); outline: 2px dashed var(--accent); outline-offset: -5px; z-index: 2; }
+.cap.dragging { opacity: .45; }
+/* ISO Enter is one SVG path (Cap.svelte), so it has no seam. The button's box keeps the hit area and the text. */
+.cap.iso, .cap.iso.empty { overflow: visible; background: none; box-shadow: none; }
+.cap .ent { position: absolute; left: calc(-1 * var(--u) - 2px); top: -2px; width: calc(6 * var(--u)); height: calc(8 * var(--v)); }
+.cap .ent path { fill: var(--cap-unchanged); stroke: none; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.cap:where(.filled) .ent path { fill: var(--fill); }
+.cap:where(.empty) .ent path { fill: var(--cap); stroke: var(--cap-unchanged); }
+.cap:where(.moved) .ent path { stroke: var(--outline-default); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.cap .ent ~ * { position: relative; }
+.cap .ent ~ .n { position: absolute; background: none; }
+.cap.iso.moved { outline: none; }
+.cap.iso:is(.up, .sel, .drop) { box-shadow: none; outline: none; filter: drop-shadow(1px 0 0 var(--bg)) drop-shadow(-1px 0 0 var(--bg)) drop-shadow(0 1px 0 var(--bg)) drop-shadow(0 -1px 0 var(--bg)) drop-shadow(2px 0 0 var(--accent)) drop-shadow(-2px 0 0 var(--accent)) drop-shadow(0 2px 0 var(--accent)) drop-shadow(0 -2px 0 var(--accent)); }
+.lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 4; }
+.lines path { vector-effect: non-scaling-stroke; fill: none; stroke: var(--bg); stroke-width: 5; stroke-linecap: round; }
+.lines path + path { stroke: var(--accent); stroke-width: 2.5; }
+.keys-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: var(--t-xs); color: var(--muted); }
+.keys-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.keys-legend i { width: 11px; height: 11px; border-radius: 3px; background: var(--c); }
+.keys-legend i.same { background: var(--cap-unchanged); }
+.keys-legend i.away { background: none; border: 1.5px dashed var(--outline-default); }
+
+/* ---------- Game page ---------- */
+.editor { display: flex; flex-direction: column; gap: var(--s3); margin-top: -8px; }
+.facts { display: flex; align-items: stretch; gap: var(--s2); }
+.fact { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; height: 48px; padding: 0 12px; border: 1px solid var(--control-line); border-radius: var(--radius); background: var(--raise); text-align: left; cursor: pointer; }
+.fact > svg.i:first-child { color: var(--muted); }
+.fact .t { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.fact .t small { font-size: var(--t-xs); color: var(--muted); }
+.fact .t b { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fact .chev { margin-left: 6px; color: var(--muted); }
+button.fact:hover { background: var(--raise-hover); border-color: var(--hover-line); }
+button.fact[aria-expanded='true'] { border-color: var(--accent); background: var(--raise-hover); }
+button.fact[aria-expanded='true'] .chev { transform: rotate(180deg); color: var(--accent); }
+.fact:disabled { opacity: .6; pointer-events: none; }
+.fact.plain { border-color: transparent; background: none; cursor: default; }
+.situations { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-height: 30px; font-size: var(--t-s); color: var(--muted); }
+.situations .chip { color: var(--fg); } .situations .chip[aria-pressed='true'] { color: var(--accent); }
+.keyinfo { display: flex; align-items: center; gap: var(--s4); min-height: 72px; padding: var(--s3) var(--s4); }
+.keyinfo .big { display: flex; align-items: center; justify-content: center; align-self: flex-start; min-width: 46px; height: 46px; padding: 0 10px; border: 1px solid var(--accent); border-bottom-width: 4px; border-radius: 7px; font-size: 18px; font-weight: 650; color: var(--accent); background: var(--raise); }
+.keyinfo .what { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.keyinfo .line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.keyinfo.capture { border-color: var(--accent); background: var(--accent-soft); }
+.keyinfo .split .btn.sm:last-child { width: 26px; }
+/* Stays in view while the list below scrolls: it holds the buttons for the chosen action. */
+.keyinfo { position: sticky; top: -8px; z-index: 5; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.nokey { display: flex; align-items: center; gap: var(--s3); }
+.nokey h3 { white-space: nowrap; }
+.drawer > summary, .drawer .head { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 var(--s4); cursor: pointer; list-style: none; font-weight: 600; border-radius: var(--radius-l); }
+.drawer > summary::-webkit-details-marker { display: none; }
+.drawer > summary:hover { background: var(--raise-hover); }
+.drawer > summary .chev { transform: rotate(-90deg); transition: transform .12s; color: var(--muted); }
+.drawer[open] > summary .chev { transform: none; }
+.drawer .tools { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s4) var(--s3); }
+.drawer .tools .search { width: 260px; }
+.drawer .table td { height: 38px; padding-block: 4px; }
+@media (max-width: 1240px) {
+  .bar-tools .btn .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bar-tools .btn.collapses { width: var(--h); padding: 0; }
+}
+@media (max-width: 1080px) {
+  .fact { padding: 0 10px; } .fact > svg.i:first-child { display: none; } .facts .btn .lbl { display: none; } .facts .btn { width: var(--h); padding: 0; }
+  .editor { gap: 10px; margin-top: -4px; }
+  .drawer .tools { flex-wrap: wrap; }
+}

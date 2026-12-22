@@ -4,25 +4,18 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { deleteProfile, duplicateProfile, getProfile, layoutCaps, listProfiles, saveProfile, setDefaultProfile } from './api'
+  import Banner from './Banner.svelte'
   import type { Cap } from './bindings/Cap'
   import type { ProfileSummary } from './bindings/ProfileSummary'
   import type { ProfileView } from './bindings/ProfileView'
-  import type { ViewModel } from './bindings/ViewModel'
+  import Icon from './Icon.svelte'
   import { sidedName } from './labels'
-  import { missingOnKeyboard, noticeText, pair, partnerOf, problems, unpair } from './profile'
+  import Page from './Page.svelte'
+  import { popup } from './popup'
+  import { missingOnKeyboard, noticeText, pair, partnerOf, problems, sortPairs, unpair } from './profile'
   import ProfileKeyboard from './ProfileKeyboard.svelte'
-  import SwapIcon from './SwapIcon.svelte'
 
-  // `onview`: the open game's new view, when a change rebuilt it.
-  // `dirty`: unsaved edits, for the sidebar's "Discard unsaved profile changes?".
-  // `onsetup`: opened from the first launch's Adjust; "← Back to setup" and a Save return there.
-  let {
-    onview,
-    dirty = $bindable(false),
-    onsetup = null,
-  }: { onview: (v: ViewModel) => void; dirty?: boolean; onsetup?: (() => void) | null } = $props()
-  // "← Back to setup" with unsaved edits asks first, as the (hidden) sidebar would.
-  let leaving = $state(false)
+  let { error = $bindable(null) }: { error?: string | null } = $props()
 
   let list = $state<ProfileSummary[]>([])
   let slug = $state<string | null>(null)
@@ -30,300 +23,297 @@
   let saved = $state<ProfileView | null>(null)
   let doc = $state<ProfileView | null>(null)
   let caps = $state<Cap[]>([])
-  let source = $state<string | null>(null)
-  let error = $state<string | null>(null)
+  let selected = $state<string | null>(null)
+  let lit = $state<string | null>(null)
+  let drag = $state<{ from: string; to: string | null } | null>(null)
+  let open = $state(false)
   let deleting = $state(false)
-  let deleteTimer: ReturnType<typeof setTimeout> | undefined
-  $effect(() => () => clearTimeout(deleteTimer))
+  let locked = $state(false)
+  let busy = $state(false)
+  let field = $state<HTMLInputElement>()
 
   const clone = (p: ProfileView): ProfileView => JSON.parse(JSON.stringify(p))
-  let current = $derived(list.find((p) => p.slug === slug))
-  let ro = $derived(!current || current.builtin)
-  $effect(() => {
-    dirty = !!doc && !!saved && JSON.stringify(doc) !== JSON.stringify(saved)
+  const current = $derived(list.find((p) => p.slug === slug))
+  const ro = $derived(!current || current.builtin)
+  const dirty = $derived(!!doc && !!saved && JSON.stringify(doc) !== JSON.stringify(saved))
+  const nameless = $derived(!!doc && problems(doc).length > 0)
+  const mate = $derived(doc && selected ? partnerOf(doc, selected) : null)
+  // Pairs with a key the player's keyboard lacks: valid, but games skip them.
+  const missing = $derived(doc ? missingOnKeyboard(doc, doc.layout) : [])
+  const sorted = $derived(doc ? sortPairs(doc.pairs, caps) : [])
+  const target = $derived(drag && drag.to !== drag.from ? drag.to : null)
+  const losing = $derived.by(() => {
+    if (!doc || !drag || !target) return []
+    const [a, b] = [partnerOf(doc, drag.from), partnerOf(doc, target)]
+    return [a, b].filter((k): k is string => !!k && k !== drag?.from && k !== target)
   })
-  let issues = $derived(doc ? problems(doc) : [])
-  let mate = $derived(doc && source ? partnerOf(doc, source) : null)
-  // Pairs with a key the player's keyboard lacks: valid, but not drawn, so listed with a warning.
-  let missing = $derived(doc ? missingOnKeyboard(doc, doc.layout) : [])
-  let offKeyboard = $derived(doc?.pairs.filter((p) => p.some((k) => missing.includes(k))) ?? [])
 
   async function guard(f: () => Promise<void>) {
+    if (busy) return false
+    ;[busy, error] = [true, null]
     try {
-      error = null
       await f()
+      return true
     } catch (e) {
       error = String(e)
+      return false
+    } finally {
+      busy = false
     }
   }
-  // Selected even when it fails to load (the error shows), so a broken profile can still be deleted.
-  async function select(s: string) {
-    ;[slug, saved, doc, source, deleting] = [s, null, null, null, false]
-    const p = await getProfile(s)
-    ;[saved, doc] = [p, clone(p)]
+  // Selected even when it fails to load (the page says so), so a broken profile can still be deleted.
+  async function load(s: string) {
+    const summary = list.find((p) => p.slug === s)
+    const p = summary?.error ? null : await getProfile(s)
+    if (p) caps = await layoutCaps(p.layout)
+    ;[slug, saved, doc, selected, deleting] = [s, p, p && clone(p), null, false]
   }
   async function reload(s?: string) {
     list = await listProfiles()
-    await select(s ?? (list.find((p) => p.default) ?? list[0]).slug)
+    await load(s ?? (list.find((p) => p.default) ?? list[0]).slug)
   }
-  onMount(() => guard(() => reload()))
+  onMount(() => void guard(() => reload()))
 
-  $effect(() => {
-    const layout = doc?.layout
-    if (layout) layoutCaps(layout).then((c) => (caps = c), (e) => (error = String(e)))
-  })
-
-  // A drop or Enter pairs `from` with `to`; both keys now show each other.
-  function setPair(from: string, to: string) {
+  function setPair(a: string, b: string) {
     if (!doc || ro) return
-    doc = pair(doc, from, to)
-    // Let go: a selection kept after pairing would make the next Enter re-pair it.
-    source = null
+    doc = pair(doc, a, b)
+    // Let go: a selection kept after pairing would make the next Enter pair it again.
+    selected = null
   }
-
   async function save() {
-    if (!slug || !doc) return
+    if (!slug || !doc || nameless) return false
     const s = slug
     const edit = $state.snapshot(doc) as ProfileView
-    await guard(async () => {
-      const v = await saveProfile(s, edit)
-      // Saved in the new shape: the conversion notices no longer apply. `doc` keeps edits made meanwhile.
+    return guard(async () => {
+      await saveProfile(s, edit)
+      // Saved in the new shape: the notes no longer apply. `doc` keeps edits made meanwhile.
       saved = clone({ ...edit, notices: [] })
       if (doc) doc.notices = []
       list = await listProfiles()
-      if (v) onview(v)
-      onsetup?.()
     })
   }
   function revert() {
     if (saved) doc = clone(saved)
-    source = null
+    selected = null
   }
   const duplicate = () =>
     guard(async () => {
-      if (current) await reload(await duplicateProfile(current.slug, `${current.name} copy`))
+      if (!current) return
+      await reload(await duplicateProfile(current.slug, `${current.name} copy`))
+      setTimeout(() => field?.select())
     })
-  // Delete turns into "Confirm delete" for 4 s; the second click deletes.
-  function remove() {
-    clearTimeout(deleteTimer)
-    if (!deleting) {
-      deleting = true
-      deleteTimer = setTimeout(() => (deleting = false), 4000)
-      return
-    }
-    deleting = false
-    if (slug) {
-      const s = slug
-      guard(async () => {
-        await deleteProfile(s)
-        await reload()
-      })
-    }
-  }
+  const remove = () =>
+    guard(async () => {
+      if (!slug) return
+      await deleteProfile(slug)
+      await reload()
+    })
   const makeDefault = () =>
     guard(async () => {
       if (!slug) return
-      const v = await setDefaultProfile(slug)
+      await setDefaultProfile(slug)
       list = await listProfiles()
-      if (v) onview(v)
     })
+  function lock() {
+    locked = true
+    setTimeout(() => (locked = false), 600)
+  }
 
+  // Leaving with unsaved changes asks first.
+  let leaving = $state<(() => void) | null>(null)
+  /** Runs `then` at once, or after the player saved or discarded their changes. */
+  export function leave(then: () => void) {
+    if (dirty) leaving = then
+    else then()
+  }
+  function go() {
+    const then = leaving
+    leaving = null
+    then?.()
+  }
+  const modal = (el: HTMLDialogElement) => el.showModal()
+  const focus = (el: HTMLElement) => el.focus()
 </script>
 
-{#if onsetup}
-  <div class="setup">
-    {#if leaving}
-      <span role="alertdialog" aria-label="Unsaved profile changes">Discard unsaved profile changes?</span>
-      <button class="confirm" onclick={() => ((dirty = false), onsetup?.())}>Discard</button>
-      <button onclick={() => (leaving = false)}>Stay</button>
-    {:else}
-      <button class="link" onclick={() => (dirty ? (leaving = true) : onsetup?.())}>← Back to setup</button>
-    {/if}
-  </div>
-{/if}
-{#if error}<p class="error" role="alert">{error}</p>{/if}
-<div class="top">
-  <ul class="list" aria-label="Profiles">
-    {#each list as p (p.slug)}
-      <li>
-        <button aria-current={p.slug === slug ? 'true' : undefined} disabled={dirty && p.slug !== slug} title={p.error ?? undefined} onclick={() => guard(() => select(p.slug))}>
-          {p.name}
-          {#if p.builtin}<span class="tag">built-in</span>{/if}
-          {#if p.default}<span class="tag">default</span>{/if}
-          {#if p.error}<span class="bad">⚠</span>{/if}
+<svelte:window onkeydown={(e) => e.key === 'Escape' && (deleting = false)} />
+
+{#snippet star()}<span class="tag accent"><Icon name="star" />Default</span>{/snippet}
+{#snippet isDefault()}<span class="pf-isdef" title="Setting up a game starts with this one"><Icon name="star" />Default for new games</span>{/snippet}
+{#snippet askDelete()}
+  <span class="confirm" role="alertdialog" aria-label="Delete {current?.name}?"><span class="long-name">Delete {current?.name}?</span> You can't undo this.</span>
+  <button class="btn" use:focus onclick={() => (deleting = false)}>Cancel</button>
+  <button class="btn danger solid" disabled={busy} onclick={remove}><Icon name="trash" />Delete</button>
+{/snippet}
+{#snippet two(a: string, b: string)}
+  <span class="duo"><span class="big">{sidedName(a)}</span><Icon name="swap" /><span class="big">{sidedName(b)}</span></span>
+{/snippet}
+
+<Page title="Profiles" bind:error>
+  {#snippet tools()}
+    {#if current}
+      <span class="pick-wrap">
+        <button class="dropdown picker" aria-haspopup="listbox" aria-expanded={open} onclick={() => (open = !open)}>
+          <Icon name="profiles" /><span class="lab">Profile</span><span class="val">{current.name}</span>
+          {#if current.default}{@render star()}{/if}<Icon name="chevron" class="chev" />
         </button>
-      </li>
-    {/each}
-  </ul>
-  {#if current}
-    <div class="actions">
-      <button disabled={dirty || !!current.error} onclick={duplicate}>Duplicate</button>
-      <button class:confirm={deleting} disabled={dirty || current.builtin || current.default || current.active} onclick={remove}>
-        {deleting ? 'Confirm delete' : 'Delete'}
-      </button>
-      <button disabled={dirty || current.default || !!current.error} onclick={makeDefault}>Make default</button>
-      {#if dirty}<span class="hint">Save or revert first.</span>{/if}
+        {#if open}
+          <div class="pop picker-pop" use:popup={() => (open = false)}>
+            <div class="options" role="listbox" aria-label="Profile">
+              {#each list as p (p.slug)}
+                <button
+                  class="pop-item"
+                  role="option"
+                  aria-selected={p.slug === slug}
+                  onclick={() => {
+                    open = false
+                    if (p.slug !== slug) leave(() => guard(() => load(p.slug)))
+                  }}
+                >
+                  {#if p.slug === slug}<Icon name="check" />{:else if p.error}<Icon name="warn" class="warnc" />{:else}<span class="gap20"></span>{/if}
+                  <span class="grow">{p.name}{#if p.error}<small>Can't be opened</small>{/if}</span>
+                  {#if p.builtin}<span class="tag">Built-in</span>{/if}
+                  {#if p.default}{@render star()}{/if}
+                </button>
+              {/each}
+            </div>
+            <div class="pop-sep"></div>
+            <p class="pop-label">To make a new one, open a profile and press Duplicate.</p>
+          </div>
+        {/if}
+      </span>
+    {/if}
+  {/snippet}
+
+  {#if current?.error}
+    <div class="empty-page broken">
+      <Icon name="warn" />
+      <h2>{current.name} can't be opened</h2>
+      <p>Its file is damaged, so it can't be shown or changed. Games you already set up keep their keys.</p>
+      <code>{current.error}</code>
+      {#if deleting}<div class="row">{@render askDelete()}</div>
+      {:else}<button class="btn" disabled={current.default} title={current.default ? 'This is your default profile. Make another one the default first.' : undefined} onclick={() => (deleting = true)}><Icon name="trash" />Delete</button>{/if}
     </div>
-  {/if}
-</div>
-{#if current?.error}<p class="bad">{current.error}</p>{/if}
-  {#if doc}
-    <section class="editor" aria-label="Profile editor">
-      <div class="bar">
+  {:else if doc && current}
+    <div class="pf">
+      <div class="pf-bar">
         {#if ro}
-          <span class="hint">The built-in profile is read-only.</span>
-          <button class="primary" onclick={duplicate}>Duplicate to edit</button>
+          <p class="pf-ro"><b>{current.name}</b><span class="tag">Built-in</span><span>It can't be changed. Duplicate it to make your own.</span></p>
+          <div class="pf-end">
+            {#if current.default}{@render isDefault()}{:else}<button class="btn" disabled={busy} onclick={makeDefault}><Icon name="star" />Make default</button>{/if}
+            <button class="btn primary" class:locked disabled={busy} onclick={duplicate}><Icon name="copy" />Duplicate</button>
+          </div>
         {:else}
-          <label>Name <input class="name" bind:value={doc.name} /></label>
-          <button disabled={!dirty} onclick={revert}>Revert</button>
-          <button class="primary" disabled={!dirty || issues.length > 0} onclick={save}>Save</button>
+          {@const off = dirty ? 'Save or revert first' : undefined}
+          <label class="pf-name"><span>Name</span><input class="input" maxlength="64" aria-invalid={nameless} disabled={deleting} bind:this={field} bind:value={doc.name} /></label>
+          {#if deleting}{@render askDelete()}
+          {:else}
+            {#if current.default}{@render isDefault()}{:else}<button class="btn" disabled={busy || dirty} title={off ?? 'Setting up a game starts with this one'} onclick={makeDefault}><Icon name="star" />Make default</button>{/if}
+            <button class="btn" disabled={busy || dirty} title={off} onclick={duplicate}><Icon name="copy" />Duplicate</button>
+            <button class="btn" disabled={busy || dirty || current.default} title={off ?? (current.default ? 'This is your default profile. Make another one the default first.' : undefined)} onclick={() => (deleting = true)}><Icon name="trash" />Delete</button>
+            <div class="pf-end">
+              {#if nameless}<span class="pf-state bad" role="alert">Needs a name</span>{:else if dirty}<span class="pf-state" role="status">Not saved</span>{/if}
+              <button class="btn" disabled={!dirty} onclick={revert}>Revert</button>
+              <button class="btn primary" disabled={busy || nameless || !(dirty || doc.notices.length)} onclick={save}>Save</button>
+            </div>
+          {/if}
         {/if}
       </div>
-      {#if issues.length}
-        <ul class="issues" role="alert">
-          {#each issues as m (m)}<li>{m}</li>{/each}
-        </ul>
-      {/if}
 
       {#if doc.notices.length}
-        <ul class="notices" aria-label="Changes from the older profile format" role="status">
+        <Banner>
+          <b>{doc.notices.length === 1 ? 'One pair was left out.' : `${doc.notices.length} pairs were left out.`}</b>
           {#each doc.notices.map(noticeText) as m, i (i)}
-            <li><strong>Note:</strong> {m.pair[0]} <SwapIcon /> {m.pair[1]} {m.rest}</li>
+            <div>{m.pair[0]} <Icon name="swap" class="ib" /> {m.pair[1]} {m.rest}.</div>
           {/each}
-        </ul>
-      {/if}
-      <ProfileKeyboard {caps} pairs={doc.pairs} selected={source} onselect={(k) => (source = k)} onpair={ro ? undefined : setPair} />
-      <p class="hint">Drawn on your keyboard ({doc.layout}). Change it on Home.</p>
-      {#if offKeyboard.length}
-        <ul class="off" aria-label="Pairs not on your keyboard">
-          {#each offKeyboard as p (p[0])}
-            <li>
-              <button class="link" onclick={() => (source = p[0])}>{sidedName(p[0])} <SwapIcon /> {sidedName(p[1])}</button>
-              <span class="bad">⚠ Not on your keyboard: {p.filter((k) => missing.includes(k)).map(sidedName).join(', ')}</span>
-            </li>
-          {/each}
-        </ul>
+          <div class="small muted">Save to keep it like this and hide this note.</div>
+        </Banner>
       {/if}
 
-      <div class="panels">
-        <section class="panel" aria-label="Selected key">
-          {#if !source}
-            <p class="hint">Click a key to see its pair.{ro ? '' : ' Drag a key onto another key to pair them, or press Enter on one key, then on the other.'}</p>
-          {:else if mate}
-            <h2>{sidedName(source)} <SwapIcon /> {sidedName(mate)}</h2>
-            <div class="actions">
-              <button disabled={ro} onclick={() => doc && source && (doc = unpair(doc, source))}>Unpair</button>
-            </div>
-          {:else}
-            <h2>{sidedName(source)}</h2>
-            <p class="hint">Not paired. Drag it onto another key to pair them.</p>
-          {/if}
-        </section>
+      <div class="card kbd-card">
+        <ProfileKeyboard {caps} pairs={doc.pairs} {selected} bind:lit bind:drag onselect={(k) => (selected = k)} onpair={ro ? undefined : setPair} onlocked={lock} />
       </div>
-    </section>
+
+      <div class="card keyinfo pfi" aria-live="polite">
+        {#if drag && target}
+          {@render two(drag.from, target)}
+          <p>
+            {#if partnerOf(doc, drag.from) === target}They are a pair already.
+            {:else}Let go to pair {sidedName(drag.from)} with {sidedName(target)}.{#if losing.length}{' '}{losing.map(sidedName).join(' and ')} will be unpaired.{/if}{/if}
+          </p>
+        {:else if !selected}
+          <p>{ro ? '' : 'Drag a key onto another key to pair them. '}Click a key to see its pair.</p>
+        {:else if mate}
+          {@render two(selected, mate)}
+          {#if !ro}<button class="btn" onclick={() => doc && selected && (doc = unpair(doc, selected))}>Unpair</button>{/if}
+          {#if missing.includes(selected) || missing.includes(mate)}<p>Your keyboard doesn't have the {sidedName(missing.includes(mate) ? mate : selected)} key by left Shift, so games skip this pair.</p>
+          {:else if !ro}<p>Or drag {sidedName(selected)} onto another key.</p>{/if}
+        {:else}
+          <span class="duo"><span class="big">{sidedName(selected)}</span></span>
+          <p>Not paired.{ro ? '' : ' Drag it onto another key, or press Enter on one.'}</p>
+        {/if}
+        <span class="kb-of">Drawn on your {doc.layout} keyboard</span>
+      </div>
+
+      <section class="pairs">
+        <h2>Pairs <span class="badge">{doc.pairs.length}</span></h2>
+        {#if sorted.length}
+          <ul>
+            {#each sorted as [a, b] (a)}
+              {@const gone = [a, b].find((k) => missing.includes(k))}
+              {@const on = selected === a || selected === b}
+              <li>
+                <button class="pair" class:off={gone} class:lit={!on && (lit === a || lit === b)} aria-pressed={on} onpointerenter={() => (lit = a)} onpointerleave={() => (lit = null)} onclick={() => (selected = on ? null : a)}>
+                  {#if gone}<Icon name="warn" class="warnc" />{sidedName(gone === a ? b : a)} <Icon name="swap" /> {sidedName(gone)}<span class="why">the key by left Shift, not on your keyboard</span>
+                  {:else}{sidedName(a)} <Icon name="swap" /> {sidedName(b)}{/if}
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {:else}<p class="muted">No pairs yet.{ro ? '' : ' Drag a key onto another key.'}</p>{/if}
+      </section>
+    </div>
   {/if}
+</Page>
+
+{#if leaving}
+  <dialog class="dialog leave" aria-labelledby="leave-title" use:modal onclose={() => (leaving = null)}>
+    <h2 id="leave-title">Save your changes to {saved?.name}?</h2>
+    <p>If you leave without saving, your changes are lost.</p>
+    <div class="acts">
+      <button
+        class="btn danger"
+        onclick={() => {
+          revert()
+          go()
+        }}>Discard changes</button
+      >
+      <button class="btn" onclick={() => (leaving = null)}>Keep editing</button>
+      <button
+        class="btn primary"
+        use:focus
+        disabled={busy || nameless}
+        onclick={async () => {
+          // A refused save stays here and says why.
+          if (await save()) go()
+          else leaving = null
+        }}>Save</button
+      >
+    </div>
+  </dialog>
+{/if}
 
 <style>
-  /* The profiles as a row of chips above the editor, so the keyboard gets the full width. */
-  .top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1.5rem;
-    margin-bottom: 1rem;
+  .options {
+    max-height: 60vh;
+    overflow: auto;
   }
-  .list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
+  .long-name {
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .list button {
-    display: flex;
-    align-items: center;
-    gap: 0.3rem;
-  }
-  .list button[aria-current] {
-    border-color: var(--accent);
-  }
-  .tag {
-    font-size: 0.7rem;
-    color: var(--accent);
-    border: 1px solid var(--accent);
-    border-radius: 999px;
-    padding: 0 0.45rem;
-  }
-  .actions,
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .bar {
-    margin-bottom: 0.5rem;
-  }
-  .name {
-    min-width: 12rem;
-  }
-  .bar .hint {
-    margin-right: auto;
-  }
-  .hint {
-    color: var(--muted);
-    font-size: 0.85rem;
-  }
-  .bad,
-  .error,
-  .issues {
-    color: var(--danger);
-  }
-  .bad {
-    font-size: 0.75rem;
-  }
-  .issues {
-    margin: 0 0 0.5rem;
-  }
-  .confirm {
-    background: var(--danger);
-  }
-  .setup {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.75rem;
-  }
-  .primary:not(:disabled) {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  .notices {
-    margin: 0 0 0.5rem;
-    color: var(--muted);
-    font-size: 0.85rem;
-  }
-  .off {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .panels {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-    align-items: start;
-    gap: 1rem;
-    margin-top: 1rem;
-  }
-  .panel {
-    background: var(--panel);
-    border: 1px solid var(--muted);
-    border-radius: var(--radius);
-    padding: 0.75rem 1rem;
-  }
-  h2 {
-    font-size: 1rem;
-    margin: 0 0 0.4rem;
+  .locked {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
   }
 </style>

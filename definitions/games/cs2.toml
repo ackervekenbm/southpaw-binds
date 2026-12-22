@@ -1,5 +1,7 @@
 id = "cs2"
 name = "Counter-Strike 2"
+code = "CS2"
+hue = 32
 engine = "source2"
 accounts = "steam"
 installed = "{steam_app_dir}"

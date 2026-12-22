@@ -1,0 +1,12 @@
+/* Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm) */
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Colours, radius, font and shadows come from lib/themes.ts, set on <html> by main.ts. */
+/* Imported first: controls.css narrows the menu in a small window. */
+:root {
+  color-scheme: dark;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --t-xs: 12px; --t-s: 13px; --t-m: 14px; --t-l: 16px; --t-xl: 20px;
+  --h: 36px; --h-s: 28px;      /* control heights */
+  --menu-w: 200px; --bar-h: 60px;
+}

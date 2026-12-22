@@ -1,9 +1,10 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! User profiles in `<data>/profiles/<slug>.toml`, and the active profile per game and account in
-//! `<data>/games/<game>/<account>/profile.txt` (a slug, or [`BUILTIN`]).
+//! User profiles in `<data>/profiles/<slug>.toml`. A game copies a profile's pairs when it is set
+//! up (`Overrides::pairs`), so nothing done to a profile changes a game afterwards.
 
+use crate::editor::{store, Start};
 use crate::keys::{KeyId, Layout};
 pub use crate::profile::ProfileNotice;
 use crate::profile::{Loaded, Profile, ProfileError};
@@ -22,8 +23,6 @@ pub enum ProfileStoreError {
     ReadOnly,
     #[error("invalid profile id {0:?}")]
     BadSlug(String),
-    #[error("this profile is in use by a game; pick another one there first")]
-    InUse,
     #[error("This is your default profile; make another profile the default first.")]
     IsDefault,
     #[error("Give the profile a name")]
@@ -171,56 +170,23 @@ pub fn duplicate(data_dir: &Path, slug: &str, name: &str) -> Result<String> {
     Ok(new)
 }
 
-/// Whether any game and account uses `slug` as its active profile.
-fn in_use(data_dir: &Path, slug: &str) -> Result<bool> {
-    let Ok(games) = std::fs::read_dir(data_dir.join("games")) else {
-        return Ok(false);
-    };
-    for g in games {
-        let Ok(accounts) = std::fs::read_dir(g?.path()) else {
-            continue;
-        };
-        for a in accounts {
-            if let Ok(t) = std::fs::read_to_string(a?.path().join("profile.txt")) {
-                if t.trim() == slug {
-                    return Ok(true);
-                }
-            }
-        }
-    }
-    Ok(false)
-}
-
-/// Refuses the built-in and a profile some game uses. A profile that doesn't load is used by
-/// no game (each falls back to the built-in), so it can always be deleted.
+/// Refuses the built-in and the default profile, unless that one doesn't load.
 pub fn delete(data_dir: &Path, slug: &str) -> Result<()> {
     let path = path(data_dir, slug)?;
     let is_default = settings::load(data_dir).default_profile.as_deref() == Some(slug);
-    if load(data_dir, slug).is_ok() {
-        if is_default {
-            return Err(ProfileStoreError::IsDefault);
-        }
-        if in_use(data_dir, slug)? {
-            return Err(ProfileStoreError::InUse);
-        }
+    if is_default && load(data_dir, slug).is_ok() {
+        return Err(ProfileStoreError::IsDefault);
     }
     Ok(std::fs::remove_file(path)?)
 }
 
+/// Where older versions kept the profile a game used (a slug, or [`BUILTIN`]); only read now.
 pub fn active_path(data_dir: &Path, game_id: &str, account_id: u32) -> PathBuf {
     data_dir
         .join("games")
         .join(game_id)
         .join(account_id.to_string())
         .join("profile.txt")
-}
-
-/// The profile a game uses, and whether it follows the default (no `profile.txt`).
-pub struct Active {
-    pub slug: String,
-    pub profile: Profile,
-    pub follows_default: bool,
-    pub notice: Option<String>,
 }
 
 /// The default profile's slug: the settings value if it loads, else the built-in.
@@ -240,56 +206,58 @@ pub fn set_default(data_dir: &Path, slug: &str) -> Result<Profile> {
     Ok(p)
 }
 
-/// Removes the game's `profile.txt`, so it follows the default again; missing is fine.
-pub fn clear_active(data_dir: &Path, game_id: &str, account_id: u32) -> Result<()> {
-    match std::fs::remove_file(active_path(data_dir, game_id, account_id)) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
-        _ => Ok(()),
-    }
-}
-
-/// A pinned profile (`profile.txt`), else the default. One that can't be loaded falls back to
-/// the built-in, with a notice saying why.
-pub fn active(data_dir: &Path, game_id: &str, account_id: u32) -> Active {
-    let (slug, follows_default, what) =
-        match std::fs::read_to_string(active_path(data_dir, game_id, account_id)) {
-            Ok(t) => (t.trim().to_string(), false, "your profile"),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (
-                settings::load(data_dir)
-                    .default_profile
-                    .unwrap_or_else(|| BUILTIN.to_string()),
-                true,
-                "your default profile",
-            ),
-            Err(e) => return fallback(format!("cannot read the active profile: {e}"), false),
-        };
+/// The profile a game set up by an older version uses: its `profile.txt`, else the default. One
+/// that can't be loaded falls back to the built-in, with a notice saying why.
+pub fn old_profile(data_dir: &Path, game_id: &str, account_id: u32) -> (Profile, Option<String>) {
+    let (slug, what) = match std::fs::read_to_string(active_path(data_dir, game_id, account_id)) {
+        Ok(t) => (t.trim().to_string(), "your profile"),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (
+            settings::load(data_dir)
+                .default_profile
+                .unwrap_or_else(|| BUILTIN.to_string()),
+            "your default profile",
+        ),
+        Err(e) => return fallback(format!("cannot read this game's profile: {e}")),
+    };
     match load(data_dir, &slug) {
-        Ok(profile) => Active {
-            slug,
-            profile,
-            follows_default,
-            notice: None,
-        },
-        Err(e) => fallback(format!("cannot load {what} {slug:?}: {e}"), follows_default),
+        Ok(p) => (p, None),
+        Err(e) => fallback(format!("cannot load {what} {slug:?}: {e}")),
     }
 }
 
-fn fallback(why: String, follows_default: bool) -> Active {
-    let profile = builtin();
-    let notice = format!("{why}. Using the built-in {} for this game.", profile.name);
-    Active {
-        slug: BUILTIN.to_string(),
-        profile,
-        follows_default,
-        notice: Some(notice),
-    }
+fn fallback(why: String) -> (Profile, Option<String>) {
+    let p = builtin();
+    let notice = format!("{why}. Using the built-in {} for this game.", p.name);
+    (p, Some(notice))
 }
 
-/// Makes `slug` the active profile, after checking it loads; returns it.
-pub fn set_active(data_dir: &Path, game_id: &str, account_id: u32, slug: &str) -> Result<Profile> {
-    let p = load(data_dir, slug)?;
-    write_atomic(&active_path(data_dir, game_id, account_id), slug.as_bytes())?;
-    Ok(p)
+/// Gives every game set up by an older version its own copy of its profile's pairs, before
+/// anything on the Profiles page can change them. What can't be done now (a profile that doesn't
+/// load, a version 1 file) is left for opening the game, which can tell the user.
+pub fn copy_pairs_into_games(data_dir: &Path) {
+    let dirs = |p: PathBuf| std::fs::read_dir(p).into_iter().flatten().flatten();
+    for g in dirs(data_dir.join("games")) {
+        for a in dirs(g.path()) {
+            let (game, account) = (g.file_name(), a.file_name());
+            let (Some(game), Some(Ok(account))) =
+                (game.to_str(), account.to_str().map(str::parse::<u32>))
+            else {
+                continue;
+            };
+            let path = store::overrides_path(data_dir, game, account);
+            let Ok(Some(mut o)) = store::load(&path) else {
+                continue;
+            };
+            if o.pairs.is_some() || o.start == Start::AsIs || store::saved_version(&path) != Some(2)
+            {
+                continue;
+            }
+            if let (p, None) = old_profile(data_dir, game, account) {
+                o.pairs = Some(p.pairs);
+                let _ = store::save(&path, &o);
+            }
+        }
+    }
 }
 
 /// A profile as the editor shows and saves it: its swap pairs, and what converting an older
@@ -458,90 +426,69 @@ mod tests {
     }
 
     #[test]
-    fn delete_refuses_active_and_builtin() {
+    fn delete_refuses_builtin_only() {
         let d = tempfile::tempdir().unwrap();
         let a = duplicate(d.path(), BUILTIN, "a").unwrap();
-        let b = duplicate(d.path(), BUILTIN, "b").unwrap();
-        set_active(d.path(), "cs2", 7, &a).unwrap();
-        assert!(matches!(
-            delete(d.path(), &a),
-            Err(ProfileStoreError::InUse)
-        ));
         assert!(matches!(
             delete(d.path(), BUILTIN),
             Err(ProfileStoreError::ReadOnly)
         ));
-        delete(d.path(), &b).unwrap();
-        assert!(load(d.path(), &b).is_err());
-        set_active(d.path(), "cs2", 7, BUILTIN).unwrap();
         delete(d.path(), &a).unwrap();
-        // A broken profile is used by no game (they fall back to the built-in), so it can go.
-        let c = duplicate(d.path(), BUILTIN, "c").unwrap();
-        set_active(d.path(), "cs2", 7, &c).unwrap();
-        std::fs::write(dir(d.path()).join("c.toml"), "nope").unwrap();
-        delete(d.path(), &c).unwrap();
+        assert!(load(d.path(), &a).is_err());
+    }
+
+    fn pin(d: &Path, account: u32, slug: &str) {
+        let p = active_path(d, "cs2", account);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, slug).unwrap();
     }
 
     #[test]
-    fn active_falls_back_to_builtin() {
+    fn old_profile_is_the_pinned_one_else_the_default() {
         let d = tempfile::tempdir().unwrap();
-        let a = active(d.path(), "cs2", 7);
-        assert_eq!((a.slug.as_str(), a.notice), (BUILTIN, None));
-        assert_eq!(a.profile, builtin());
-        std::fs::create_dir_all(active_path(d.path(), "cs2", 7).parent().unwrap()).unwrap();
-        std::fs::write(active_path(d.path(), "cs2", 7), "gone\n").unwrap();
-        let a = active(d.path(), "cs2", 7);
-        assert_eq!(a.slug, BUILTIN);
-        assert!(a.notice.unwrap().contains("\"gone\""));
-        // set_active refuses a profile that doesn't load.
-        assert!(set_active(d.path(), "cs2", 7, "gone").is_err());
-    }
-
-    #[test]
-    fn missing_profile_txt_follows_default() {
-        let d = tempfile::tempdir().unwrap();
-        let a = duplicate(d.path(), BUILTIN, "a").unwrap();
-        set_default(d.path(), &a).unwrap();
-        let act = active(d.path(), "cs2", 7);
-        assert_eq!(act.slug, a);
-        assert!(act.follows_default && act.notice.is_none());
-        assert_eq!(default_slug(d.path()), a);
-    }
-
-    #[test]
-    fn pinned_profile_does_not_follow() {
-        let d = tempfile::tempdir().unwrap();
+        assert_eq!(old_profile(d.path(), "cs2", 7), (builtin(), None));
         let a = duplicate(d.path(), BUILTIN, "a").unwrap();
         let b = duplicate(d.path(), BUILTIN, "b").unwrap();
         set_default(d.path(), &a).unwrap();
-        set_active(d.path(), "cs2", 7, &b).unwrap();
-        let act = active(d.path(), "cs2", 7);
-        assert_eq!(act.slug, b);
-        assert!(!act.follows_default);
-    }
-
-    #[test]
-    fn clear_active_unpins() {
-        let d = tempfile::tempdir().unwrap();
-        let a = duplicate(d.path(), BUILTIN, "a").unwrap();
-        clear_active(d.path(), "cs2", 7).unwrap(); // missing is Ok
-        set_active(d.path(), "cs2", 7, &a).unwrap();
-        clear_active(d.path(), "cs2", 7).unwrap();
-        let act = active(d.path(), "cs2", 7);
-        assert_eq!(act.slug, BUILTIN);
-        assert!(act.follows_default);
-    }
-
-    #[test]
-    fn broken_default_falls_back_with_notice() {
-        let d = tempfile::tempdir().unwrap();
-        let a = duplicate(d.path(), BUILTIN, "a").unwrap();
-        set_default(d.path(), &a).unwrap();
+        assert_eq!(old_profile(d.path(), "cs2", 7).0.name, "a");
+        pin(d.path(), 7, &format!("{b}\n"));
+        assert_eq!(old_profile(d.path(), "cs2", 7).0.name, "b");
+        pin(d.path(), 7, "gone");
+        let (p, n) = old_profile(d.path(), "cs2", 7);
+        assert_eq!(p, builtin());
+        assert!(n.unwrap().contains("\"gone\""));
         std::fs::write(dir(d.path()).join("a.toml"), "nope").unwrap();
         assert_eq!(default_slug(d.path()), BUILTIN);
-        let act = active(d.path(), "cs2", 7);
-        assert_eq!(act.slug, BUILTIN);
-        assert!(act.notice.unwrap().contains("default profile"));
+        let (p, n) = old_profile(d.path(), "cs2", 8);
+        assert_eq!(p, builtin());
+        assert!(n.unwrap().contains("default profile"));
+    }
+
+    #[test]
+    fn games_get_their_own_copy_of_the_pairs() {
+        use crate::editor::Overrides;
+        let d = tempfile::tempdir().unwrap();
+        let a = duplicate(d.path(), BUILTIN, "a").unwrap();
+        let mut p = load(d.path(), &a).unwrap();
+        p.pairs.truncate(2);
+        save(d.path(), &a, &p).unwrap();
+        let file = |acc| store::overrides_path(d.path(), "cs2", acc);
+        pin(d.path(), 1, &a);
+        pin(d.path(), 4, "gone");
+        store::save(&file(1), &Overrides::new(Start::Fresh)).unwrap();
+        store::save(&file(2), &Overrides::new(Start::Keep)).unwrap();
+        store::save(&file(3), &Overrides::new(Start::AsIs)).unwrap();
+        store::save(&file(4), &Overrides::new(Start::Fresh)).unwrap();
+        copy_pairs_into_games(d.path());
+        let pairs = |acc| store::load(&file(acc)).unwrap().unwrap().pairs;
+        assert_eq!(pairs(1), Some(p.pairs.clone()));
+        assert_eq!(pairs(2), Some(builtin().pairs));
+        // AsIs swaps nothing; a profile that doesn't load is left for the open, which says so.
+        assert_eq!((pairs(3), pairs(4)), (None, None));
+        // Once copied, the profile no longer matters.
+        delete(d.path(), &a).unwrap();
+        copy_pairs_into_games(d.path());
+        assert_eq!(pairs(1), Some(p.pairs));
     }
 
     #[test]

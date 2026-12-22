@@ -754,7 +754,7 @@
       "label": "Console",
       "short": "Console",
       "category": "interface",
-      "default_keys": [
+      "from_keys": [
         "Backquote"
       ],
       "status": "Unchanged"
@@ -766,7 +766,7 @@
       "label": "Radio",
       "short": "Radio",
       "category": "comms",
-      "default_keys": [
+      "from_keys": [
         "KeyZ"
       ],
       "status": "Moved"
@@ -778,7 +778,7 @@
       "label": "Crouch",
       "short": "Crouch",
       "category": "movement",
-      "default_keys": [
+      "from_keys": [
         "ControlLeft"
       ],
       "status": "Moved"
@@ -790,7 +790,7 @@
       "label": "Sell back all",
       "short": "Sell",
       "category": "interface",
-      "default_keys": [
+      "from_keys": [
         "Delete"
       ],
       "status": "Unchanged"
@@ -802,7 +802,7 @@
       "label": "Grenades",
       "short": "Nades",
       "category": "equipment",
-      "default_keys": [
+      "from_keys": [
         "Digit4"
       ],
       "status": "Moved"
@@ -814,7 +814,7 @@
       "label": "Flashbang",
       "short": "Flash",
       "category": "equipment",
-      "default_keys": [
+      "from_keys": [
         "Digit7"
       ],
       "status": "Moved"
@@ -826,7 +826,7 @@
       "label": "Smoke",
       "short": "Smoke",
       "category": "equipment",
-      "default_keys": [
+      "from_keys": [
         "Digit8"
       ],
       "status": "Moved"
@@ -838,7 +838,7 @@
       "label": "Decoy",
       "short": "Decoy",
       "category": "equipment",
-      "default_keys": [
+      "from_keys": [
         "Digit9"
       ],
       "status": "Moved"
@@ -850,7 +850,7 @@
       "label": "Molotov",
       "short": "Molly",
       "category": "equipment",
-      "default_keys": [
+      "from_keys": [
         "Digit0"
       ],
       "status": "Moved"
@@ -862,7 +862,7 @@
       "label": "Primary",
       "short": "Primary",
       "category": "weapons",
-      "default_keys": [
+      "from_keys": [
         "Digit1"
       ],
       "status": "Moved"
@@ -874,7 +874,7 @@
       "label": "Pistol",
       "short": "Pistol",
       "category": "weapons",
-      "default_keys": [
+      "from_keys": [
         "Digit2"
       ],
       "status": "Moved"
@@ -886,7 +886,7 @@
       "label": "Knife",
       "short": "Knife",
       "category": "weapons",
-      "default_keys": [
+      "from_keys": [
         "Digit3"
       ],
       "status": "Moved"
@@ -898,7 +898,7 @@
       "label": "HE grenade",
       "short": "HE",
       "category": "equipment",
-      "default_keys": [
+      "from_keys": [
         "Digit6"
       ],
       "status": "Moved"
@@ -910,7 +910,7 @@
       "label": "Menu / cancel",
       "short": "Esc",
       "category": "interface",
-      "default_keys": [
+      "from_keys": [
         "Escape"
       ],
       "status": "Unchanged"
@@ -922,7 +922,7 @@
       "label": "Quit",
       "short": "Quit",
       "category": "interface",
-      "default_keys": [
+      "from_keys": [
         "F10"
       ],
       "status": "Unchanged"
@@ -934,7 +934,7 @@
       "label": "Autobuy",
       "short": "Autobuy",
       "category": "interface",
-      "default_keys": [
+      "from_keys": [
         "F3"
       ],
       "status": "Unchanged"
@@ -946,7 +946,7 @@
       "label": "Rebuy",
       "short": "Rebuy",
       "category": "interface",
-      "default_keys": [
+      "from_keys": [
         "F4"
       ],
       "status": "Unchanged"
@@ -958,7 +958,7 @@
       "label": "Screenshot",
       "short": "Screen",
       "category": "interface",
-      "default_keys": [
+      "from_keys": [
         "F5"
       ],
       "status": "Unchanged"
@@ -970,7 +970,7 @@
       "label": "save quick",
       "short": "save qui",
       "category": "other",
-      "default_keys": [
+      "from_keys": [
         "F6"
       ],
       "status": "Unchanged"
@@ -982,7 +982,7 @@
       "label": "Jump",
       "short": "Jump",
       "category": "movement",
-      "default_keys": [
+      "from_keys": [
         "Space"
       ],
       "status": "Edited"
@@ -994,7 +994,7 @@
       "label": "Switch hands",
       "short": "Hands",
       "category": "other",
-      "default_keys": [
+      "from_keys": [
         "KeyH"
       ],
       "status": "Moved"
@@ -1006,7 +1006,7 @@
       "label": "Drop weapon",
       "short": "Drop",
       "category": "weapons",
-      "default_keys": [
+      "from_keys": [
         "KeyG"
       ],
       "status": "Moved"
@@ -1018,7 +1018,7 @@
       "label": "Last weapon",
       "short": "Last wpn",
       "category": "weapons",
-      "default_keys": [
+      "from_keys": [
         "KeyQ"
       ],
       "status": "Moved"
@@ -1030,7 +1030,7 @@
       "label": "Inspect",
       "short": "Inspect",
       "category": "weapons",
-      "default_keys": [
+      "from_keys": [
         "KeyF"
       ],
       "status": "Moved"
@@ -1042,7 +1042,7 @@
       "label": "Strafe left",
       "short": "Left",
       "category": "movement",
-      "default_keys": [
+      "from_keys": [
         "KeyA"
       ],
       "status": "Moved"
@@ -1054,7 +1054,7 @@
       "label": "Back",
       "short": "Back",
       "category": "movement",
-      "default_keys": [
+      "from_keys": [
         "KeyS"
       ],
       "status": "Moved"
@@ -1066,7 +1066,7 @@
       "label": "Radial radio 2",
       "short": "Radio 2",
       "category": "comms",
-      "default_keys": [
+      "from_keys": [
         "KeyV"
       ],
       "status": "Moved"
@@ -1078,7 +1078,7 @@
       "label": "Forward",
       "short": "Fwd",
       "category": "movement",
-      "default_keys": [
+      "from_keys": [
         "KeyW"
       ],
       "status": "Moved"
@@ -1090,7 +1090,7 @@
       "label": "Use",
       "short": "Use",
       "category": "interface",
-      "default_keys": [
+      "from_keys": [
         "KeyE"
       ],
       "status": "Moved"
@@ -1102,7 +1102,7 @@
       "label": "Show loadout",
       "short": "Loadout",
       "category": "interface",
-      "default_keys": [
+      "from_keys": [
         "KeyI"
       ],
       "status": "Moved"
@@ -1114,7 +1114,7 @@
       "label": "Chat (team)",
       "short": "TeamChat",
       "category": "comms",
-      "default_keys": [
+      "from_keys": [
         "KeyU"
       ],
       "status": "Moved"
@@ -1126,7 +1126,7 @@
       "label": "Chat (all)",
       "short": "Chat",
       "category": "comms",
-      "default_keys": [
+      "from_keys": [
         "KeyY"
       ],
       "status": "Moved"
@@ -1138,7 +1138,7 @@
       "label": "Reload",
       "short": "Reload",
       "category": "combat",
-      "default_keys": [
+      "from_keys": [
         "KeyR"
       ],
       "status": "Moved"
@@ -1150,7 +1150,7 @@
       "label": "Team menu",
       "short": "Team",
       "category": "interface",
-      "default_keys": [
+      "from_keys": [
         "KeyM"
       ],
       "status": "Moved"
@@ -1162,7 +1162,7 @@
       "label": "Buy secondary ammo",
       "short": "Ammo 2",
       "category": "interface",
-      "default_keys": [
+      "from_keys": [
         "Period"
       ],
       "status": "Moved"
@@ -1174,7 +1174,7 @@
       "label": "Spray menu",
       "short": "Spray",
       "category": "comms",
-      "default_keys": [
+      "from_keys": [
         "KeyT"
       ],
       "status": "Moved"
@@ -1186,7 +1186,7 @@
       "label": "Buy primary ammo",
       "short": "Ammo 1",
       "category": "interface",
-      "default_keys": [
+      "from_keys": [
         "Comma"
       ],
       "status": "Moved"
@@ -1198,7 +1198,7 @@
       "label": "Bomb",
       "short": "Bomb",
       "category": "equipment",
-      "default_keys": [
+      "from_keys": [
         "Digit5"
       ],
       "status": "Moved"
@@ -1210,7 +1210,7 @@
       "label": "Fire",
       "short": "Fire",
       "category": "combat",
-      "default_keys": [
+      "from_keys": [
         "Mouse1"
       ],
       "status": "Unchanged"
@@ -1222,7 +1222,7 @@
       "label": "Alt fire",
       "short": "Alt fire",
       "category": "combat",
-      "default_keys": [
+      "from_keys": [
         "Mouse2",
         "raw:L_TRIGGER"
       ],
@@ -1235,7 +1235,7 @@
       "label": "Ping",
       "short": "Ping",
       "category": "comms",
-      "default_keys": [
+      "from_keys": [
         "Mouse3"
       ],
       "status": "Unchanged"
@@ -1247,7 +1247,7 @@
       "label": "Voice",
       "short": "Voice",
       "category": "comms",
-      "default_keys": [
+      "from_keys": [
         "Mouse4"
       ],
       "status": "Unchanged"
@@ -1259,7 +1259,7 @@
       "label": "Healthshot (unverified)",
       "short": "Slot 12",
       "category": "equipment",
-      "default_keys": [
+      "from_keys": [
         "KeyX"
       ],
       "status": "Moved"
@@ -1271,7 +1271,7 @@
       "label": "Strafe right",
       "short": "Right",
       "category": "movement",
-      "default_keys": [
+      "from_keys": [
         "KeyD"
       ],
       "status": "Moved"
@@ -1283,7 +1283,7 @@
       "label": "Walk",
       "short": "Walk",
       "category": "movement",
-      "default_keys": [
+      "from_keys": [
         "ShiftLeft"
       ],
       "status": "Moved"
@@ -1295,7 +1295,7 @@
       "label": "Radial radio",
       "short": "Radio 1",
       "category": "comms",
-      "default_keys": [
+      "from_keys": [
         "KeyC"
       ],
       "status": "Moved"
@@ -1307,7 +1307,7 @@
       "label": "Scoreboard",
       "short": "Scores",
       "category": "interface",
-      "default_keys": [
+      "from_keys": [
         "Tab"
       ],
       "status": "Unchanged"
@@ -1319,7 +1319,7 @@
       "label": "Next weapon",
       "short": "Next wpn",
       "category": "weapons",
-      "default_keys": [
+      "from_keys": [
         "WheelDown"
       ],
       "status": "Unchanged"
@@ -1331,7 +1331,7 @@
       "label": "Previous weapon",
       "short": "Prev wpn",
       "category": "weapons",
-      "default_keys": [
+      "from_keys": [
         "WheelUp"
       ],
       "status": "Unchanged"
@@ -1343,7 +1343,7 @@
       "label": "say gg",
       "short": "say gg",
       "category": "other",
-      "default_keys": [
+      "from_keys": [
         "raw:JOY1"
       ],
       "status": "Unchanged"
@@ -1355,7 +1355,7 @@
       "label": "Alt fire",
       "short": "Alt fire",
       "category": "combat",
-      "default_keys": [
+      "from_keys": [
         "Mouse2",
         "raw:L_TRIGGER"
       ],
@@ -1402,6 +1402,9 @@
       "default_keys": [
         "KeyS"
       ],
+      "from_keys": [
+        "KeyS"
+      ],
       "keys": [
         "KeyL"
       ],
@@ -1415,6 +1418,9 @@
       "short": "Crouch",
       "category": "movement",
       "default_keys": [
+        "ControlLeft"
+      ],
+      "from_keys": [
         "ControlLeft"
       ],
       "keys": [
@@ -1432,6 +1438,9 @@
       "default_keys": [
         "KeyW"
       ],
+      "from_keys": [
+        "KeyW"
+      ],
       "keys": [
         "KeyO"
       ],
@@ -1445,6 +1454,9 @@
       "short": "Jump",
       "category": "movement",
       "default_keys": [
+        "Space"
+      ],
+      "from_keys": [
         "Space"
       ],
       "keys": [
@@ -1462,6 +1474,9 @@
       "default_keys": [
         "KeyA"
       ],
+      "from_keys": [
+        "KeyA"
+      ],
       "keys": [
         "KeyK"
       ],
@@ -1475,6 +1490,9 @@
       "short": "Right",
       "category": "movement",
       "default_keys": [
+        "KeyD"
+      ],
+      "from_keys": [
         "KeyD"
       ],
       "keys": [
@@ -1492,6 +1510,9 @@
       "default_keys": [
         "ShiftLeft"
       ],
+      "from_keys": [
+        "ShiftLeft"
+      ],
       "keys": [
         "ShiftRight"
       ],
@@ -1505,6 +1526,10 @@
       "short": "Alt fire",
       "category": "combat",
       "default_keys": [
+        "Mouse2",
+        "raw:L_TRIGGER"
+      ],
+      "from_keys": [
         "Mouse2",
         "raw:L_TRIGGER"
       ],
@@ -1524,6 +1549,9 @@
       "default_keys": [
         "Mouse1"
       ],
+      "from_keys": [
+        "Mouse1"
+      ],
       "keys": [
         "Mouse1"
       ],
@@ -1537,6 +1565,9 @@
       "short": "Reload",
       "category": "combat",
       "default_keys": [
+        "KeyR"
+      ],
+      "from_keys": [
         "KeyR"
       ],
       "keys": [
@@ -1554,6 +1585,9 @@
       "default_keys": [
         "KeyG"
       ],
+      "from_keys": [
+        "KeyG"
+      ],
       "keys": [
         "KeyH"
       ],
@@ -1567,6 +1601,9 @@
       "short": "Inspect",
       "category": "weapons",
       "default_keys": [
+        "KeyF"
+      ],
+      "from_keys": [
         "KeyF"
       ],
       "keys": [
@@ -1584,6 +1621,9 @@
       "default_keys": [
         "Digit3"
       ],
+      "from_keys": [
+        "Digit3"
+      ],
       "keys": [
         "Digit9"
       ],
@@ -1597,6 +1637,9 @@
       "short": "Last wpn",
       "category": "weapons",
       "default_keys": [
+        "KeyQ"
+      ],
+      "from_keys": [
         "KeyQ"
       ],
       "keys": [
@@ -1614,6 +1657,9 @@
       "default_keys": [
         "WheelDown"
       ],
+      "from_keys": [
+        "WheelDown"
+      ],
       "keys": [
         "WheelDown"
       ],
@@ -1627,6 +1673,9 @@
       "short": "Pistol",
       "category": "weapons",
       "default_keys": [
+        "Digit2"
+      ],
+      "from_keys": [
         "Digit2"
       ],
       "keys": [
@@ -1644,6 +1693,9 @@
       "default_keys": [
         "WheelUp"
       ],
+      "from_keys": [
+        "WheelUp"
+      ],
       "keys": [
         "WheelUp"
       ],
@@ -1657,6 +1709,9 @@
       "short": "Primary",
       "category": "weapons",
       "default_keys": [
+        "Digit1"
+      ],
+      "from_keys": [
         "Digit1"
       ],
       "keys": [
@@ -1674,6 +1729,9 @@
       "default_keys": [
         "Digit5"
       ],
+      "from_keys": [
+        "Digit5"
+      ],
       "keys": [
         "Minus"
       ],
@@ -1687,6 +1745,9 @@
       "short": "Decoy",
       "category": "equipment",
       "default_keys": [
+        "Digit9"
+      ],
+      "from_keys": [
         "Digit9"
       ],
       "keys": [
@@ -1704,6 +1765,9 @@
       "default_keys": [
         "Digit7"
       ],
+      "from_keys": [
+        "Digit7"
+      ],
       "keys": [
         "Digit1"
       ],
@@ -1717,6 +1781,9 @@
       "short": "Nades",
       "category": "equipment",
       "default_keys": [
+        "Digit4"
+      ],
+      "from_keys": [
         "Digit4"
       ],
       "keys": [
@@ -1734,6 +1801,9 @@
       "default_keys": [
         "Digit6"
       ],
+      "from_keys": [
+        "Digit6"
+      ],
       "keys": [
         "Equal"
       ],
@@ -1747,6 +1817,9 @@
       "short": "Slot 12",
       "category": "equipment",
       "default_keys": [
+        "KeyX"
+      ],
+      "from_keys": [
         "KeyX"
       ],
       "keys": [
@@ -1764,6 +1837,9 @@
       "default_keys": [
         "Digit0"
       ],
+      "from_keys": [
+        "Digit0"
+      ],
       "keys": [
         "Digit4"
       ],
@@ -1779,6 +1855,9 @@
       "default_keys": [
         "Digit8"
       ],
+      "from_keys": [
+        "Digit8"
+      ],
       "keys": [
         "Digit2"
       ],
@@ -1792,6 +1871,7 @@
       "short": "Zeus",
       "category": "equipment",
       "default_keys": [],
+      "from_keys": [],
       "keys": [],
       "status": "InTray",
       "tray_reason": "UnboundByDefault"
@@ -1803,6 +1883,9 @@
       "short": "Chat",
       "category": "comms",
       "default_keys": [
+        "KeyY"
+      ],
+      "from_keys": [
         "KeyY"
       ],
       "keys": [
@@ -1820,6 +1903,9 @@
       "default_keys": [
         "KeyU"
       ],
+      "from_keys": [
+        "KeyU"
+      ],
       "keys": [
         "KeyR"
       ],
@@ -1833,6 +1919,9 @@
       "short": "Ping",
       "category": "comms",
       "default_keys": [
+        "Mouse3"
+      ],
+      "from_keys": [
         "Mouse3"
       ],
       "keys": [
@@ -1850,6 +1939,9 @@
       "default_keys": [
         "KeyC"
       ],
+      "from_keys": [
+        "KeyC"
+      ],
       "keys": [
         "Slash"
       ],
@@ -1863,6 +1955,9 @@
       "short": "Radio 2",
       "category": "comms",
       "default_keys": [
+        "KeyV"
+      ],
+      "from_keys": [
         "KeyV"
       ],
       "keys": [
@@ -1880,6 +1975,9 @@
       "default_keys": [
         "KeyZ"
       ],
+      "from_keys": [
+        "KeyZ"
+      ],
       "keys": [
         "Comma"
       ],
@@ -1893,6 +1991,9 @@
       "short": "Spray",
       "category": "comms",
       "default_keys": [
+        "KeyT"
+      ],
+      "from_keys": [
         "KeyT"
       ],
       "keys": [
@@ -1910,6 +2011,9 @@
       "default_keys": [
         "Mouse4"
       ],
+      "from_keys": [
+        "Mouse4"
+      ],
       "keys": [
         "Mouse4"
       ],
@@ -1923,6 +2027,9 @@
       "short": "Autobuy",
       "category": "interface",
       "default_keys": [
+        "F3"
+      ],
+      "from_keys": [
         "F3"
       ],
       "keys": [
@@ -1940,6 +2047,9 @@
       "default_keys": [
         "KeyB"
       ],
+      "from_keys": [
+        "KeyB"
+      ],
       "keys": [],
       "status": "InTray",
       "tray_reason": "Cleared"
@@ -1951,6 +2061,9 @@
       "short": "Ammo 1",
       "category": "interface",
       "default_keys": [
+        "Comma"
+      ],
+      "from_keys": [
         "Comma"
       ],
       "keys": [
@@ -1968,6 +2081,9 @@
       "default_keys": [
         "Period"
       ],
+      "from_keys": [
+        "Period"
+      ],
       "keys": [
         "KeyX"
       ],
@@ -1981,6 +2097,7 @@
       "short": "Vote",
       "category": "interface",
       "default_keys": [],
+      "from_keys": [],
       "keys": [],
       "status": "InTray",
       "tray_reason": "UnboundByDefault"
@@ -1992,6 +2109,9 @@
       "short": "Console",
       "category": "interface",
       "default_keys": [
+        "Backquote"
+      ],
+      "from_keys": [
         "Backquote"
       ],
       "keys": [
@@ -2009,6 +2129,9 @@
       "default_keys": [
         "Escape"
       ],
+      "from_keys": [
+        "Escape"
+      ],
       "keys": [
         "Escape"
       ],
@@ -2022,6 +2145,9 @@
       "short": "Quit",
       "category": "interface",
       "default_keys": [
+        "F10"
+      ],
+      "from_keys": [
         "F10"
       ],
       "keys": [
@@ -2039,6 +2165,9 @@
       "default_keys": [
         "F4"
       ],
+      "from_keys": [
+        "F4"
+      ],
       "keys": [
         "F4"
       ],
@@ -2052,6 +2181,9 @@
       "short": "Scores",
       "category": "interface",
       "default_keys": [
+        "Tab"
+      ],
+      "from_keys": [
         "Tab"
       ],
       "keys": [
@@ -2069,6 +2201,9 @@
       "default_keys": [
         "F5"
       ],
+      "from_keys": [
+        "F5"
+      ],
       "keys": [
         "F5"
       ],
@@ -2082,6 +2217,9 @@
       "short": "Sell",
       "category": "interface",
       "default_keys": [
+        "Delete"
+      ],
+      "from_keys": [
         "Delete"
       ],
       "keys": [
@@ -2099,6 +2237,9 @@
       "default_keys": [
         "KeyI"
       ],
+      "from_keys": [
+        "KeyI"
+      ],
       "keys": [
         "KeyQ"
       ],
@@ -2112,6 +2253,9 @@
       "short": "Team",
       "category": "interface",
       "default_keys": [
+        "KeyM"
+      ],
+      "from_keys": [
         "KeyM"
       ],
       "keys": [
@@ -2129,6 +2273,9 @@
       "default_keys": [
         "KeyE"
       ],
+      "from_keys": [
+        "KeyE"
+      ],
       "keys": [
         "KeyP"
       ],
@@ -2142,6 +2289,9 @@
       "short": "Hands",
       "category": "other",
       "default_keys": [
+        "KeyH"
+      ],
+      "from_keys": [
         "KeyH"
       ],
       "keys": [
@@ -2159,6 +2309,9 @@
       "default_keys": [
         "F7"
       ],
+      "from_keys": [
+        "F7"
+      ],
       "keys": [],
       "status": "InTray",
       "tray_reason": "Bumped"
@@ -2170,6 +2323,9 @@
       "short": "save qui",
       "category": "other",
       "default_keys": [
+        "F6"
+      ],
+      "from_keys": [
         "F6"
       ],
       "keys": [
@@ -2187,6 +2343,9 @@
       "default_keys": [
         "raw:JOY1"
       ],
+      "from_keys": [
+        "raw:JOY1"
+      ],
       "keys": [
         "raw:JOY1"
       ],
@@ -2195,7 +2354,7 @@
     }
   ],
   "summary": {
-    "changed": 47,
+    "changed": 36,
     "in_tray": 4
   },
   "can_undo": true,

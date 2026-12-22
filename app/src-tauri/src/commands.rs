@@ -33,13 +33,38 @@ pub fn finish_first_launch(core: Core<'_>) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn set_steam_root(core: Core<'_>, path: String) -> Result<(), String> {
+    lock(&core).set_steam_root(path)
+}
+
+/// The cover's bytes, not JSON; empty when the game has none.
+#[tauri::command]
+pub fn cover(core: Core<'_>, game: String) -> Result<tauri::ipc::Response, String> {
+    lock(&core).cover(game).map(tauri::ipc::Response::new)
+}
+
+#[tauri::command]
+pub fn set_cover(core: Core<'_>, game: String, jpeg: Option<Vec<u8>>) -> Result<(), String> {
+    lock(&core).set_cover(game, jpeg)
+}
+
+#[tauri::command]
+pub fn open_requests() -> Result<(), String> {
+    crate::core::open_requests()
+}
+
+#[tauri::command]
 pub fn open_game(core: Core<'_>, game: String, account: u32) -> Result<Opened, String> {
     lock(&core).open(game, account)
 }
 
 #[tauri::command]
-pub fn choose_start(core: Core<'_>, start: Start) -> Result<IntentResult, String> {
-    lock(&core).start(start)
+pub fn choose_start(
+    core: Core<'_>,
+    start: Start,
+    profile: Option<String>,
+) -> Result<IntentResult, String> {
+    lock(&core).start(start, profile)
 }
 
 #[tauri::command]
@@ -58,8 +83,12 @@ pub fn apply(core: Core<'_>, token: String) -> Result<Applied, String> {
 }
 
 #[tauri::command]
-pub fn restart(core: Core<'_>, start: Start) -> Result<IntentResult, String> {
-    lock(&core).restart(start)
+pub fn restart(
+    core: Core<'_>,
+    start: Start,
+    profile: Option<String>,
+) -> Result<IntentResult, String> {
+    lock(&core).restart(start, profile)
 }
 
 #[tauri::command]
@@ -98,11 +127,7 @@ pub fn get_profile(core: Core<'_>, slug: String) -> Result<ProfileView, String> 
 }
 
 #[tauri::command]
-pub fn save_profile(
-    core: Core<'_>,
-    slug: String,
-    edit: ProfileEdit,
-) -> Result<Option<ViewModel>, String> {
+pub fn save_profile(core: Core<'_>, slug: String, edit: ProfileEdit) -> Result<(), String> {
     lock(&core).save_profile(slug, edit)
 }
 
@@ -117,18 +142,8 @@ pub fn delete_profile(core: Core<'_>, slug: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn set_active_profile(core: Core<'_>, slug: String) -> Result<Option<ViewModel>, String> {
-    lock(&core).set_active_profile(slug)
-}
-
-#[tauri::command]
-pub fn set_default_profile(core: Core<'_>, slug: String) -> Result<Option<ViewModel>, String> {
+pub fn set_default_profile(core: Core<'_>, slug: String) -> Result<(), String> {
     lock(&core).set_default_profile(slug)
-}
-
-#[tauri::command]
-pub fn use_default_profile(core: Core<'_>) -> Result<Option<ViewModel>, String> {
-    lock(&core).use_default_profile()
 }
 
 #[tauri::command]

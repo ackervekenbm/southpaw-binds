@@ -2,16 +2,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script lang="ts">
-  import type { Cap } from './bindings/Cap'
-  import type { Category } from './bindings/Category'
-  import type { KeyStatus } from './bindings/KeyStatus'
-  import type { KeyView } from './bindings/KeyView'
   import type { ViewModel } from './bindings/ViewModel'
-  import { connector } from './connectors'
+  import CapView, { type OnCap } from './Cap.svelte'
+  import { link, moves } from './connectors'
   import type { DragSource } from './drag'
-  import CapView from './Cap.svelte'
-  import { MOUSE_CAPS } from './mouse'
-  import MousePanel from './MousePanel.svelte'
+  import { MOUSE_CAPS, MOUSE_ROW } from './mouse'
   import { rowOf, selectedKeys, type Selection } from './selection'
   import type { Mode } from './Shell.svelte'
   import { CATEGORIES } from './themes'
@@ -20,167 +15,85 @@
     vm,
     mode,
     selection = $bindable(null),
+    drag = null,
     onpick,
-    oncontext,
+    onclear,
   }: {
     vm: ViewModel
     mode: Mode
     selection?: Selection | null
+    /** While a key or action is dragged: the key it came from and the one under the pointer. */
+    drag?: { from: string | null; to: string | null } | null
     onpick: (e: PointerEvent, source: DragSource, label: string) => void
-    oncontext: (kv: KeyView, e: MouseEvent) => void
+    /** Right-click: clears everything the key holds in this view. */
+    onclear: (key: string) => void
   } = $props()
 
-  type Shown = { context: string; command: string; label: string; short: string; category: Category; status?: KeyStatus }
-
-  // One key can hold several commands (a whole tab's contexts): the first is shown, with a count.
-  // The defaults view places each action on its default keys, without statuses.
-  let byKey = $derived.by(() => {
-    const all: (Shown & { key: string })[] =
-      mode === 'defaults'
-        ? vm.actions.flatMap((r) => r.default_keys.map((key) => ({ ...r, key, status: undefined })))
-        : vm.keys
-    return all.reduce((m, s) => m.set(s.key, [...(m.get(s.key) ?? []), s]), new Map<string, Shown[]>())
+  // One key can hold several commands (a whole tab's situations): the first is shown, with a count.
+  // The defaults view places each action on the game's own keys, without statuses.
+  const byKey = $derived.by(() => {
+    const all: (OnCap & { key: string })[] =
+      mode === 'defaults' ? vm.actions.flatMap((r) => r.default_keys.map((key) => ({ ...r, key, status: undefined }))) : vm.keys
+    return all.reduce((m, s) => m.set(s.key, [...(m.get(s.key) ?? []), s]), new Map<string, OnCap[]>())
   })
-  // Default keys of moved bindings.
-  let sources = $derived(
-    new Set(vm.keys.filter((kv) => !kv.default_keys.includes(kv.key)).flatMap((kv) => kv.default_keys)),
-  )
-  // The legend: only what this view shows.
-  let shownCaps = $derived([...byKey.values()].flat())
-  let cats = $derived(CATEGORIES.filter((c) => shownCaps.some((s) => s.category === c && s.status !== 'Unchanged')))
-  // The mouse panel sits right of the keyboard in the same coordinate space (one overlay).
-  const GAP = 8
-  let kbWidth = $derived(Math.max(...vm.caps.map((c) => c.x + c.w)))
-  let mouseCaps = $derived(MOUSE_CAPS.map((c) => ({ ...c, x: c.x + kbWidth + GAP })))
-  let allCaps = $derived([...vm.caps, ...mouseCaps])
-  let width = $derived(Math.max(...allCaps.map((c) => c.x + c.w)))
-  let height = $derived(Math.max(...allCaps.map((c) => c.y + c.h)))
+  // The keys their actions moved away from.
+  const left = $derived(new Set(mode === 'edit' ? vm.actions.flatMap((r) => (r.keys.length ? r.from_keys.filter((k) => !r.keys.includes(k)) : [])) : []))
+  const onCaps = $derived([...byKey.values()].flat())
+  const cats = $derived(CATEGORIES.filter((c) => onCaps.some((s) => s.category === c && s.status !== 'Unchanged')))
 
-  // Fit to width: --u (one quarter key) is the container width over the layout width, capped.
+  // The mouse sits right of the keyboard, or as a row under it when that would make the keys too small.
   let box = $state(0)
-  // The 9px floor keeps legends readable: a narrow window scrolls instead.
-  let u = $derived(Math.max(9, Math.min(16, (box - 16) / width)))
+  const narrow = $derived(box < 968)
+  const kbWidth = $derived(Math.max(...vm.caps.map((c) => c.x + c.w)))
+  const caps = $derived([...vm.caps, ...(narrow ? MOUSE_ROW : MOUSE_CAPS.map((c) => ({ ...c, x: c.x + kbWidth + 3 })))])
+  const width = $derived(Math.max(...caps.map((c) => c.x + c.w)))
+  const height = $derived(Math.max(...caps.map((c) => c.y + c.h)))
+  // A quarter key: small keys are drawn taller than wide, so a label has two lines.
+  const u = $derived(Math.max(7, Math.min(20, box / width)))
+  const v = $derived(Math.max(u, Math.min(1.2 * u, 13)))
 
-  // A cap's identity is its binding; an empty cap still identifies the action that moved away from it.
-  const identityOf = (key: string | null): Selection | null => {
-    const s =
-      key === null
-        ? undefined
-        : (byKey.get(key)?.[0] ??
-          vm.actions.find((r) => r.default_keys.includes(key) && r.keys.length && !r.keys.includes(key)))
-    return s ? { context: s.context, command: s.command } : null
+  // A cap stands for its action; an empty one for the action that moved away from it.
+  function identityOf(key: string | null): Selection | null {
+    if (key === null) return null
+    const s = byKey.get(key)?.[0] ?? (left.has(key) ? vm.actions.find((r) => r.keys.length && r.from_keys.includes(key) && !r.keys.includes(key)) : undefined)
+    return s ? { context: s.context, command: s.command, key } : null
   }
-  // Clicking or focusing a cap selects its identity; hover only previews.
-  const select = (key: string | null) => (selection = identityOf(key))
   let hovered = $state<string | null>(null)
-  let row = $derived(rowOf(vm, identityOf(hovered) ?? selection))
-  let raised = $derived(new Set(row ? [...row.default_keys, ...(mode === 'edit' ? row.keys : [])] : []))
-  let lit = $derived(new Set(selectedKeys(vm, mode, selection)))
-  let lines = $derived(row && mode === 'edit' ? connector({ ...vm, caps: allCaps }, row.context, row.command) : [])
-
-  // A KeyView for edit intents; undefined in the defaults view.
-  const keyView = (key: string) => (mode === 'edit' ? vm.keys.find((k) => k.key === key) : undefined)
+  // A drag shows only where it comes from and would land.
+  const row = $derived(drag ? undefined : rowOf(vm, identityOf(hovered) ?? selection))
+  const links = $derived(row && mode === 'edit' ? moves(row) : [])
+  const up = $derived(new Set(row ? (mode === 'edit' ? [...row.keys, ...links.flat()] : row.default_keys) : []))
+  const lit = $derived(new Set(drag ? [] : selectedKeys(vm, mode, selection)))
+  const lines = $derived(links.map(([a, b]) => link(caps.find((c) => c.key === a), caps.find((c) => c.key === b))).filter((d) => d !== null))
 </script>
 
-{#if mode === 'defaults'}<p class="caption">Game defaults</p>{/if}
 <div class="fit" bind:clientWidth={box}>
-  <div
-    class="keyboard"
-    style:--u="{u}px"
-    style:width="calc({width} * var(--u))"
-    style:height="calc({height} * var(--u))"
-  >
-    {#snippet capView(cap: Cap)}
+  <div class="kb" role="group" aria-label="Keyboard and mouse" style:--u="{u}px" style:--v="{v}px" style:width="{width * u}px" style:height="{height * v}px">
+    {#each caps as cap (cap.key)}
+      {@const on = byKey.get(cap.key) ?? []}
       <CapView
         {cap}
-        shown={byKey.get(cap.key) ?? []}
-        {mode}
-        kv={keyView(cap.key)}
-        inert={mode === 'edit' && !byKey.has(cap.key) && sources.has(cap.key)}
-        raised={raised.has(cap.key)}
+        {on}
+        moved={!on.length && left.has(cap.key)}
+        up={up.has(cap.key)}
         selected={lit.has(cap.key)}
-        onselect={select}
-        onhover={(key) => (hovered = key)}
-        {onpick}
-        {oncontext}
+        dragging={drag?.from === cap.key}
+        drop={!!drag && drag.to === cap.key && drag.from !== cap.key}
+        onselect={() => (selection = identityOf(cap.key))}
+        onhover={(over) => (hovered = over ? cap.key : null)}
+        onpick={mode === 'edit' && on.length ? (e, label) => onpick(e, { kind: 'key', key: cap.key, command: on[0].command, context: on[0].context, whole: true }, label) : undefined}
+        onclear={mode === 'edit' && on.length ? () => onclear(cap.key) : undefined}
       />
-    {/snippet}
-    {#each vm.caps as cap (cap.key)}{@render capView(cap)}{/each}
-    <MousePanel caps={mouseCaps} {capView} />
-    <svg class="overlay" viewBox="0 0 {width} {height}" aria-hidden="true">
-      {#each lines as l, i (i)}
-        <line x1={l.from.x} y1={l.from.y} x2={l.to.x} y2={l.to.y} />
-        <circle cx={l.to.x} cy={l.to.y} r="0.6" />
-      {/each}
+    {/each}
+    <svg class="lines" viewBox="0 0 {width} {height}" preserveAspectRatio="none" aria-hidden="true">
+      {#each lines as d (d)}<g><path {d} /><path {d} /></g>{/each}
     </svg>
   </div>
 </div>
-<p class="legend">
-  {#each cats as c (c)}<span><i style:background="var(--cat-{c})"></i>{c}</span>{/each}
+<div class="keys-legend">
+  {#each cats as c (c)}<span><i style:--c="var(--cat-{c})"></i>{c[0].toUpperCase() + c.slice(1)}</span>{/each}
   {#if mode === 'edit'}
-    <span><i class="grey"></i>same as the game's default</span>
-    <span><i class="left"></i>its action moved away</span>
+    <span><i class="same"></i>Not changed</span>
+    {#if left.size}<span><i class="away"></i>Moved to another key</span>{/if}
   {/if}
-</p>
-
-<style>
-  .fit {
-    width: 100%;
-    overflow-x: auto;
-    /* Room for a raised cap's lift and scale, which overflow-x would otherwise clip. */
-    padding: 8px 8px 4px;
-    box-sizing: border-box;
-  }
-  .caption {
-    margin: 0 0 0.5rem;
-    font-size: 0.8rem;
-    color: var(--muted);
-  }
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.2rem 1rem;
-    margin: 0.4rem 8px 0;
-    font-size: 0.8rem;
-    color: var(--muted);
-  }
-  .legend span {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-  }
-  .legend i {
-    width: 0.7rem;
-    height: 0.7rem;
-    box-sizing: border-box;
-    border-radius: 2px;
-  }
-  .legend .grey {
-    background: var(--cap-unchanged);
-  }
-  .legend .left {
-    border: 2px dashed var(--outline-default);
-  }
-  .keyboard {
-    position: relative;
-  }
-  .overlay {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    pointer-events: none;
-    z-index: 2;
-    /* High Contrast's --glow is a spread ring, invalid in drop-shadow: no glow there, by design. */
-    filter: drop-shadow(var(--glow));
-  }
-  .overlay line {
-    stroke: var(--accent);
-    stroke-width: 0.45;
-    stroke-linecap: round;
-  }
-  .overlay circle {
-    fill: var(--accent);
-  }
-</style>
+</div>

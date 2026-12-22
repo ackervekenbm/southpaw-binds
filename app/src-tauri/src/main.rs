@@ -32,6 +32,10 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::home,
             commands::finish_first_launch,
+            commands::set_steam_root,
+            commands::cover,
+            commands::set_cover,
+            commands::open_requests,
             commands::open_game,
             commands::choose_start,
             commands::send_intent,
@@ -48,9 +52,7 @@ fn main() {
             commands::save_profile,
             commands::duplicate_profile,
             commands::delete_profile,
-            commands::set_active_profile,
             commands::set_default_profile,
-            commands::use_default_profile,
             commands::set_keyboard,
             commands::layout_caps,
             commands::keycap_labels

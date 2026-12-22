@@ -11,11 +11,11 @@ const item = (reason: string) => ({ context: 'default', command: 'x', label: 'X'
 
 describe('trayChips', () => {
   it('chip_is_the_action_and_its_reason_only', () => {
-    expect(trayChips(vm([item('Bumped')]))).toEqual([{ context: 'default', command: 'x', label: 'X', reason: 'bumped' }])
+    expect(trayChips(vm([item('Bumped')]))).toEqual([{ context: 'default', command: 'x', label: 'X', reason: 'pushed off its key' }])
   })
 
   it('reason_tags', () => {
     const tags = ['Bumped', 'Cleared', 'UnboundByDefault'].map((r) => trayChips(vm([item(r)]))[0].reason)
-    expect(tags).toEqual(['bumped', 'cleared', 'unbound'])
+    expect(tags).toEqual(['pushed off its key', 'you cleared it', 'no key in the game either'])
   })
 })

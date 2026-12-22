@@ -199,7 +199,7 @@ fn autoexec_with_binds(e: &GameEnv) -> Option<PathBuf> {
         .then_some(p)
 }
 
-fn rows(game: &GameDef, current: &BindingSet, desired: &BindingSet) -> Vec<DiffRow> {
+pub(crate) fn rows(game: &GameDef, current: &BindingSet, desired: &BindingSet) -> Vec<DiffRow> {
     let mut keys: BTreeMap<(String, String), (Vec<String>, Vec<String>)> = BTreeMap::new();
     for ((c, k), cmd) in current.iter() {
         keys.entry((c.clone(), cmd.clone()))

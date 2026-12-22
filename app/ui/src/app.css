@@ -1,190 +1,25 @@
 /* Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm) */
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 
-/* Colours, radius, font and glow come from lib/themes.ts, set on <html> by main.ts. */
-:root {
-  color-scheme: dark;
-  font-family: var(--font);
-}
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--fg);
-}
-
-button {
-  font: inherit;
-  color: var(--fg);
-  background: var(--panel);
-  border: 1px solid var(--muted);
-  border-radius: var(--radius);
-  padding: 0.35rem 0.8rem;
-  cursor: pointer;
-}
-
-button:hover:not(:disabled) {
-  border-color: var(--accent);
-  box-shadow: var(--glow);
-}
-
-/* A text link and a banner's × have no box, so the box's glow would hug the text. */
-button.link:hover:not(:disabled),
-.banner button:hover:not(:disabled):not(.act) {
-  box-shadow: none;
-  color: var(--fg);
-}
-
-input,
-select {
-  font: inherit;
-  color: var(--fg);
-  background: var(--panel);
-  border: 1px solid var(--muted);
-  border-radius: var(--radius);
-  padding: 0.3rem 0.5rem;
-  accent-color: var(--accent);
-}
-
-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-button[aria-pressed='true'],
-button[aria-current='page'] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.row {
-  display: flex;
-  gap: 0.6rem;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-
-.banner {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  background: var(--danger);
-  padding: 0.5rem 0.8rem;
-  border-radius: var(--radius);
-  margin-bottom: 1rem;
-}
-
-.banner button {
-  background: none;
-  border: 0;
-  box-shadow: none;
-  font-size: 1.2rem;
-}
-
-/* Not an error: a notice with its own action button. */
-.banner.info {
-  background: var(--panel);
-  border: 1px solid var(--accent);
-}
-
-.banner.info span {
-  flex: 1;
-}
-
-.banner .act {
-  border: 1px solid var(--accent);
-  color: var(--accent);
-  font-size: 1rem;
-}
-
-/* A button that reads as a link, inside a line of text. */
-button.link {
-  font: inherit;
-  padding: 0;
-  border: none;
-  background: none;
-  box-shadow: none;
-  color: var(--accent);
-  text-decoration: underline;
-}
+@import './styles/tokens.css';
+@import './styles/controls.css';
+@import './styles/keyboard.css';
+@import './styles/pages.css';
+@import './styles/games.css';
+@import './styles/profiles.css';
 
 /* Follows the pointer during a drag; pointer-events none so hit-testing sees the key below. */
 .drag-ghost {
   position: fixed;
-  left: 0;
-  top: 0;
+  left: 4px;
+  top: 4px;
   pointer-events: none;
-  z-index: 10;
+  z-index: 50;
   background: var(--accent);
-  color: var(--bg);
-  padding: 0.2rem 0.6rem;
+  color: var(--accent-fg);
+  padding: 4px 12px;
   border-radius: 999px;
-  font-size: 0.8rem;
-}
-
-/* Set up screens: start choice, "Which file counts?". */
-.first-run {
-  max-width: 44rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-}
-.first-run h2 {
-  font-size: 1.2rem;
-  margin: 0;
-}
-.first-run p {
-  margin: 0;
-}
-.first-run .steps {
-  font-size: 1.1rem;
-  color: var(--accent);
-}
-.first-run code {
-  word-break: break-all;
-}
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  align-items: stretch;
-  gap: 1rem;
-}
-.card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.5rem;
-  padding: 1.2rem 1.4rem;
-  text-align: left;
-  font-size: 1.05rem;
-}
-.muted {
-  color: var(--muted);
-}
-.card .hint {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-.card .tag {
-  font-size: 0.75rem;
-  color: var(--accent);
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  padding: 0.1rem 0.6rem;
-}
-.first-run .primary:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.first-run .warning {
-  padding: 0.5rem 0.8rem;
-  border: 1px solid var(--danger);
-  border-radius: var(--radius);
+  font-size: var(--t-s);
+  font-weight: 650;
+  box-shadow: var(--shadow);
 }
