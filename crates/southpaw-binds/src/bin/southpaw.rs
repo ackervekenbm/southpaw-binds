@@ -20,6 +20,7 @@ use std::path::PathBuf;
 #[derive(Parser)]
 #[command(
     name = "southpaw",
+    version = southpaw_binds::VERSION,
     about = "Southpaw Binds: because WASD was never for us. Rebinds game keys for left-handed play."
 )]
 struct Cli {

@@ -160,3 +160,8 @@ pub fn layout_caps(layout: Layout) -> Vec<Cap> {
 pub fn keycap_labels() -> BTreeMap<String, String> {
     crate::labels::keycap_labels()
 }
+
+#[tauri::command]
+pub fn version() -> String {
+    southpaw_binds::version_text()
+}

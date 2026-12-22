@@ -18,6 +18,21 @@ pub mod settings;
 #[doc(hidden)]
 pub mod testkit;
 
+/// This build's version. GitHub's builds set it (`scripts/build-version.sh`), each its own; any
+/// other build is a `-dev` one.
+pub const VERSION: &str = match option_env!("SPB_VERSION") {
+    Some(v) => v,
+    None => concat!(env!("CARGO_PKG_VERSION"), "-dev"),
+};
+
+/// The version for people, with the commit it was built from when that is known.
+pub fn version_text() -> String {
+    match option_env!("SPB_COMMIT") {
+        Some(c) => format!("{VERSION} ({c})"),
+        None => VERSION.into(),
+    }
+}
+
 pub const PRESET_OKL: &str = include_str!("../../../definitions/profiles/right-hand-okl.toml");
 pub const GAME_CS2: &str = include_str!("../../../definitions/games/cs2.toml");
 pub const GAME_HLL: &str = include_str!("../../../definitions/games/hll.toml");

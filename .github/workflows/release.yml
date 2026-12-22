@@ -48,6 +48,14 @@ jobs:
           npm ci
           npm run build
 
+      - name: Give this build its version
+        shell: bash
+        env:
+          COMMIT: ${{ github.sha }}
+        run: |
+          v=$(scripts/build-version.sh rc)
+          echo "$v" | tee -a "$GITHUB_ENV"
+
       - name: Build app release exe
         run: cargo build -p southpaw-app --release --locked --features custom-protocol
 
@@ -66,11 +74,7 @@ jobs:
         id: files
         shell: pwsh
         run: |
-          $version = (Get-Content app\src-tauri\tauri.conf.json -Raw | ConvertFrom-Json).version
-          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_NAME -ne "v$version") {
-            throw "tag $env:GITHUB_REF_NAME does not match version $version in tauri.conf.json"
-          }
-          $exe = "SouthpawBinds-$version-portable.exe"
+          $exe = "SouthpawBinds-$env:SPB_VERSION-portable.exe"
           New-Item -ItemType Directory dist | Out-Null
           Copy-Item target\release\southpaw-app.exe "dist\$exe"
           $hash = (Get-FileHash -Algorithm SHA256 "dist\$exe").Hash.ToLower()

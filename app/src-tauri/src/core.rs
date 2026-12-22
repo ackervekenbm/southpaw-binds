@@ -2412,7 +2412,7 @@ mod tests {
             [second.as_str(), first.as_str()]
         );
         assert!(l[0].created >= l[1].created && l[1].created > 0);
-        assert_eq!(l[0].app_version, env!("CARGO_PKG_VERSION"));
+        assert_eq!(l[0].app_version, southpaw_binds::VERSION);
         let exists = |path: PathBuf| {
             l[0].files
                 .iter()

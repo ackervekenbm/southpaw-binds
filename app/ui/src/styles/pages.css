@@ -47,6 +47,7 @@ code { font: 12px/1.5 ui-monospace, Consolas, monospace; color: var(--muted); ov
 .settings section { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--s6); padding: var(--s5) 0; border-top: 1px solid var(--line); }
 .settings section:first-child { border: 0; padding-top: 4px; }
 .shead { display: grid; gap: 4px; align-content: start; }
+.settings .version { padding-top: var(--s5); border-top: 1px solid var(--line); user-select: text; }
 .settings h3 { margin-bottom: 10px; color: var(--muted); font-size: var(--t-s); }
 .picks { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); align-items: stretch; }
 .pick { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: var(--s4); color: var(--fg); justify-content: flex-start; }
