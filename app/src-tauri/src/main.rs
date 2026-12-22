@@ -55,7 +55,8 @@ fn main() {
             commands::set_default_profile,
             commands::set_keyboard,
             commands::layout_caps,
-            commands::keycap_labels
+            commands::keycap_labels,
+            commands::version
         ]);
     if let Err(e) = app.run(tauri::generate_context!()) {
         // A windows-subsystem exe has no console, so a panic message would be lost.

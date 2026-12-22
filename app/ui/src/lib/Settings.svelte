@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script lang="ts">
+  import { version } from './api'
   import type { Layout } from './bindings/Layout'
   import Icon from './Icon.svelte'
   import KeyboardPick from './KeyboardPick.svelte'
@@ -57,5 +58,6 @@
         {/each}
       </div>
     </section>
+    {#await version() then v}<p class="muted small version">Version {v}</p>{/await}
   </div>
 </Page>

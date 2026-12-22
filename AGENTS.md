@@ -51,7 +51,7 @@ member, so plain `cargo` commands build and test only it) and the desktop app
 | `app/ui/src/lib/Preview.svelte` | Preview & Apply: the changed actions, now → after, grouped by context when there are several, **Keep as it is** per row (`Intent::KeepAsIs`), what happens (backup, files written), warnings, and Apply in the header with a confirm; off while a warning blocks or nothing changes. A refused apply reloads the preview |
 | `app/ui/src/lib/WhichFile.svelte`, `Backups.svelte` | The "Which file counts?" check in three steps, and a game's backups: a table, **Restore…** with a confirm that lists what happens to each file, then the report; show in folder. A restore that wrote reopens the game |
 | `app/ui/src/lib/Profiles.svelte`, `ProfileKeyboard.svelte`, `profile.ts` | Profiles: the picker in the header; one bar with name, Make default, Duplicate, Delete (confirm), Revert and Save; the keyboard on the player's layout, a key's own name large and its partner's under it; the pair strip and the list of pairs (`sortPairs`), a pair with a key the keyboard lacks marked. Dragging a key onto another pairs them, or Enter on one and then the other (`press`). The built-in is read-only. Edits stay in the UI until Save; leaving or picking another with unsaved edits asks Save, Discard or Keep editing. `ProfileKeyboard` is read-only without handlers (the first launch). Vitest in `profile.test.ts` |
-| `app/ui/src/lib/FirstLaunch.svelte`, `Settings.svelte`, `KeyboardPick.svelte` | First launch: the keyboard, then the default profile drawn on it; **Go to your games**, or **Change keys first** (a copy made the default, then Profiles). Settings: the keyboard (ISO/ANSI) and the look |
+| `app/ui/src/lib/FirstLaunch.svelte`, `Settings.svelte`, `KeyboardPick.svelte` | First launch: the keyboard, then the default profile drawn on it; **Go to your games**, or **Change keys first** (a copy made the default, then Profiles). Settings: the keyboard (ISO/ANSI), the look and the app's version |
 | `app/ui/src/lib/facts.ts` | The words about games: `summaryText`, `lineStatus`, `mainLine` (the account a tile shows), `hintText`, `day`; `named` and `sortGames` for Games. Vitest in `facts.test.ts` |
 | `app/ui/src/lib/themes.ts`, `colour.ts` | Themes (Neon, High Contrast) as CSS-variable sets in `localStorage` `spb.theme`, applied in `main.ts` (`data-theme` on `<html>`); `themes.test.ts` checks WCAG contrast and CVD-safe category colours |
 | `app/ui/src/lib/popup.ts`, `pref.ts`, `drag.ts` | `popup`: the action every menu uses (focus, arrows, Escape, click outside). `pref`: one remembered choice in `localStorage`. `drag`: framework-free pointer drag (threshold, hit-test on `data-key`, ghost, `onOver`); Vitest in `drag.test.ts` |
@@ -195,9 +195,9 @@ are skipped).
     `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked --
     -D warnings`, `cargo test --workspace --locked`;
   - job `windows`: `cargo test --locked`, `npm ci && npm run build` in
-    `app/ui`, the CLI release build (artifact `southpaw-windows`), then the app
+    `app/ui`, the CLI release build (artifact `southpaw-windows-<version>`), then the app
     release build (`cargo build -p southpaw-app --release --locked --features
-    custom-protocol`, artifact `southpaw-app-windows`). A `dumpbin /dependents`
+    custom-protocol`, artifact `southpaw-app-windows-<version>`, holding `SouthpawBinds-<version>.exe`). A `dumpbin /dependents`
     step fails the job if the exe imports `vcruntime140` (the VC runtime must be
     static).
 - The `check` job also fails on drift: it deletes the generated files, runs
@@ -209,12 +209,17 @@ are skipped).
 
 ## Releases
 
+- Every build has its own version (`southpaw_binds::VERSION`: shown by
+  `southpaw --version` and stored in a backup's manifest; `version_text` adds the
+  commit, for Settings): CI `0.1.0-ci.<run number>`, a manual Release run
+  `0.1.0-rc.<run number>`, a `v*` tag `0.1.0`, any other build `0.1.0-dev`.
+  `scripts/build-version.sh` works it out from `tauri.conf.json` and sets
+  `SPB_VERSION` and `SPB_COMMIT` for the build. A re-run keeps its number.
 - `.github/workflows/release.yml`: job `build` (Windows, `contents: read`,
   checkout with `persist-credentials: false`) builds the app as
   the `windows` job does, fails if `dumpbin /dependents` shows `vcruntime140`
   or `WebView2Loader.dll` (both must be linked statically: the release is one
-  exe), copies it to `SouthpawBinds-<version>-portable.exe` (version from
-  `tauri.conf.json`) and writes `<exe>.sha256` (`<hex>  <name>`).
+  exe), copies it to `SouthpawBinds-<version>-portable.exe` and writes `<exe>.sha256` (`<hex>  <name>`).
 - Every run uploads both as the artifact `southpaw-binds-portable`; a manual
   run (`workflow_dispatch`) stops there. On a `v*` tag, job `release`
   (`needs: build`, Ubuntu, the only job with `contents: write`) downloads the

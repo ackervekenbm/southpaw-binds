@@ -303,3 +303,13 @@ fn three_files_apply_status_restore_roundtrip() {
         assert_eq!(&std::fs::read(p).unwrap(), o, "{}", p.display());
     }
 }
+
+#[test]
+fn version_names_the_build() {
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_southpaw"))
+        .arg("--version")
+        .output()
+        .unwrap();
+    let out = String::from_utf8(out.stdout).unwrap();
+    assert!(out.contains(southpaw_binds::VERSION), "{out}");
+}

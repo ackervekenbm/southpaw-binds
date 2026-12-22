@@ -99,6 +99,14 @@ jobs:
           npm ci
           npm run build
 
+      - name: Give this build its version
+        shell: bash
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          v=$(scripts/build-version.sh ci)
+          echo "$v" | tee -a "$GITHUB_ENV"
+
       - name: Build release exe
         run: cargo build --release --locked
 
@@ -115,16 +123,24 @@ jobs:
           if ($d -notmatch 'Image has the following dependencies') { throw 'dumpbin printed no dependency list' }
           if ($d -match 'vcruntime140') { throw 'VC runtime is dynamically linked' }
 
+      - name: Name the exes after their version
+        shell: bash
+        run: |
+          mkdir dist
+          cp target/release/southpaw.exe dist/
+          cp target/release/southpaw-app.exe "dist/SouthpawBinds-$SPB_VERSION.exe"
+          dist/southpaw.exe --version
+
       - name: Upload exe
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: southpaw-windows
-          path: target/release/southpaw.exe
+          name: southpaw-windows-${{ env.SPB_VERSION }}
+          path: dist/southpaw.exe
           retention-days: 14
 
       - name: Upload app exe
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: southpaw-app-windows
-          path: target/release/southpaw-app.exe
+          name: southpaw-app-windows-${{ env.SPB_VERSION }}
+          path: dist/SouthpawBinds-*.exe
           retention-days: 14
