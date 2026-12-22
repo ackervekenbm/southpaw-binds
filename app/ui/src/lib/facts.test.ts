@@ -15,7 +15,7 @@ const facts: GameFacts = {
   single_file: null,
   start: 'fresh',
   profile_slug: 'builtin:right-hand-okl',
-  profile_name: 'Right hand',
+  profile_name: 'Southpaw',
   follows_default: true,
   applied: true,
 }
@@ -26,7 +26,7 @@ describe('factsText', () => {
       title: 'Counter-Strike 2 · Steam account Lefty',
       file: 'File: local ✓ confirmed',
       start: 'Game defaults, swapped to the right',
-      profile: 'Profile: Right hand (default)',
+      profile: 'Profile: Southpaw (default)',
     })
   })
   it('falls back to the account id, says cloud, keep and a picked profile', () => {

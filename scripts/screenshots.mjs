@@ -44,11 +44,12 @@ await shot('first-launch.png', {
   steps: (tab) => tab.getByRole('button', { name: 'ISO' }).click(),
 })
 await shot('game-page.png', { steps: lefty })
-// Hell Let Loose has no account: Set up (its row is after CS2's two), the start question, then the editor with its tab bar.
+// Hell Let Loose has no account: Set up (its row is after CS2's two), the start question, then the editor, every situation at once.
 await shot('game-page-hll.png', {
   steps: async (tab) => {
     await tab.getByRole('button', { name: 'Set up' }).last().click()
     await tab.getByRole('button', { name: /Start over/ }).click()
+    await tab.locator('[data-key="KeyO"]').click()
   },
 })
 await shot('game-page-high-contrast.png', { theme: 'high-contrast', steps: lefty })
@@ -69,7 +70,7 @@ await shot('profiles.png', {
 await shot('backups.png', {
   steps: async (tab) => {
     await lefty(tab)
-    await nav(tab, 'Backups')
+    await tab.getByRole('button', { name: 'Backups' }).click() // in the facts strip
     await tab.addStyleTag({ content: 'tr:has(.warn) { display: none }' }) // the mock's damaged backup
   },
 })

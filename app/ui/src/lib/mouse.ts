@@ -10,10 +10,10 @@ const cap = (key: string, x: number, y: number, w: number, h: number): Cap => ({
 
 export const MOUSE_CAPS: Cap[] = [
   cap('Mouse1', 0, 0, 7, 12),
-  cap('WheelUp', 7, 0, 4, 4),
-  cap('Mouse3', 7, 4, 4, 4),
-  cap('WheelDown', 7, 8, 4, 4),
-  cap('Mouse2', 11, 0, 7, 12),
+  cap('WheelUp', 7, 0, 6, 4),
+  cap('Mouse3', 7, 4, 6, 4),
+  cap('WheelDown', 7, 8, 6, 4),
+  cap('Mouse2', 13, 0, 7, 12),
   cap('Mouse4', 0, 14, 5, 5),
   cap('Mouse5', 0, 20, 5, 5),
 ]

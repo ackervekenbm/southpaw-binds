@@ -17,7 +17,7 @@
   import { mouseCapture, wheelCapture } from './lib/capture'
   import { createDrag, keyAt } from './lib/drag'
   import ContextTabs from './lib/ContextTabs.svelte'
-  import { inContext, trayCounts } from './lib/contexts'
+  import { inContexts, trayCounts } from './lib/contexts'
   import FactsStrip from './lib/FactsStrip.svelte'
   import FirstLaunch from './lib/FirstLaunch.svelte'
   import { factsText, setupBanner } from './lib/facts'
@@ -29,6 +29,7 @@
   import Profiles from './lib/Profiles.svelte'
   import type { Selection } from './lib/selection'
   import Settings from './lib/Settings.svelte'
+  import KeyInfo from './lib/KeyInfo.svelte'
   import Shell, { type Mode } from './lib/Shell.svelte'
   import StartScreen from './lib/StartScreen.svelte'
   import Tray from './lib/Tray.svelte'
@@ -39,7 +40,7 @@
   let startHint = $state<StartHint>({ suggested: 'keep', reason: null })
   // Where the user is: Home, a game's panel (setup, editor, preview, which-file), or a sidebar page.
   let place = $state<Place>({ kind: 'home' })
-  // The game and account the core has open (a refused open keeps it): what Backups lists and the sidebar returns to.
+  // The game and account the core has open (a refused open keeps it): what Backups lists and its back link returns to.
   // `who` is null for a game without accounts: no account is ever shown for it.
   let lastGame = $state<{ game: string; account: number; name: string; who: string | null } | null>(null)
   const gameLine = (g: { name: string; who: string | null }) => (g.who === null ? g.name : `${g.name} · ${g.who}`)
@@ -67,10 +68,10 @@
     }
   }
   let selection = $state<Selection | null>(null)
-  // The editor's context tab (the first until one is picked; reset on open): keyboard, tray and drawer show only it.
-  let context = $state('')
-  const contextId = $derived(vm?.contexts.some((c) => c.id === context) ? context : (vm?.contexts[0]?.id ?? ''))
-  const shown = $derived(vm && inContext(vm, contextId))
+  // The editor's contexts, one, a whole tab's or all (all until one is picked; reset on open): keyboard, tray and drawer show only them.
+  let contexts = $state<string[]>([])
+  const contextIds = $derived(contexts.length ? contexts : (vm?.contexts.map((c) => c.id) ?? []))
+  const shown = $derived(vm && inContexts(vm, contextIds))
   let picking = $state(false)
   // Any Undo, and any other intent that succeeds, makes the undo toast stale.
   // Every intent edits, so none is sent from the read-only defaults view.
@@ -88,9 +89,10 @@
     clearTimeout(toastTimer)
     toast = null
   }
-  async function clear(context: string, key: string) {
-    const label = vm?.keys.find((k) => k.context === context && k.key === key)?.label ?? key
-    await act({ kind: 'Clear', context, key })
+  async function clear(contexts: string[], key: string) {
+    const held = vm?.keys.filter((k) => contexts.includes(k.context) && k.key === key) ?? []
+    const label = held.length > 1 ? `${held.length} actions` : (held[0]?.label ?? key)
+    await act({ kind: 'Clear', contexts, key })
     if (error) return
     clearTimeout(toastTimer)
     toast = `Cleared ${label}`
@@ -103,7 +105,7 @@
 
   // An opened game replaces the whole game page: setup or editor.
   function show(game: string, account: number, opened: Opened) {
-    ;[vm, selection, context, fileStateDismissed, setupDismissed, mode] = [null, null, '', false, false, 'edit']
+    ;[vm, selection, contexts, fileStateDismissed, setupDismissed, mode] = [null, null, [], false, false, 'edit']
     if (opened.kind === 'Ready') vm = opened
     else startHint = opened.hint
     error = opened.kind === 'Ready' ? opened.notice : null
@@ -111,7 +113,13 @@
     place = next(place, { kind: 'opened', game, account, ready: opened.kind === 'Ready', confirmed })
     loadProfiles()
   }
-  // The game in memory, if any: the sidebar goes back to it, keeping its undo history and unsaved edits.
+  // Profiles, Backups and Settings link back to the game they were opened from; Home ends that.
+  let fromGame = $state(false)
+  $effect(() => {
+    if (place.kind === 'game') fromGame = true
+    else if (place.kind === 'home') fromGame = false
+  })
+  // The game in memory, if any: going back to it keeps its undo history and unsaved edits.
   const resumable = $derived(vm && lastGame ? lastGame : null)
   // A stale error (another account's failed open) never shows on the resumed page.
   function resume() {
@@ -187,14 +195,18 @@
     threshold: 4,
     hitTest: keyAt,
     onDrop: (source, to, alt) =>
-      act({
-        kind: 'Move',
-        context: source.context,
-        command: source.command,
-        from: source.kind === 'key' ? source.key : null,
-        to,
-        swap: alt,
-      }),
+      act(
+        source.kind === 'key' && source.whole && contextIds.length > 1
+          ? { kind: 'MoveKey', contexts: contextIds, from: source.key, to, swap: alt }
+          : {
+              kind: 'Move',
+              context: source.context,
+              command: source.command,
+              from: source.kind === 'key' ? source.key : null,
+              to,
+              swap: alt,
+            },
+      ),
     onClick: (source) => (selection = { context: source.context, command: source.command }),
   })
 
@@ -226,7 +238,7 @@
     if (r.action === 'cancel' || r.action === 'deselect') drag.cancel()
     if (r.action === 'deselect') selection = null
     if (r.action === 'closePicker') picking = false
-    if (r.intent?.kind === 'Clear') clear(r.intent.context, r.intent.key)
+    if (r.intent?.kind === 'Clear') clear(r.intent.contexts, r.intent.key)
     else if (r.intent) act(r.intent)
   }
 
@@ -255,7 +267,7 @@
   sidebar={booted}
   {vm}
   {act}
-  back={resumable && { label: gameLine(resumable), onclick: resume }}
+  back={fromGame && resumable ? { label: gameLine(resumable), onclick: resume } : null}
   gameName={lastGame?.name ?? null}
   onpreview={() => (place = next(place, { kind: 'preview' }))}>
   {#if error}
@@ -308,8 +320,6 @@
           if (r.warnings.length) error = [error, ...r.warnings].filter(Boolean).join(' ')
         }}
       />
-    {:else}
-      <p>Open a game on Home to see its backups.</p>
     {/if}
   {:else if place.kind === 'first-launch'}
     <FirstLaunch
@@ -320,18 +330,18 @@
       onadjust={() => (place = next(place, { kind: 'nav', to: 'profiles' }))}
     />
   {:else}
-    <button class="link back" onclick={() => (place = next(place, { kind: 'home' }))}>← Home</button>
+    <!-- One back link, always one step up. -->
     {#if place.panel === 'preview'}
       <button class="link back" onclick={() => (place = next(place, { kind: 'back' }))}>← Back to editor</button>
+    {:else}
+      <button class="link back" onclick={() => (place = next(place, { kind: 'home' }))}>← Home</button>
     {/if}
-    {#if place.panel !== 'editor' || !vm?.facts}
-      <!-- The editor's facts strip has this line; the other panels still name the game and account. -->
+    {#if lastGame?.who !== null && (place.panel !== 'editor' || !vm?.facts)}
+      <!-- The editor's facts strip has this line; the other panels still name the account. -->
       <p class="title">
         <strong>{vm?.facts
             ? factsText(vm.facts, vm.game_name).title
-            : lastGame?.who === null
-              ? lastGame.name
-              : `${lastGame?.name ?? place.game} · Steam account ${lastGame?.who ?? place.account}`}</strong>
+            : `${lastGame?.name ?? place.game} · Steam account ${lastGame?.who ?? place.account}`}</strong>
       </p>
     {/if}
     {#if place.panel === 'setup'}
@@ -391,9 +401,9 @@
       <ContextTabs
         contexts={vm.contexts}
         trays={trayCounts(vm)}
-        selected={contextId}
-        onselect={(id) => {
-          context = id
+        selected={contextIds}
+        onselect={(ids) => {
+          contexts = ids
           selection = null
         }}
       />
@@ -402,8 +412,9 @@
         {mode}
         bind:selection
         onpick={drag.down}
-        oncontext={(kv) => clear(kv.context, kv.key)}
+        oncontext={(kv) => clear(contextIds, kv.key)}
       />
+      <KeyInfo vm={shown!} {mode} {selection} onpick={drag.down} onselect={(s) => (selection = s)} />
       <Tray
         vm={shown!}
         {mode}
@@ -475,7 +486,7 @@
 
 <style>
   .back {
-    margin: 0 1rem 0.6rem 0;
+    margin-bottom: 0.6rem;
   }
   .title {
     margin: 0 0 1rem;

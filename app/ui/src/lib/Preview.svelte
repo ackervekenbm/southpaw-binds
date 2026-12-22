@@ -239,8 +239,14 @@
     margin: 0;
   }
   .row {
-    margin-top: auto;
-    padding-top: 1rem;
+    /* A long list scrolls behind it: Apply stays in reach. */
+    position: sticky;
+    /* main's bottom padding, or the list would show under the bar. */
+    bottom: -1.5rem;
+    margin: auto 0 0;
+    padding: 0.8rem 0;
+    background: var(--bg);
+    border-top: 1px solid var(--muted);
   }
   .primary {
     border-color: var(--accent);

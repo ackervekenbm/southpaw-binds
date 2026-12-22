@@ -170,11 +170,11 @@
   {#if doc}
     <section class="editor" aria-label="Profile editor">
       <div class="bar">
-        <input class="name" aria-label="Profile name" bind:value={doc.name} disabled={ro} />
         {#if ro}
           <span class="hint">The built-in profile is read-only.</span>
           <button class="primary" onclick={duplicate}>Duplicate to edit</button>
         {:else}
+          <label>Name <input class="name" bind:value={doc.name} /></label>
           <button disabled={!dirty} onclick={revert}>Revert</button>
           <button class="primary" disabled={!dirty || issues.length > 0} onclick={save}>Save</button>
         {/if}
@@ -266,8 +266,6 @@
     margin-bottom: 0.5rem;
   }
   .name {
-    font: inherit;
-    padding: 0.3rem 0.5rem;
     min-width: 12rem;
   }
   .bar .hint {

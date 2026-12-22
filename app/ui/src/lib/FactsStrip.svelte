@@ -49,7 +49,8 @@
 </script>
 
 <section class="facts" aria-label="This game and account">
-  <strong>{t.title}</strong>
+  <!-- The header names the game; a game without accounts has nothing to add. -->
+  {#if facts.accounts}<strong>{t.title}</strong>{/if}
   <p>
     <span>{t.file}{#if !facts.single_file}{' '}<button class="link" onclick={oncheck}>check</button>{/if}</span>
     <span class="sep">·</span>

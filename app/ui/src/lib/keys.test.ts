@@ -119,7 +119,7 @@ describe('routeKey', () => {
 
   it('delete_clears_the_selection_first_key', () => {
     expect(routeKey({ ...ed, selection: sel('+jump') }, ev('Delete', 'Delete'))).toEqual({
-      intent: { kind: 'Clear', context: 'default', key: 'F7' },
+      intent: { kind: 'Clear', contexts: ['default'], key: 'F7' },
       prevent: true,
     })
   })
@@ -127,7 +127,7 @@ describe('routeKey', () => {
   it('delete_clears_a_raw_selection', () => {
     expect(routeKey({ ...ed, selection: sel('say gg') }, ev('Delete', 'Delete')).intent).toEqual({
       kind: 'Clear',
-      context: 'default',
+      contexts: ['default'],
       key: 'raw:JOY1',
     })
   })
@@ -137,6 +137,13 @@ describe('routeKey', () => {
     expect(routeKey(s, ev('Delete', 'Delete', false, cap('raw:L_TRIGGER'))).intent).toMatchObject({ key: 'raw:L_TRIGGER' })
     // A focused cap that is not one of the selection's keys clears nothing.
     expect(routeKey(s, ev('Delete', 'Delete', false, cap('F7')))).toEqual({ prevent: false })
+  })
+
+  it('delete_on_a_shared_cap_clears_all_of_it_but_from_a_row_one_action', () => {
+    const f7 = ed.vm.keys.find((k) => k.key === 'F7')!
+    const s = { ...ed, vm: { ...ed.vm, keys: [...ed.vm.keys, { ...f7, context: 'other' }] }, selection: sel('+jump') }
+    expect(routeKey(s, ev('Delete', 'Delete', false, cap('F7'))).intent).toMatchObject({ contexts: ['default', 'other'] })
+    expect(routeKey(s, ev('Delete', 'Delete')).intent).toMatchObject({ contexts: ['default'] })
   })
 
   it('delete_on_empty_default_cap_does_nothing', () => {

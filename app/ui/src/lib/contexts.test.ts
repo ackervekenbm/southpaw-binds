@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest'
 import type { ViewModel } from './bindings/ViewModel'
-import { groupRows, groupTabs, inContext, trayCounts } from './contexts'
+import { groupRows, groupTabs, inContexts, keyActions, trayCounts } from './contexts'
 import hll from './fixtures/hll.json'
 
 const c = (id: string, tab: string | null) => ({ id, label: id, tab })
@@ -52,15 +52,44 @@ describe('trayCounts', () => {
   })
 })
 
-describe('inContext', () => {
-  it('keeps only the context’s keys, chips and rows', () => {
-    const vm = hll as unknown as ViewModel
+describe('inContexts', () => {
+  const vm = hll as unknown as ViewModel
+  it('keeps only the contexts’ keys, chips and rows', () => {
     const id = vm.contexts[1].id
-    const v = inContext(vm, id)
+    const v = inContexts(vm, [id])
     expect(v.keys.length && v.actions.length).toBeTruthy()
     expect([...v.keys, ...v.tray, ...v.actions].every((x) => x.context === id)).toBe(true)
     const tray = { ...vm, tray: [{ context: id, command: 'x', label: 'X', category: 'other', reason: 'Cleared' }, { context: 'other', command: 'y', label: 'Y', category: 'other', reason: 'Cleared' }] } as ViewModel
-    expect(inContext(tray, id).tray.map((t) => t.command)).toEqual(['x'])
+    expect(inContexts(tray, [id]).tray.map((t) => t.command)).toEqual(['x'])
     expect(v.caps).toBe(vm.caps)
+  })
+  it('shows a shared key as what it mainly does, not as a menu action', () => {
+    const all = inContexts(vm, vm.contexts.map((c) => c.id))
+    expect(all.keys.length).toBe(vm.keys.length)
+    expect(all.keys.find((k) => k.key === 'KeyK')?.label).toBe('Strafe left')
+    expect(all.keys.find((k) => k.key === 'Space')?.label).toBe('Jump')
+  })
+  it('shows a whole tab, its first context first', () => {
+    const ids = groupTabs(vm.contexts)[1].items.map((c) => c.id)
+    expect(ids[0]).toBe('onfoot')
+    const onO = inContexts(vm, ids).keys.filter((k) => k.key === 'KeyO')
+    expect(onO.map((k) => k.context)).toEqual(['onfoot', 'artillery', 'riflegrenade'])
+  })
+})
+
+describe('keyActions', () => {
+  const vm = hll as unknown as ViewModel
+  const infantry = inContexts(vm, groupTabs(vm.contexts)[1].items.map((c) => c.id))
+  const forward = infantry.keys.find((k) => k.key === 'KeyO')!
+  it('lists every action on the selection’s key', () => {
+    const [s, ...rest] = keyActions(infantry, 'edit', forward)
+    expect(rest).toEqual([])
+    expect([s.key, s.rows.map((r) => r.context)]).toEqual(['KeyO', ['onfoot', 'artillery', 'riflegrenade']])
+    // The defaults view goes by the default keys.
+    expect(keyActions(infantry, 'defaults', forward).map((x) => x.key)).toEqual(['KeyW'])
+  })
+  it('lists one action in one situation, and nothing without a selection', () => {
+    expect(keyActions(inContexts(vm, ['onfoot']), 'edit', forward).map((x) => x.rows.length)).toEqual([1])
+    expect(keyActions(infantry, 'edit', null)).toEqual([])
   })
 })

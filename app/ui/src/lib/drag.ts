@@ -4,7 +4,8 @@
 // Pointer drag as a framework-free state machine (HTML5 drag-and-drop is unreliable in WebView2).
 
 export type DragSource =
-  | { kind: 'key'; key: string; command: string; context: string }
+  // `whole`: a cap was dragged, so everything it shows moves; without it only `command` does.
+  | { kind: 'key'; key: string; command: string; context: string; whole?: boolean }
   | { kind: 'tray'; command: string; context: string }
 
 export interface PointerLike {

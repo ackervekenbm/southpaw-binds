@@ -29,7 +29,7 @@
     mode: Mode
     vm: ViewModel | null
     act: (intent: Intent) => void
-    /** The game open in memory: a sidebar entry goes back to it. */
+    /** The game this page was opened from: a link at the top of the page goes back to it. */
     back?: { label: string; onclick: () => void } | null
     /** The open game's name, for the header before its view exists (setup). */
     gameName?: string | null
@@ -52,7 +52,7 @@
   }
   $effect(() => () => clearTimeout(timer))
   // Where the user wanted to go while the profile editor had unsaved edits.
-  type To = 'home' | 'profiles' | 'backups' | 'settings' | 'back'
+  type To = 'home' | 'profiles' | 'settings' | 'back'
   let leaving = $state<To | null>(null)
   const goNow = (to: To) => (to === 'back' ? back?.onclick() : (place = next(place, { kind: 'nav', to })))
   function go(to: To) {
@@ -88,10 +88,7 @@
 <div class="shell" class:setup>
   {#if !setup}<nav aria-label="Main">
     <span class="brand">Southpaw Binds</span>
-    {#if back && place.kind !== 'game'}
-      <button class="back" onclick={() => go('back')}>← {back.label}</button>
-    {/if}
-    {#each [['home', 'Home'], ['profiles', 'Profiles'], ['backups', 'Backups'], ['settings', 'Settings']] as const as [to, name] (to)}
+    {#each [['home', 'Home'], ['profiles', 'Profiles'], ['settings', 'Settings']] as const as [to, name] (to)}
       <button aria-current={place.kind === to ? 'page' : undefined} onclick={() => go(to)}>{name}</button>
     {/each}
     {#if leaving}
@@ -109,12 +106,12 @@
       <span class="summary">
         {vm.summary.changed} changed · {vm.summary.in_tray} in tray
       </span>
+      {#if !away}
       <!-- The defaults view is read-only: every edit button is off there. -->
       <button disabled={ro || !vm.can_undo} onclick={() => act({ kind: 'Undo' })} title="Ctrl+Z">Undo</button>
       <button disabled={ro || !vm.can_redo} onclick={() => act({ kind: 'Redo' })} title="Ctrl+Y">Redo</button>
       <button
         aria-pressed={mode === 'defaults'}
-        disabled={away}
         onclick={() => (mode = mode === 'defaults' ? 'edit' : 'defaults')}
       >
         Show game defaults
@@ -127,21 +124,28 @@
       >
         Preview &amp; Apply
       </button>
+      {/if}
     {:else}
       <h1>{place.kind === 'game' ? (gameName ?? TITLES.game) : TITLES[place.kind]}</h1>
     {/if}
     {#if preview}<span class="tag">Preview — read-only</span>{/if}
   </header>
 
-  <main>{@render children()}</main>
+  <main>
+    {#if back && !setup && place.kind !== 'game' && place.kind !== 'home'}
+      <button class="link back" onclick={() => go('back')}>← {back.label}</button>
+    {/if}
+    {@render children()}
+  </main>
 </div>
 
 <style>
   .shell {
     display: grid;
-    grid-template-columns: 11rem 1fr;
-    grid-template-rows: auto 1fr;
-    min-height: 100vh;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    /* Only the page scrolls: the sidebar and the toolbar stay in reach. */
+    height: 100vh;
   }
   .shell.setup {
     grid-template-columns: 1fr;
@@ -161,8 +165,7 @@
     background: none;
   }
   .back {
-    color: var(--accent);
-    margin-bottom: 0.4rem;
+    margin-bottom: 0.8rem;
   }
   .brand {
     font-weight: 700;
@@ -174,6 +177,9 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.6rem;
+    /* As tall with the toolbar as without it, so pages don't jump. */
+    min-height: 3.7rem;
+    box-sizing: border-box;
     padding: 0.75rem 1.5rem;
     background: var(--panel);
     border-bottom: 1px solid var(--muted);
@@ -214,6 +220,6 @@
   main {
     padding: 1.5rem;
     min-width: 0;
-    overflow-x: auto;
+    overflow: auto;
   }
 </style>

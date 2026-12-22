@@ -1,8 +1,13 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The editor's context tabs: the game's own tabs as headings, one tab per context under them.
+import type { ActionRow } from './bindings/ActionRow'
+import type { Category } from './bindings/Category'
 import type { ContextView } from './bindings/ContextView'
 import type { ViewModel } from './bindings/ViewModel'
+import { selectedKeys, type Selection } from './selection'
+import type { Mode } from './Shell.svelte'
+import { CATEGORIES } from './themes'
 
 export type TabGroup = { tab: string | null; items: ContextView[] }
 
@@ -31,10 +36,15 @@ export function trayCounts(vm: ViewModel): Record<string, number> {
   return n
 }
 
-/** The view with only one context's keys, tray chips and action rows. */
-export const inContext = (vm: ViewModel, id: string): ViewModel => ({
-  ...vm,
-  keys: vm.keys.filter((k) => k.context === id),
-  tray: vm.tray.filter((t) => t.context === id),
-  actions: vm.actions.filter((r) => r.context === id),
-})
+/** The view with only these contexts' keys, tray chips and action rows. A shared cap shows the first: movement before menus, then the order of `ids`. */
+export function inContexts(vm: ViewModel, ids: string[]): ViewModel {
+  const only = <T extends { context: string }>(xs: T[]) => ids.flatMap((id) => xs.filter((x) => x.context === id))
+  const rank = (a: { category: Category }, b: { category: Category }) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category)
+  return { ...vm, keys: only(vm.keys).sort(rank), tray: only(vm.tray), actions: only(vm.actions).sort(rank) }
+}
+
+/** The selection's keys, each with every action it holds in this view. */
+export const keyActions = (vm: ViewModel, mode: Mode, sel: Selection | null): { key: string; rows: ActionRow[] }[] =>
+  selectedKeys(vm, mode, sel)
+    .map((key) => ({ key, rows: vm.actions.filter((r) => (mode === 'edit' ? r.keys : r.default_keys).includes(key)) }))
+    .filter((k) => k.rows.length)

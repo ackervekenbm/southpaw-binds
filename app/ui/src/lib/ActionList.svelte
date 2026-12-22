@@ -149,15 +149,6 @@
     align-items: center;
     margin: 0.5rem 0;
   }
-  input,
-  select {
-    font: inherit;
-    color: var(--fg);
-    background: var(--panel);
-    border: 1px solid var(--muted);
-    border-radius: var(--radius);
-    padding: 0.3rem 0.5rem;
-  }
   .assign {
     position: relative;
     display: inline-flex;

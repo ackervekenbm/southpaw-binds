@@ -51,7 +51,7 @@
     display: flex;
     gap: 0.5rem;
     align-items: center;
-    margin-top: 1.5rem;
+    margin-top: 1rem;
   }
   h2 {
     font-size: 0.9rem;
@@ -63,7 +63,7 @@
     gap: 0.4rem;
     align-items: center;
     overflow-x: auto;
-    padding-bottom: 0.3rem;
+    padding: 0.3rem 0;
   }
   .chip {
     display: inline-flex;

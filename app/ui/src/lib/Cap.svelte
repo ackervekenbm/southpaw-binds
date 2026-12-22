@@ -47,8 +47,10 @@
     oncontext: (kv: KeyView, e: MouseEvent) => void
   } = $props()
 
-  const badge: Record<KeyStatus, string> = { Unchanged: '', Moved: '', Edited: '✎' }
+  // Several contexts shown at once: the first action is the cap's face, the badge counts them all.
   let s = $derived(shown[0])
+  let more = $derived(shown.length - 1)
+  let mark = $derived((shown.some((k) => k.status === 'Edited') ? '✎' : '') + (more > 0 ? `×${shown.length}` : ''))
   let legend = $derived(keyName(cap.key))
 
   function onkeydown(e: KeyboardEvent) {
@@ -61,7 +63,7 @@
 <div
   class="cap"
   class:empty={!s}
-  class:filled={s && s.status !== 'Unchanged'}
+  class:filled={shown.some((k) => k.status !== 'Unchanged')}
   class:inert
   class:raised
   class:selected
@@ -74,7 +76,7 @@
   style:--fill={s && `var(--cat-${s.category})`}
   style:--ink={s && `var(--cat-${s.category}-fg)`}
   title={shown.map((k) => (k.context ? `${k.label} (${k.context})` : k.label)).join('\n') || legend}
-  aria-label={s ? `${legend}: ${s.label}` : legend}
+  aria-label={s ? `${legend}: ${shown.map((k) => k.label).join(', ')}` : legend}
   aria-pressed={selected}
   role="button"
   tabindex={focusable ? 0 : -1}
@@ -86,7 +88,8 @@
     if (e.button !== 0) return
     // A draggable cap is selected by the drag's onClick (no movement); others select here.
     if (mode === 'profile') onpick(e, { kind: 'key', key: cap.key, command: '', context: 'profile' }, s?.label ?? legend)
-    else if (editable(mode, kv)) onpick(e, { kind: 'key', key: cap.key, command: kv.command, context: kv.context }, kv.label)
+    else if (editable(mode, kv)) 
+      onpick(e, { kind: 'key', key: cap.key, command: kv.command, context: kv.context, whole: true }, more > 0 ? `${kv.label} +${more}` : kv.label)
     else onselect(cap.key)
   }}
   oncontextmenu={(e) => {
@@ -96,7 +99,7 @@
 >
   <span class="legend">{legend}</span>
   {#if s}<span class="short" class:paired={s.swap} class:long={s.swap && s.short.length > 3}>{#if s.swap}<SwapIcon />{/if}{s.short}</span>{/if}
-  {#if s?.status && badge[s.status]}<span class="badge">{badge[s.status]}</span>{/if}
+  {#if mark}<span class="badge">{mark}</span>{/if}
 </div>
 
 <style>
@@ -107,7 +110,7 @@
     border-radius: var(--radius);
     background: var(--cap-unchanged);
     color: var(--cap-fg);
-    padding: 2px 4px;
+    padding: 2px 3px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -172,7 +175,7 @@
     line-height: 1.1;
     overflow: hidden;
     white-space: nowrap;
-    text-overflow: ellipsis;
+    /* No ellipsis: on a narrow cap it would take the room of two letters. */
   }
   .paired :global(.swap) {
     margin-right: 0.15em;
@@ -211,5 +214,7 @@
     right: 3px;
     font-size: 0.7rem;
     line-height: 1;
+    /* Covers the end of a long legend on a narrow cap. */
+    background: inherit;
   }
 </style>

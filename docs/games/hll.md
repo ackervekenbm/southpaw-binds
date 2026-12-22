@@ -48,7 +48,7 @@ shows an account for it.
 - **A file the app wrote is loaded and kept** (Epic version, checked 2026-12-22): the
   new keys work in game, and the file is unchanged after quitting.
 - The game's menu has four tabs: Common, Infantry, Driver, Admin. The editor shows
-  Common, Infantry and Driver, as one tab per situation under them.
+  Common, Infantry and Driver, each as a whole or as one tab per situation under it.
 - Not shown, not swapped, written back unchanged: the Admin tab (free camera,
   spectator, RCON), controller bindings, mouse look (`MouseX`/`MouseY`), any axis
   with a scale other than 1 or -1, chords, and `MoveUp` (climb: Space, Left Ctrl,

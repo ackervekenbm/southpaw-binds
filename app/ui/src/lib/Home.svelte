@@ -32,25 +32,6 @@
   })
 </script>
 
-<section class="you" aria-labelledby="you-title">
-  <h2 id="you-title">You</h2>
-  <div class="row">
-    <span>Keyboard:</span>
-    <div class="layout" role="radiogroup" aria-label="Your keyboard">
-      {#each ['ISO', 'ANSI'] as const as l (l)}
-        <label><input type="radio" name="home-layout" value={l} checked={home.keyboard === l} onchange={() => onkeyboard(l)} /> {l}</label>
-      {/each}
-    </div>
-    <span class="sep">·</span>
-    <span>Default profile: <strong>{home.default_profile.name}</strong></span>
-    <button onclick={oneditprofile}>Edit</button>
-  </div>
-  {#if home.default_profile.error}<p class="bad">{home.default_profile.error}</p>{/if}
-  <div class="small">
-    <ProfileKeyboard {caps} {pairs} scale={8} />
-  </div>
-</section>
-
 <section aria-labelledby="games-title">
   <h2 id="games-title">Your games</h2>
   {#each home.games as g (g.id)}
@@ -88,9 +69,29 @@
   {/each}
 </section>
 
+<section class="you" aria-labelledby="you-title">
+  <h2 id="you-title">You</h2>
+  <div class="row">
+    <span>Keyboard:</span>
+    <div class="layout" role="radiogroup" aria-label="Your keyboard">
+      {#each ['ISO', 'ANSI'] as const as l (l)}
+        <label><input type="radio" name="home-layout" value={l} checked={home.keyboard === l} onchange={() => onkeyboard(l)} /> {l}</label>
+      {/each}
+    </div>
+    <span class="sep">·</span>
+    <span>Default profile: <strong>{home.default_profile.name}</strong></span>
+    <button onclick={oneditprofile}>Edit</button>
+  </div>
+  {#if home.default_profile.error}<p class="bad">{home.default_profile.error}</p>{/if}
+  <div class="small">
+    <ProfileKeyboard {caps} {pairs} scale={8} />
+  </div>
+</section>
+
 <style>
   section {
-    max-width: 48rem;
+    box-sizing: border-box;
+    max-width: 50rem;
     margin-bottom: 1.5rem;
   }
   h2 {

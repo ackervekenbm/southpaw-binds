@@ -28,6 +28,24 @@ button:hover:not(:disabled) {
   box-shadow: var(--glow);
 }
 
+/* A text link and a banner's × have no box, so the box's glow would hug the text. */
+button.link:hover:not(:disabled),
+.banner button:hover:not(:disabled):not(.act) {
+  box-shadow: none;
+  color: var(--fg);
+}
+
+input,
+select {
+  font: inherit;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  padding: 0.3rem 0.5rem;
+  accent-color: var(--accent);
+}
+
 button:disabled {
   opacity: 0.45;
   cursor: default;
