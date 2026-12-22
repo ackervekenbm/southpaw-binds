@@ -187,30 +187,16 @@ impl UeIni {
         b
     }
 
-    /// The first key holding two defined actions in one context, as a message for the player:
-    /// `read` keeps only one of them, so a write would unbind the other.
+    /// Two defined actions on one key in one context (see `changes::clash`).
     pub fn clash(&self, g: &GameDef) -> Option<String> {
-        let mut seen: BTreeMap<(&str, KeyId), &ActionDef> = BTreeMap::new();
-        for m in self.scan().1 {
-            let Some((_, a, Some(k))) = Self::slot(g, &m) else {
-                continue;
-            };
-            match seen.insert((&a.context, k), a) {
-                Some(prev) if prev.internal != a.internal => {
-                    let ctx = g
-                        .context_info
-                        .iter()
-                        .find(|c| c.id == a.context)
-                        .map_or(a.context.as_str(), |c| c.label.as_str());
-                    return Some(format!(
-                        "{} has {} and {} both on {} ({}), and the app can't keep both. Move one of them in the game's key menu, then try again.",
-                        g.name, prev.label, a.label, m.key, ctx
-                    ));
-                }
-                _ => {}
-            }
-        }
-        None
+        let maps = self.scan().1;
+        super::changes::clash(
+            g,
+            maps.iter().filter_map(|m| match Self::slot(g, m)? {
+                (_, a, Some(k)) => Some((a, BindKey::Known(k))),
+                _ => None,
+            }),
+        )
     }
 
     /// Every owned line with a key, as (context, key, command), in file order. Unlike `read`,

@@ -1,6 +1,7 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+pub mod changes;
 pub mod kv1;
 pub mod source2_vcfg;
 pub mod ue4_ini;
