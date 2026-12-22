@@ -14,7 +14,7 @@ Fixes #
   - [ ] Tests on Windows (CI `windows`, or the zigbuild test exe, which also runs the app's tests)
   - [ ] Tests added or updated
 - [ ] 🎮 Real game files
-  - [ ] Checked against a real install, or not affected
+  - [ ] Checked against a real install, a `real-pc` issue opened, or not affected
   - [ ] `docs/games/` updated with anything newly verified
 - [ ] 📖 Docs updated, or not affected
   - [ ] README
