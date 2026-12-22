@@ -47,6 +47,7 @@ const vm: ViewModel = {
 let open: ViewModel = vm
 let facts: GameFacts | null = null
 const view = (): ViewModel => ({ ...open, facts })
+let altSetUp = false
 const firstRun = params.get('flow') === 'first-run'
 const dir = 'C:\\Program Files (x86)\\Steam\\userdata\\<account>\\730'
 
@@ -82,7 +83,7 @@ export const home = async (): Promise<HomeView> => ({
       error: null,
       lines: [
         { account: 1001, persona: 'Lefty', status: { kind: 'Applied', at_ms: BigInt(Date.now()) }, file_state: vm.file_state },
-        { account: 1002, persona: 'Southpaw Alt', status: { kind: 'NotSetUp' }, file_state: null },
+        { account: 1002, persona: 'Southpaw Alt', status: { kind: altSetUp ? 'SetUp' : 'NotSetUp' }, file_state: null },
       ],
     },
     { id: 'hll', name: 'Hell Let Loose', code: 'HLL', hue: 82, accounts: false, missing: null, error: null, lines: [] },
@@ -118,7 +119,7 @@ export async function openGame(game: string, account: number): Promise<Opened> {
     start: fixture === 'keep' ? 'keep' : 'fresh',
     applied: lefty,
   }
-  if (lefty) return { kind: 'Ready', ...view() }
+  if (lefty || (altSetUp && account === 1002)) return { kind: 'Ready', ...view() }
   const hint: StartHint = firstRun ? { suggested: 'asis', reason: { label: 'Forward', key: 'KeyO' } } : { suggested: 'fresh', reason: null }
   return { kind: 'NeedsStart', file_confirmed: false, hint }
 }
@@ -128,6 +129,7 @@ export async function whichFileFinish(): Promise<WhichFileDone> {
 }
 export async function chooseStart(start: Start): Promise<IntentResult> {
   if (facts) facts.start = start
+  altSetUp ||= facts?.account === 1002
   if (start === 'asis') {
     const same = <T extends { status: string }>(r: T, keys: string[]) => ({ ...r, from_keys: keys, status: r.status === 'InTray' ? r.status : 'Unchanged' })
     open = {
@@ -140,6 +142,7 @@ export async function chooseStart(start: Start): Promise<IntentResult> {
   }
   return { view: view(), error: null }
 }
+export const copyKeys = () => ((open = vm), chooseStart('fresh'))
 export const setSteamRoot = (): Promise<void> => Promise.reject("This isn't a Steam folder. Pick the one with steam.exe in it.")
 export const openRequests = (): Promise<void> => Promise.reject('preview mode: links need the app')
 export const cover = async (_game: string): Promise<string | null> => null

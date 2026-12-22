@@ -3,7 +3,7 @@
 
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { chooseStart, home, openGame, restart, send, setKeyboard } from './lib/api'
+  import { chooseStart, copyKeys, home, openGame, restart, send, setKeyboard } from './lib/api'
   import Backups from './lib/Backups.svelte'
   import type { HomeView } from './lib/bindings/HomeView'
   import type { IntentResult } from './lib/bindings/IntentResult'
@@ -12,7 +12,7 @@
   import type { StartHint } from './lib/bindings/StartHint'
   import type { ViewModel } from './lib/bindings/ViewModel'
   import Editor from './lib/Editor.svelte'
-  import { who } from './lib/facts'
+  import { copyable, who } from './lib/facts'
   import FirstLaunch from './lib/FirstLaunch.svelte'
   import Games from './lib/Games.svelte'
   import Icon from './lib/Icon.svelte'
@@ -106,9 +106,11 @@
       return false
     }
   }
-  async function start(s: Start, profile: string | null) {
+  const start = (s: Start, profile: string | null) =>
+    begin(() => (place.kind === 'game' && place.again ? restart(s, profile) : chooseStart(s, profile)))
+  async function begin(call: () => Promise<IntentResult>) {
     const again = place.kind === 'game' && place.again
-    if (!(await run(() => (again ? restart(s, profile) : chooseStart(s, profile))))) return
+    if (!(await run(call))) return
     dismissed = []
     const said = error
     go({ kind: 'started', confirmed: again || (vm?.facts?.file_confirmed ?? false) })
@@ -167,7 +169,7 @@
     {:else if game}
       {@const at = place}
       {#if at.panel === 'setup'}
-        <StartScreen {game} who={account} {hint} now={at.again ? (vm?.facts?.start ?? null) : null} bind:error onback={back} onstart={start} />
+        <StartScreen {game} who={account} {hint} now={at.again ? (vm?.facts?.start ?? null) : null} others={at.again ? [] : copyable(game.lines, at.account)} bind:error onback={back} onstart={start} oncopy={(from) => begin(() => copyKeys(from))} />
       {:else if at.panel === 'backups'}
         <!-- A restore that wrote reopened the game from disk: its page shows that when the player goes back. -->
         <Backups

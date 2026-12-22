@@ -92,6 +92,11 @@ pub fn restart(
 }
 
 #[tauri::command]
+pub fn copy_keys(core: Core<'_>, from: u32) -> Result<IntentResult, String> {
+    lock(&core).copy_keys(from)
+}
+
+#[tauri::command]
 pub fn which_file_start(core: Core<'_>) -> Result<(), String> {
     lock(&core).which_file_start()
 }
