@@ -3,8 +3,8 @@ name = "Hell Let Loose"
 engine = "ue4"
 accounts = "none"
 installed = "{local_appdata}/HLL/Saved/Config/WindowsNoEditor"
-# to verify on the author's PC
-process_names = ["HLL-Win64-Shipping.exe"]
+# Epic's is checked on a real PC; the other, for Steam, is a guess
+process_names = ["HLLEpicGamesStore-Win64-Shipping.exe", "HLL-Win64-Shipping.exe"]
 format = "ue4_ini"
 key_semantics = "character"
 supports_chords = false

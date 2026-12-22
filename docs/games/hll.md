@@ -9,6 +9,8 @@ Checked on a real Windows install on 2026-12-10, except where marked **to verify
 |---|---|---|
 | Primary | `%LOCALAPPDATA%\HLL\Saved\Config\WindowsNoEditor\Input.ini` | The file HLL reads. CRLF line endings. Same path for the Epic and Steam versions. |
 
+The Epic version runs as `HLLEpicGamesStore-Win64-Shipping.exe` (checked 2026-12-22).
+
 No Steam account and no cloud copy. `WinGDK` (the Microsoft Store version) is
 ignored. Inside Southpaw Binds the game is stored as account `0`; the app never
 shows an account for it.
@@ -43,6 +45,8 @@ shows an account for it.
   Southpaw Binds therefore uses one context per situation, grouped under the game's tabs.
 - **Moving a key onto an action in game clears that key from the other actions**
   (`Key=None` appears where it used to be).
+- **A file the app wrote is loaded and kept** (Epic version, checked 2026-12-22): the
+  new keys work in game, and the file is unchanged after quitting.
 - The game's menu has four tabs: Common, Infantry, Driver, Admin. The editor shows
   Common, Infantry and Driver, as one tab per situation under them.
 - Not shown, not swapped, written back unchanged: the Admin tab (free camera,
@@ -53,11 +57,9 @@ shows an account for it.
 
 ## To verify on a real PC
 
-- The process name. The guard that blocks apply while the game runs uses
-  `HLL-Win64-Shipping.exe`, which is a guess.
-- That HLL loads a file the app wrote: apply, start HLL, check movement on foot and
-  in a vehicle, quit, reopen the app (file state Ok), and that a written `Key=None`
-  line keeps an action unbound.
+- The Steam version's process name. The guard that blocks apply while the game runs
+  also looks for `HLL-Win64-Shipping.exe`, which is a guess.
+- That a written `Key=None` line keeps an action unbound.
 - That HLL creates `Input.ini` at its first launch. The app refuses to preview
   or apply a missing file, so a player who never started HLL has to start it
   once first.
