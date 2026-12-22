@@ -5,15 +5,20 @@
   import { onMount } from 'svelte'
   import { apply, previewApply } from './api'
   import type { Applied } from './bindings/Applied'
+  import type { ContextView } from './bindings/ContextView'
   import type { PreviewView } from './bindings/PreviewView'
+  import { groupRows } from './contexts'
   import { sidedName } from './labels'
 
   let {
+    contexts,
     onback,
     onapplied,
     onbackups,
     onkeep = null,
   }: {
+    /** The game's contexts: the changes are grouped by them. */
+    contexts: ContextView[]
     onback: () => void
     onapplied: (a: Applied) => void
     onbackups: () => void
@@ -94,8 +99,11 @@
     {:else}
       <table>
         <thead><tr><th>Action</th><th>From</th><th></th><th>To</th>{#if onkeep}<th></th>{/if}</tr></thead>
+        {#each groupRows(pv.rows, contexts) as g (g.name)}
         <tbody>
-          {#each pv.rows as r (r.context + ' ' + r.command)}
+          <!-- One context (CS2): no headings, as it has no tabs. -->
+          {#if contexts.length > 1}<tr><th class="group" scope="rowgroup" colspan={onkeep ? 5 : 4}>{g.name}</th></tr>{/if}
+          {#each g.rows as r (r.context + ' ' + r.command)}
             <tr>
               <td>{r.label}</td>
               <td>{#each r.from as k (k)}<kbd>{sidedName(k)}</kbd>{:else}<span class="none">unbound</span>{/each}</td>
@@ -120,6 +128,7 @@
             </tr>
           {/each}
         </tbody>
+        {/each}
       </table>
     {/if}
 
@@ -192,6 +201,10 @@
   td {
     padding: 0.3rem 0.6rem;
     border-bottom: 1px solid var(--cap-unchanged);
+  }
+  .group {
+    padding-top: 1rem;
+    color: var(--fg);
   }
   kbd {
     display: inline-block;

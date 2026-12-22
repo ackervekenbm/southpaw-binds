@@ -17,6 +17,13 @@ export function groupTabs(contexts: ContextView[]): TabGroup[] {
   return groups
 }
 
+/** Rows under their context's name ("Infantry · On foot"), in tab order; contexts without rows are left out. */
+export const groupRows = <T extends { context: string }>(rows: T[], contexts: ContextView[]): { name: string; rows: T[] }[] =>
+  groupTabs(contexts)
+    .flatMap((g) => g.items)
+    .map((c) => ({ name: c.tab ? `${c.tab} · ${c.label}` : c.label, rows: rows.filter((r) => r.context === c.id) }))
+    .filter((g) => g.rows.length)
+
 /** Tray chips per context id, so a tab can say how many of the header's "in tray" it holds. */
 export function trayCounts(vm: ViewModel): Record<string, number> {
   const n: Record<string, number> = {}
