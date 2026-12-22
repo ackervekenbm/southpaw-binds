@@ -10,15 +10,13 @@ use southpaw_binds::editor::{
     store, FileStateView, GameFacts, Overrides, Session, Start, ViewModel,
 };
 use southpaw_binds::game::{Accounts, FileRole, GameDef};
-use southpaw_binds::games::{self, GameEnv, HomeLine, PreviewWarning, WhichFileResult};
+use southpaw_binds::games::{self, GameEnv, HomeLine, Missing, PreviewWarning, WhichFileResult};
 use southpaw_binds::keyboard::{geometry, Cap};
 use southpaw_binds::keys::{KeyId, Layout};
 use southpaw_binds::model::{BindKey, BindingSet};
 use southpaw_binds::platform::guard::{self, GuardError, Warning};
 use southpaw_binds::profile::Profile;
-use southpaw_binds::profile_store::{
-    self, profile_of, profile_view, Active, ProfileEdit, ProfileView,
-};
+use southpaw_binds::profile_store::{self, profile_of, profile_view, ProfileEdit, ProfileView};
 use southpaw_binds::remap::{start_hint, StartHint};
 use southpaw_binds::safety::state::{account_of, load_state, save_state, FileState};
 use southpaw_binds::safety::{apply as safety, backup, SafetyError};
@@ -51,7 +49,11 @@ pub struct GameEntry {
     pub name: String,
     /// The game keeps its files per Steam account; else the UI never shows an account.
     pub accounts: bool,
-    pub installed: bool,
+    /// What it's called for short, and the hue of its drawn cover.
+    pub code: String,
+    pub hue: u16,
+    /// Why it wasn't found on this PC; `None` when it was.
+    pub missing: Option<Missing>,
     pub lines: Vec<HomeLine>,
     /// Why the accounts couldn't be listed (`lines` is empty then).
     pub error: Option<String>,
@@ -290,7 +292,7 @@ type Reveal = fn(&Path) -> Result<(), String>;
 /// Opens the file manager on `dir`. Its exit status is ignored: Explorer returns 1 even on success.
 fn reveal(dir: &Path) -> Result<(), String> {
     #[cfg(windows)]
-    let mut cmd = {
+    let cmd = {
         let mut c = std::process::Command::new("explorer");
         // Explorer parses its own command line: quote the path, and don't let Rust re-quote it.
         std::os::windows::process::CommandExt::raw_arg(
@@ -300,14 +302,30 @@ fn reveal(dir: &Path) -> Result<(), String> {
         c
     };
     #[cfg(not(windows))]
-    let mut cmd = {
+    let cmd = {
         let mut c = std::process::Command::new("xdg-open");
         c.arg(dir);
         c
     };
+    run(cmd, "the folder")
+}
+
+/// Opens the page where players ask for a game. A fixed address: nothing from the UI reaches it.
+pub fn open_requests() -> Result<(), String> {
+    let opener = if cfg!(windows) {
+        "explorer"
+    } else {
+        "xdg-open"
+    };
+    let mut cmd = std::process::Command::new(opener);
+    cmd.arg("https://github.com/ackervekenbm/southpaw-binds/issues/new");
+    run(cmd, "the browser")
+}
+
+fn run(mut cmd: std::process::Command, what: &str) -> Result<(), String> {
     let mut child = cmd
         .spawn()
-        .map_err(|x| format!("cannot open the folder: {x}"))?;
+        .map_err(|x| format!("cannot open {what}: {x}"))?;
     // Reap it, so no zombie is left behind.
     std::thread::spawn(move || child.wait());
     Ok(())
@@ -320,9 +338,7 @@ pub struct ProfileSummary {
     pub slug: String,
     pub name: String,
     pub builtin: bool,
-    /// The open game's profile.
-    pub active: bool,
-    /// Games without a profile of their own use this one.
+    /// The one the set-up starts with.
     pub default: bool,
     /// Why the file can't be loaded; it can still be deleted.
     pub error: Option<String>,
@@ -343,11 +359,9 @@ pub struct AppCore {
 /// The opened game and account: what a session is built from, and where its edits are saved.
 struct Game {
     env: GameEnv,
-    /// The active profile's slug (`profile_store`), and the profile itself.
-    profile_slug: String,
+    /// The swaps this game was set up with (its own copy, `Overrides::pairs`); before a set-up,
+    /// the default profile, which the hint compares with.
     profile: Profile,
-    /// No `profile.txt`: the game uses the default profile.
-    follows_default: bool,
     /// The player's keyboard: it draws the view and drives the translation.
     keyboard: Layout,
     persona: Option<String>,
@@ -429,23 +443,19 @@ impl Game {
                     _ => None,
                 },
                 start: s.overrides().start,
-                profile_slug: self.profile_slug.clone(),
-                profile_name: self.profile.name.clone(),
-                follows_default: self.follows_default,
                 applied: self.applied,
             }),
             ..southpaw_binds::editor::view(s, self.keyboard)
         }
     }
 
-    /// Rebuilds the session on the profile and keyboard: Fresh re-translates the defaults, Keep
-    /// its snapshot (never the file on disk), AsIs ignores the profile; the ops replay unchanged.
-    /// The new view, once a start was chosen.
-    /// Says so when the user's own edits were replayed on the new `what`.
-    fn rebuild(&mut self, what: &str) -> Option<ViewModel> {
+    /// Rebuilds the session on the player's keyboard: Fresh re-translates the defaults, Keep its
+    /// snapshot (never the file on disk), AsIs swaps nothing; the ops replay unchanged, and the
+    /// notice says so. The new view, once a start was chosen.
+    fn rebuild(&mut self) -> Option<ViewModel> {
         // translate reads the profile's layout: the player's keyboard decides which keys exist.
         self.profile.physical_layout = self.keyboard;
-        // shortcut: the rebuild drops undo history; carry it over if users miss it after a profile change.
+        // shortcut: the rebuild drops undo history; carry it over if users miss it after a keyboard change.
         self.session = self
             .session
             .as_ref()
@@ -453,25 +463,57 @@ impl Game {
         let s = self.session.as_ref()?;
         let mut v = self.view(s);
         if !s.overrides().ops.is_empty() {
-            v.notice = Some(format!(
-                "Your own edits were kept and replayed on the new {what}."
-            ));
+            v.notice = Some("Your own edits were kept and replayed on the new keyboard.".into());
         }
         Some(v)
     }
 
-    /// Switches to profile `a` and rebuilds, with its fallback notice.
-    fn use_profile(&mut self, a: Active) -> Option<ViewModel> {
-        self.profile_slug = a.slug;
-        self.profile = a.profile;
-        self.follows_default = a.follows_default;
-        let mut v = self.rebuild("profile")?;
-        v.notice = join(a.notice, v.notice.take());
-        Some(v)
+    /// Copies the target file as it is now into the snapshot, so AsIs starts from it even after
+    /// an apply. Without a readable file there is no snapshot, and the game shows its defaults.
+    fn snapshot_now(&mut self) -> Result<(), String> {
+        let (target, ..) = target(&self.env)?;
+        let Ok(bytes) = std::fs::read(&target) else {
+            self.keep_base = None;
+            return Ok(());
+        };
+        let snap = store::keep_base_path(
+            &self.env.data_dir,
+            &self.env.game.id,
+            self.env.ctx.account_id,
+        );
+        store::save_keep_base(&snap, &bytes).map_err(|x| {
+            format!(
+                "cannot keep a copy of your bindings in {}: {x}",
+                snap.display()
+            )
+        })?;
+        self.keep_base = Some(games::current(&self.env, &snap).map_err(msg)?);
+        Ok(())
+    }
+
+    /// Empty overrides for a set-up: Fresh and Keep get their own copy of the pairs of `profile`
+    /// (`None`: the default), and the game's base is ready.
+    fn set_up(&mut self, start: Start, profile: Option<String>) -> Result<Overrides, String> {
+        let mut o = Overrides::new(start);
+        if start != Start::AsIs {
+            let data = &self.env.data_dir;
+            let slug = profile.unwrap_or_else(|| profile_store::default_slug(data));
+            let mut p = profile_store::load(data, &slug).map_err(msg)?;
+            p.physical_layout = self.keyboard;
+            o.pairs = Some(p.pairs.clone());
+            self.profile = p;
+        }
+        match start {
+            Start::Fresh => {}
+            // Before an apply Keep takes a new snapshot; after one it keeps its own.
+            Start::Keep => self.load_keep_base(start, true)?,
+            Start::AsIs => self.snapshot_now()?,
+        }
+        Ok(o)
     }
 }
 
-const SET_UP_AGAIN: &str = "This game was set up before profiles became swaps. Start over from the game's defaults to set it up again.";
+const SET_UP_AGAIN: &str = "This game was set up before profiles became swaps. Press Choose keys again to set it up again.";
 
 /// The Keep/AsIs snapshot for this account, as bindings. A new one is copied from `target` when
 /// `retake` and the account has no apply; else the stored one; else (games set up before
@@ -644,6 +686,18 @@ fn key(s: &str) -> Result<BindKey, String> {
 }
 
 /// `app.json` names a keyboard (older ones don't; serde's default hides that).
+fn game_def(id: &str) -> Result<GameDef, String> {
+    southpaw_binds::games()
+        .into_iter()
+        .find(|g| g.id == id)
+        .ok_or_else(|| format!("unknown game {id:?}"))
+}
+
+/// `id` is a known game's, so it can't lead out of the folder.
+fn own_cover(data: &Path, id: &str) -> PathBuf {
+    data.join("covers").join(format!("{id}.jpg"))
+}
+
 fn has_keyboard(data: &Path) -> bool {
     std::fs::read_to_string(settings::settings_path(data))
         .ok()
@@ -685,6 +739,8 @@ impl AppCore {
     /// each game with a line per account. Only reads game files.
     pub fn home(&mut self) -> Result<HomeView, String> {
         let data = self.data()?;
+        // Before the Profiles page can change what an older version's games still point at.
+        profile_store::copy_pairs_into_games(&data);
         let mut st = settings::load(&data);
         // An existing install (games/ holds data) is never sent through the first launch.
         if !st.first_launch_done
@@ -708,7 +764,6 @@ impl AppCore {
                 slug: profile_store::BUILTIN.into(),
                 name: profile_store::builtin().name,
                 builtin: true,
-                active: false,
                 default: true,
                 error: Some(x),
             }),
@@ -717,19 +772,21 @@ impl AppCore {
         let games = southpaw_binds::games()
             .into_iter()
             .map(|game: GameDef| {
-                let (root, local) = (self.steam_root.clone(), self.local_appdata.clone());
-                let installed = games::installed(&game, root.clone(), local.clone());
-                // Home always opens: a game not installed is empty, anything else is said on it.
+                let (root, local) = (self.steam(&data), self.local_appdata.clone());
+                let missing = games::missing(&game, root.clone(), local.clone());
+                // Home always opens: a game not found is empty, anything else is said on it.
                 let (lines, error) = match games::home_lines(&game, root, local, &data) {
                     Ok(l) => (l, None),
-                    Err(_) if !installed => (vec![], None),
+                    Err(_) if missing.is_some() => (vec![], None),
                     Err(x) => (vec![], Some(msg(x))),
                 };
                 GameEntry {
                     accounts: game.accounts == Accounts::Steam,
                     id: game.id,
                     name: game.name,
-                    installed,
+                    code: game.code,
+                    hue: game.hue,
+                    missing,
                     lines,
                     error,
                 }
@@ -750,13 +807,62 @@ impl AppCore {
         settings::save(&data, &st).map_err(msg)
     }
 
+    /// The Steam folder the player showed, else the one this app was started with.
+    fn steam(&self, data: &Path) -> Option<PathBuf> {
+        settings::load(data)
+            .steam_root
+            .or_else(|| self.steam_root.clone())
+    }
+
+    /// Saves where Steam is, for a Steam the app can't find by itself.
+    pub fn set_steam_root(&self, path: String) -> Result<(), String> {
+        let dir = PathBuf::from(path.trim().trim_matches('"'));
+        if !games::is_steam_root(&dir) {
+            return Err("This isn't a Steam folder. Pick the one with steam.exe in it.".into());
+        }
+        let data = self.data()?;
+        let mut st = settings::load(&data);
+        st.steam_root = Some(dir);
+        settings::save(&data, &st).map_err(msg)
+    }
+
+    /// The game's cover: the player's own picture, else the one Steam keeps on this PC; empty
+    /// when there is neither.
+    pub fn cover(&self, game: String) -> Result<Vec<u8>, String> {
+        let def = game_def(&game)?;
+        let data = self.data()?;
+        let own = std::fs::read(own_cover(&data, &def.id));
+        Ok(own.unwrap_or_else(|_| {
+            games::steam_cover(&def, self.steam(&data))
+                .and_then(|p| std::fs::read(p).ok())
+                .unwrap_or_default()
+        }))
+    }
+
+    /// Saves the player's own cover (a JPEG the UI cropped); `None` goes back to the original.
+    pub fn set_cover(&self, game: String, jpeg: Option<Vec<u8>>) -> Result<(), String> {
+        let path = own_cover(&self.data()?, &game_def(&game)?.id);
+        match jpeg {
+            Some(b) if b.starts_with(&[0xff, 0xd8, 0xff]) && b.len() <= 2_000_000 => {
+                let dir = path.parent().unwrap_or(Path::new("."));
+                std::fs::create_dir_all(dir)
+                    .and_then(|()| std::fs::write(&path, b))
+                    .map_err(|x| format!("cannot save {}: {x}", path.display()))
+            }
+            Some(_) => Err("That picture can't be used.".into()),
+            None => match std::fs::remove_file(&path) {
+                Err(x) if x.kind() != std::io::ErrorKind::NotFound => {
+                    Err(format!("cannot remove {}: {x}", path.display()))
+                }
+                _ => Ok(()),
+            },
+        }
+    }
+
     /// Opens `game` for Steam account `account` (`0` for a game without accounts); never a
     /// guessed one.
     pub fn open(&mut self, game: String, account: u32) -> Result<Opened, String> {
-        let def = southpaw_binds::games()
-            .into_iter()
-            .find(|g| g.id == game)
-            .ok_or_else(|| format!("unknown game {game:?}"))?;
+        let def = game_def(&game)?;
         let steam = def.accounts == Accounts::Steam;
         if !steam && account != 0 {
             return Err(format!(
@@ -769,7 +875,7 @@ impl AppCore {
         let data_dir = games::data_dir_or_default(self.data_dir.clone()).map_err(msg)?;
         let keyboard = settings::load(&data_dir).keyboard;
         let persona = steam
-            .then(|| self.steam_root.clone().or_else(steam_root))
+            .then(|| self.steam(&data_dir).or_else(steam_root))
             .flatten()
             .and_then(|r| std::fs::read_to_string(r.join("config/loginusers.vdf")).ok())
             .and_then(|t| parse_loginusers(&t).ok())
@@ -778,7 +884,7 @@ impl AppCore {
             .filter(|p| !p.is_empty());
         let e = games::env(
             &game,
-            self.steam_root.clone(),
+            self.steam(&data_dir),
             self.local_appdata.clone(),
             Some(account),
             Some(data_dir),
@@ -817,13 +923,33 @@ impl AppCore {
                 )),
             ),
         };
-        // A profile that can't be loaded falls back to the built-in, with a notice.
-        let mut a = profile_store::active(&e.data_dir, &e.game.id, e.ctx.account_id);
-        a.profile.physical_layout = keyboard;
+        // A game from an older version has no pairs of its own yet: it gets those of the profile
+        // it used, or the built-in's (with a notice) when that can't be loaded.
+        let own = saved.as_ref().and_then(|o| o.pairs.clone());
+        let old = saved
+            .as_ref()
+            .is_some_and(|o| o.pairs.is_none() && o.start != Start::AsIs);
+        let (mut profile, profile_notice) = match (own, old) {
+            (Some(pairs), _) => (
+                Profile {
+                    pairs,
+                    ..profile_store::builtin()
+                },
+                None,
+            ),
+            (None, true) => profile_store::old_profile(&e.data_dir, &e.game.id, account),
+            (None, false) => (
+                profile_store::load(&e.data_dir, &profile_store::default_slug(&e.data_dir))
+                    .map_err(msg)?,
+                None,
+            ),
+        };
+        profile.physical_layout = keyboard;
+        if let Some(o) = saved.as_mut().filter(|_| old) {
+            o.pairs = Some(profile.pairs.clone());
+        }
         let mut g = Game {
-            profile_slug: a.slug,
-            profile: a.profile,
-            follows_default: a.follows_default,
+            profile,
             keyboard,
             persona,
             file_role: role(&e, &target),
@@ -836,11 +962,11 @@ impl AppCore {
             },
             defaults: games::defaults(&e).map_err(msg)?,
             file_state: fs,
-            notice: join(missing, join(notice, a.notice)),
+            notice: join(missing, join(notice, profile_notice)),
             env: e,
             path,
             session: None,
-            dirty: false,
+            dirty: old,
             keep_base: None,
         };
         if saved
@@ -867,14 +993,16 @@ impl AppCore {
         let opened = match saved {
             Some(o) => {
                 let s = g.session(o);
+                // Writes the copied pairs of an older game; a failure is retried by the next save.
+                let error = save(&g.path, &mut g.dirty, &s, false);
                 let mut v = g.view(&s);
-                v.notice = g.notice.take();
+                v.notice = join(g.notice.take(), error);
                 g.session = Some(s);
                 Opened::Ready(v)
             }
             None => Opened::NeedsStart {
                 file_confirmed,
-                // A missing file shows the defaults, so it hints Keep.
+                // A missing file shows the defaults, so it hints Fresh.
                 hint: start_hint(&g.defaults, &g.current, &g.profile, &g.env.game),
             },
         };
@@ -882,16 +1010,15 @@ impl AppCore {
         Ok(opened)
     }
 
-    /// Starts editing from `start` and saves it right away, so the choice survives a reopen.
-    pub fn start(&mut self, start: Start) -> Result<IntentResult, String> {
+    /// Sets the game up from `start` and saves it right away, so the choice survives a reopen.
+    /// `profile` (`None`: the default) is used once: the game keeps its own copy of the swaps.
+    pub fn start(&mut self, start: Start, profile: Option<String>) -> Result<IntentResult, String> {
         let g = self.game.as_mut().ok_or("no game is open")?;
         if g.session.is_some() {
-            return Err("edits already exist; use Reset to start over".into());
+            return Err("edits already exist; use Choose keys again to start over".into());
         }
-        if matches!(start, Start::Keep | Start::AsIs) {
-            g.load_keep_base(start, true)?;
-        }
-        let s = g.session(Overrides::new(start));
+        let o = g.set_up(start, profile)?;
+        let s = g.session(o);
         let error = save(&g.path, &mut g.dirty, &s, true);
         let mut v = g.view(&s);
         v.notice = g.notice.take();
@@ -914,18 +1041,18 @@ impl AppCore {
         Ok(())
     }
 
-    /// Starts over from `start` with no edits. The old overrides are copied to
+    /// Sets the game up again from `start`, with no edits, as `start` does. The old overrides are copied to
     /// `overrides.<unix seconds>.json` first, so nothing is lost.
-    pub fn restart(&mut self, start: Start) -> Result<IntentResult, String> {
+    pub fn restart(
+        &mut self,
+        start: Start,
+        profile: Option<String>,
+    ) -> Result<IntentResult, String> {
         self.flush()?;
         let g = self.game.as_mut().ok_or("no game is open")?;
         // The file as it is now: an apply or the game may have changed it.
         let target = games::target_file(&g.env).map_err(msg)?;
         g.current = games::current(&g.env, &target).map_err(msg)?;
-        // Before an apply Keep and AsIs take a new snapshot; after one it keeps its own.
-        if matches!(start, Start::Keep | Start::AsIs) {
-            g.load_keep_base(start, true)?;
-        }
         if g.path.exists() {
             let copy = backup_copy_path(&g.path);
             std::fs::copy(&g.path, &copy).map_err(|x| {
@@ -935,9 +1062,31 @@ impl AppCore {
                 )
             })?;
         }
-        let s = g.session(Overrides::new(start));
-        store::save(&g.path, s.overrides())
-            .map_err(|x| format!("cannot save your edits to {}: {x}", g.path.display()))?;
+        // A failure puts the snapshot back: an old Keep game would else swap its swapped file.
+        let snap = store::keep_base_path(&g.env.data_dir, &g.env.game.id, g.env.ctx.account_id);
+        let before = (
+            std::fs::read(&snap).ok(),
+            g.keep_base.clone(),
+            g.profile.clone(),
+        );
+        let done = g.set_up(start, profile).and_then(|o| {
+            let s = g.session(o);
+            store::save(&g.path, s.overrides())
+                .map_err(|x| format!("cannot save your edits to {}: {x}", g.path.display()))?;
+            Ok(s)
+        });
+        let s = match done {
+            Ok(s) => s,
+            Err(e) => {
+                let (bytes, keep_base, profile) = before;
+                (g.keep_base, g.profile) = (keep_base, profile);
+                let back = bytes.map_or(Ok(()), |b| store::save_keep_base(&snap, &b));
+                return Err(match back {
+                    Ok(()) => e,
+                    Err(x) => format!("{e}; and {} couldn't be put back: {x}", snap.display()),
+                });
+            }
+        };
         g.dirty = false;
         let mut v = g.view(&s);
         v.notice = g.notice.take();
@@ -1296,7 +1445,6 @@ impl AppCore {
 
     /// The built-in first, then the user's profiles.
     pub fn list_profiles(&self) -> Result<Vec<ProfileSummary>, String> {
-        let active = self.game.as_ref().map(|g| g.profile_slug.as_str());
         let data = self.data()?;
         let default = profile_store::default_slug(&data);
         Ok(profile_store::list(&data)
@@ -1309,7 +1457,6 @@ impl AppCore {
                 };
                 ProfileSummary {
                     builtin: slug == profile_store::BUILTIN,
-                    active: active == Some(slug.as_str()),
                     default: slug == default,
                     slug,
                     name,
@@ -1327,31 +1474,13 @@ impl AppCore {
         Ok(v)
     }
 
-    /// Validates and saves a user profile; when it's the open game's, rebuilds the session and
-    /// returns the new view.
-    pub fn save_profile(
-        &mut self,
-        slug: String,
-        edit: ProfileEdit,
-    ) -> Result<Option<ViewModel>, String> {
+    /// Validates and saves a user profile. Games that were set up with it keep their own swaps.
+    pub fn save_profile(&self, slug: String, edit: ProfileEdit) -> Result<(), String> {
         let mut p = profile_of(edit)?;
-        // Rebuilding the open game must not drop edits that exist only in memory.
-        if self.game.as_ref().is_some_and(|g| g.profile_slug == slug) {
-            self.flush()?;
-        }
         let data = self.data()?;
         // The file keeps a layout so older versions load it: the player's keyboard.
         p.physical_layout = settings::load(&data).keyboard;
-        profile_store::save(&data, &slug, &p).map_err(msg)?;
-        Ok(match self.game.as_mut() {
-            Some(g) if g.profile_slug == slug => g.use_profile(Active {
-                slug,
-                profile: p,
-                follows_default: g.follows_default,
-                notice: None,
-            }),
-            _ => None,
-        })
+        profile_store::save(&data, &slug, &p).map_err(msg)
     }
 
     /// Copies a profile under `name`; returns the copy's slug.
@@ -1359,52 +1488,16 @@ impl AppCore {
         profile_store::duplicate(&self.data()?, &slug, &name).map_err(msg)
     }
 
-    /// Refuses the built-in and any game's active profile.
+    /// Refuses the built-in and the default profile.
     pub fn delete_profile(&self, slug: String) -> Result<(), String> {
         profile_store::delete(&self.data()?, &slug).map_err(msg)
     }
 
-    /// Makes `slug` the open game's profile and rebuilds its session.
-    pub fn set_active_profile(&mut self, slug: String) -> Result<Option<ViewModel>, String> {
-        self.flush()?;
-        let g = self.game.as_mut().ok_or("no game is open")?;
-        let p =
-            profile_store::set_active(&g.env.data_dir, &g.env.game.id, g.env.ctx.account_id, &slug)
-                .map_err(msg)?;
-        Ok(g.use_profile(Active {
-            slug,
-            profile: p,
-            follows_default: false,
-            notice: None,
-        }))
-    }
-
-    /// Makes `slug` the default profile; rebuilds the open game when it follows the default.
-    pub fn set_default_profile(&mut self, slug: String) -> Result<Option<ViewModel>, String> {
-        self.flush()?;
-        let p = profile_store::set_default(&self.data()?, &slug).map_err(msg)?;
-        Ok(match self.game.as_mut() {
-            Some(g) if g.follows_default => g.use_profile(Active {
-                slug,
-                profile: p,
-                follows_default: true,
-                notice: None,
-            }),
-            _ => None,
-        })
-    }
-
-    /// Unpins the open game's profile, so it follows the default again, and rebuilds it.
-    pub fn use_default_profile(&mut self) -> Result<Option<ViewModel>, String> {
-        self.flush()?;
-        let g = self.game.as_mut().ok_or("no game is open")?;
-        if g.follows_default {
-            return Ok(g.session.as_ref().map(|s| g.view(s)));
-        }
-        let (d, id, acc) = (&g.env.data_dir, &g.env.game.id, g.env.ctx.account_id);
-        profile_store::clear_active(d, id, acc).map_err(msg)?;
-        let a = profile_store::active(d, id, acc);
-        Ok(g.use_profile(a))
+    /// Makes `slug` the default profile: the one the next set-up starts with.
+    pub fn set_default_profile(&self, slug: String) -> Result<(), String> {
+        profile_store::set_default(&self.data()?, &slug)
+            .map(|_| ())
+            .map_err(msg)
     }
 
     /// Saves the player's keyboard; the open game is redrawn and retranslated on it.
@@ -1423,7 +1516,7 @@ impl AppCore {
         settings::save(&data, &st).map_err(msg)?;
         Ok(self.game.as_mut().and_then(|g| {
             g.keyboard = layout;
-            g.rebuild("keyboard")
+            g.rebuild()
         }))
     }
 
@@ -1497,7 +1590,7 @@ mod tests {
         let e = Env::new();
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        let v = c.start(Start::Fresh).unwrap().view;
+        let v = c.start(Start::Fresh, None).unwrap().view;
         assert!(!v.keys.is_empty());
         let v = c.intent(jump_to_f6()).unwrap().view;
         assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
@@ -1511,7 +1604,7 @@ mod tests {
         let e = Env::new();
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Keep).unwrap();
+        c.start(Start::Keep, None).unwrap();
         let err = c
             .intent(Intent::Move {
                 context: "default".into(),
@@ -1536,7 +1629,7 @@ mod tests {
         let e = Env::new();
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Keep).unwrap();
+        c.start(Start::Keep, None).unwrap();
         c.intent(jump_to_f6()).unwrap();
         let v = ready(core(&e).open("cs2".into(), 42).unwrap());
         assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
@@ -1550,7 +1643,7 @@ mod tests {
             .unwrap();
         let mut p = c.get_profile(slug.clone()).unwrap();
         pair_w_with(&mut p, "ArrowUp");
-        assert!(c.save_profile(slug.clone(), p).unwrap().is_none());
+        c.save_profile(slug.clone(), p).unwrap();
         slug
     }
 
@@ -1560,113 +1653,75 @@ mod tests {
         p.pairs.push(["KeyW".into(), k.into()]);
     }
 
+    /// The rule: a profile moves keys in bulk once, at set-up; nothing done to it later reaches a game.
     #[test]
-    fn set_active_profile_retranslates_fresh_game() {
+    fn a_profile_is_used_once() {
         let e = Env::new();
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Fresh).unwrap();
-        let v = c.intent(jump_to_f6()).unwrap().view;
-        assert_eq!(command_on(&v, "KeyO").as_deref(), Some("+forward"));
         let slug = w_on_arrow_up(&mut c);
-        let v = c.set_active_profile(slug.clone()).unwrap().unwrap();
+        let v = c.start(Start::Fresh, Some(slug.clone())).unwrap().view;
         assert_eq!(command_on(&v, "ArrowUp").as_deref(), Some("+forward"));
-        assert_ne!(command_on(&v, "KeyO").as_deref(), Some("+forward"));
-        // The ops replay on the new base; undo history starts over.
-        assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
-        assert!(!v.can_undo);
-        assert_eq!(
-            v.notice.as_deref(),
-            Some("Your own edits were kept and replayed on the new profile.")
-        );
-        let txt = profile_store::active_path(e.data.path(), "cs2", 42);
-        assert_eq!(std::fs::read_to_string(txt).unwrap(), slug);
-        // Saving the active profile rebuilds too, and survives a reopen.
+        c.intent(jump_to_f6()).unwrap();
+        // Changing it, making another one the default, deleting it: the game keeps its keys.
         let mut p = c.get_profile(slug.clone()).unwrap();
         pair_w_with(&mut p, "ArrowDown");
-        let v = c.save_profile(slug, p).unwrap().unwrap();
-        assert_eq!(command_on(&v, "ArrowDown").as_deref(), Some("+forward"));
-        let v = ready(core(&e).open("cs2".into(), 42).unwrap());
-        assert_eq!(command_on(&v, "ArrowDown").as_deref(), Some("+forward"));
+        c.save_profile(slug.clone(), p).unwrap();
+        c.set_default_profile(profile_store::BUILTIN.into())
+            .unwrap();
+        let same = |v: &ViewModel| {
+            assert_eq!(command_on(v, "ArrowUp").as_deref(), Some("+forward"));
+            assert_eq!(command_on(v, "F6").as_deref(), Some("+jump"));
+        };
+        same(
+            &c.intent(Intent::Undo)
+                .and_then(|_| c.intent(Intent::Redo))
+                .unwrap()
+                .view,
+        );
+        c.delete_profile(slug.clone()).unwrap();
+        let (mut c, v) = reopen(&e);
+        same(&v);
         assert_eq!(v.notice, None);
-        let active: Vec<_> = c
-            .list_profiles()
-            .unwrap()
-            .into_iter()
-            .filter(|p| p.active)
-            .collect();
-        assert_eq!(active.len(), 1);
-        assert_eq!(active[0].name, "Arrows");
-        assert!(c.delete_profile(active[0].slug.clone()).is_err());
+        // Only setting it up again uses a profile, here the default; a missing one is refused.
+        assert!(c.restart(Start::Fresh, Some(slug)).is_err());
+        same(&reopen(&e).1);
+        let v = c.restart(Start::Fresh, None).unwrap().view;
+        assert_eq!(command_on(&v, "KeyO").as_deref(), Some("+forward"));
+        assert_ne!(command_on(&v, "F6").as_deref(), Some("+jump"));
     }
 
+    /// A game from before games kept their own swaps: they are copied before the profile can change.
     #[test]
-    fn profile_change_retranslates_keep_from_snapshot() {
+    fn older_game_keeps_its_keys_when_its_profile_changes() {
         let e = Env::new();
         let mut c = core(&e);
-        c.guard = no_game;
-        c.open("cs2".into(), 42).unwrap();
-        // The author's file: O holds +forward, W holds messagemode; the built-in swaps W ⇄ O.
-        let v = c.start(Start::Keep).unwrap().view;
-        assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+forward"));
-        assert_eq!(command_on(&v, "KeyO").as_deref(), Some("messagemode"));
-        let p = c.preview().unwrap();
-        c.apply(p.token).unwrap();
-        // The file now holds the swap; a new profile still swaps the snapshot, not the file.
         let slug = w_on_arrow_up(&mut c);
-        let v = c.set_active_profile(slug).unwrap().unwrap();
-        assert_eq!(command_on(&v, "ArrowUp").as_deref(), Some("messagemode"));
-        assert_eq!(command_on(&v, "KeyO").as_deref(), Some("+forward"));
-        assert_eq!(v.notice, None);
+        old_overrides(&e, Start::Fresh, vec![]);
+        let o = store::load(&saved(&e)).unwrap().unwrap();
+        store::save(&saved(&e), &o).unwrap(); // version 2, no pairs
+        e.w(&profile_store::active_path(e.data.path(), "cs2", 42), &slug);
+        c.home().unwrap();
+        c.delete_profile(slug).unwrap();
         let v = reopen(&e).1;
-        assert_eq!(command_on(&v, "ArrowUp").as_deref(), Some("messagemode"));
-        assert_eq!(command_on(&v, "KeyO").as_deref(), Some("+forward"));
+        assert_eq!(command_on(&v, "ArrowUp").as_deref(), Some("+forward"));
+        assert_eq!(v.notice, None);
     }
 
     #[test]
-    fn profile_switch_refused_while_edits_are_unsaved() {
+    fn older_game_with_a_missing_profile_falls_back_with_notice() {
         let e = Env::new();
-        let mut c = edited(&e);
-        let slug = w_on_arrow_up(&mut c);
-        std::fs::remove_file(saved(&e)).unwrap();
-        std::fs::create_dir_all(saved(&e)).unwrap();
-        let mut to_f7 = jump_to_f6();
-        if let Intent::Move { to, .. } = &mut to_f7 {
-            *to = "F7".into();
-        }
-        assert!(c.intent(to_f7).unwrap().error.is_some());
-        let err = c.set_active_profile(slug.clone()).unwrap_err();
-        assert!(err.contains("couldn't be saved"), "{err}");
-        assert!(!profile_store::active_path(e.data.path(), "cs2", 42).exists());
-        // Saving the active profile is refused the same way, and writes nothing.
-        let p = c.get_profile(profile_store::BUILTIN.into()).unwrap();
-        std::fs::remove_dir(saved(&e)).unwrap();
-        c.set_active_profile(slug.clone()).unwrap();
-        std::fs::remove_file(saved(&e)).unwrap();
-        std::fs::create_dir_all(saved(&e)).unwrap();
-        c.intent(jump_to_f6()).unwrap();
-        let file = e.data.path().join("profiles").join(format!("{slug}.toml"));
-        let before = std::fs::read_to_string(&file).unwrap();
-        assert!(c
-            .save_profile(slug.clone(), p)
-            .unwrap_err()
-            .contains("couldn't be saved"));
-        assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
-    }
-
-    #[test]
-    fn missing_active_profile_falls_back_with_notice() {
-        let e = Env::new();
-        let mut c = core(&e);
-        c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Fresh).unwrap();
-        let txt = profile_store::active_path(e.data.path(), "cs2", 42);
-        std::fs::write(&txt, "gone").unwrap();
-        let v = ready(core(&e).open("cs2".into(), 42).unwrap());
+        old_overrides(&e, Start::Fresh, vec![]);
+        e.w(
+            &profile_store::active_path(e.data.path(), "cs2", 42),
+            "gone",
+        );
+        let (c, v) = reopen(&e);
         let n = v.notice.clone().unwrap();
         assert!(n.contains("\"gone\"") && n.contains("built-in"), "{n}");
-        // Translated with the built-in.
+        // Translated with the built-in, which is now the game's own: the notice shows once.
         assert_eq!(command_on(&v, "KeyO").as_deref(), Some("+forward"));
+        assert_eq!(reopen(&e).1.notice, None);
         // The built-in can't be saved over.
         let p = c.get_profile(profile_store::BUILTIN.into()).unwrap();
         assert!(c.save_profile(profile_store::BUILTIN.into(), p).is_err());
@@ -1685,7 +1740,7 @@ mod tests {
         let mut c = core(&e);
         c.guard = no_game;
         assert!(!file_confirmed(c.open("cs2".into(), 42).unwrap()));
-        c.start(Start::Keep).unwrap();
+        c.start(Start::Keep, None).unwrap();
         c.which_file_start().unwrap();
         // The user changes one binding in CS2.
         e.w(
@@ -1712,7 +1767,7 @@ mod tests {
         let e = Env::new();
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Fresh).unwrap();
+        c.start(Start::Fresh, None).unwrap();
         c.which_file_start().unwrap();
         let r = c.which_file_finish().unwrap();
         assert_eq!(r.result, WhichFileResult::NothingChanged);
@@ -1728,11 +1783,11 @@ mod tests {
         let e = Env::new();
         let mut c = edited(&e);
         let old = read(&saved(&e));
-        let v = c.restart(Start::Keep).unwrap().view;
+        let v = c.restart(Start::Keep, None).unwrap().view;
         assert_eq!(command_on(&v, "F6"), None);
         assert!(store::load(&saved(&e)).unwrap().unwrap().ops.is_empty());
         // A second restart in the same second must not overwrite the first copy.
-        c.restart(Start::Fresh).unwrap();
+        c.restart(Start::Fresh, None).unwrap();
         assert_eq!(
             store::load(&saved(&e)).unwrap().unwrap().start,
             Start::Fresh
@@ -1765,7 +1820,7 @@ mod tests {
             *to = "F7".into();
         }
         assert!(c.intent(to_f7).unwrap().error.is_some());
-        let err = c.restart(Start::Fresh).unwrap_err();
+        let err = c.restart(Start::Fresh, None).unwrap_err();
         assert!(err.contains("couldn't be saved"), "{err}");
         assert!(c
             .open("cs2".into(), 42)
@@ -1773,7 +1828,7 @@ mod tests {
             .contains("couldn't be saved"));
         // Once saving works again, the edits are saved before the restart copies them.
         std::fs::remove_dir(saved(&e)).unwrap();
-        c.restart(Start::Fresh).unwrap();
+        c.restart(Start::Fresh, None).unwrap();
         let dir = saved(&e).parent().unwrap().to_path_buf();
         let copy = std::fs::read_dir(&dir)
             .unwrap()
@@ -1796,7 +1851,7 @@ mod tests {
                 && w.text
                     .contains("use check next to the file on the game page")));
         c.apply(p.token).unwrap();
-        let v = c.restart(Start::Keep).unwrap().view;
+        let v = c.restart(Start::Keep, None).unwrap().view;
         // Only the edits go: the base is still the swapped snapshot, not the written file.
         assert_eq!(read(&keep_base(&e)), original);
         assert_eq!(command_on(&v, "F6"), None);
@@ -1809,7 +1864,7 @@ mod tests {
         // A file that can't be read refuses the restart, and the edits stay.
         std::fs::remove_file(e.primary()).unwrap();
         let ops = read(&saved(&e));
-        assert!(c.restart(Start::Keep).is_err());
+        assert!(c.restart(Start::Keep, None).is_err());
         assert_eq!(read(&saved(&e)), ops);
     }
 
@@ -1827,7 +1882,7 @@ mod tests {
                 ..
             }
         ));
-        let v = c.start(Start::Keep).unwrap().view;
+        let v = c.start(Start::Keep, None).unwrap().view;
         let n = v.notice.clone().unwrap();
         assert!(
             n.starts_with(&format!("Couldn't read {}: ", state.display()))
@@ -1850,7 +1905,7 @@ mod tests {
         let e = Env::new();
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        c.restart(Start::Keep).unwrap();
+        c.restart(Start::Keep, None).unwrap();
         let dir = saved(&e).parent().unwrap().to_path_buf();
         let mut names: Vec<_> = std::fs::read_dir(&dir)
             .unwrap()
@@ -1866,7 +1921,7 @@ mod tests {
         let e = Env::new();
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        assert_eq!(c.start(Start::Fresh).unwrap().error, None);
+        assert_eq!(c.start(Start::Fresh, None).unwrap().error, None);
         let o = store::load(&saved(&e)).unwrap().unwrap();
         assert!(o.start == Start::Fresh && o.ops.is_empty());
         assert!(matches!(
@@ -1880,7 +1935,7 @@ mod tests {
         let e = Env::new();
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Keep).unwrap();
+        c.start(Start::Keep, None).unwrap();
         let v = c.intent(jump_to_f6()).unwrap().view;
         assert!(v.can_undo);
         let v = c.intent(Intent::Undo).unwrap().view;
@@ -1894,7 +1949,7 @@ mod tests {
         let e = Env::new();
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Keep).unwrap();
+        c.start(Start::Keep, None).unwrap();
         let bad = Intent::Clear {
             contexts: vec!["default".into()],
             key: "NotAKey".into(),
@@ -1915,7 +1970,7 @@ mod tests {
         let e = Env::new();
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Keep).unwrap();
+        c.start(Start::Keep, None).unwrap();
         // A directory where the file goes makes every save fail.
         std::fs::remove_file(saved(&e)).unwrap();
         std::fs::create_dir_all(saved(&e)).unwrap();
@@ -1931,13 +1986,16 @@ mod tests {
         let e = Env::new();
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Keep).unwrap();
+        c.start(Start::Keep, None).unwrap();
         c.intent(jump_to_f6()).unwrap();
         let before = std::fs::read_to_string(saved(&e)).unwrap();
-        assert!(c.start(Start::Fresh).unwrap_err().contains("Reset"));
+        assert!(c
+            .start(Start::Fresh, None)
+            .unwrap_err()
+            .contains("Choose keys again"));
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        assert!(c.start(Start::Fresh).is_err());
+        assert!(c.start(Start::Fresh, None).is_err());
         assert_eq!(std::fs::read_to_string(saved(&e)).unwrap(), before);
     }
 
@@ -1953,7 +2011,7 @@ mod tests {
         e.two_accounts();
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Keep).unwrap();
+        c.start(Start::Keep, None).unwrap();
         c.intent(jump_to_f6()).unwrap();
         let a = std::fs::read_to_string(saved(&e)).unwrap();
         assert!(matches!(
@@ -1969,7 +2027,7 @@ mod tests {
         let e = Env::new();
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Keep).unwrap();
+        c.start(Start::Keep, None).unwrap();
         // A directory where the file goes makes the save fail.
         std::fs::remove_file(saved(&e)).unwrap();
         std::fs::create_dir_all(saved(&e)).unwrap();
@@ -1991,7 +2049,7 @@ mod tests {
         let mut c = core(e);
         c.guard = no_game;
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Keep).unwrap();
+        c.start(Start::Keep, None).unwrap();
         c.intent(jump_to_f6()).unwrap();
         c
     }
@@ -2148,7 +2206,7 @@ mod tests {
         let mut c = core(&e);
         c.guard = no_game;
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Keep).unwrap();
+        c.start(Start::Keep, None).unwrap();
         c.intent(jump_to_f6()).unwrap();
         let p = c.preview().unwrap();
         assert!(!p.warnings.iter().any(|w| w.kind == "AccountGuessed"));
@@ -2588,7 +2646,7 @@ mod tests {
         e.two_accounts();
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Fresh).unwrap();
+        c.start(Start::Fresh, None).unwrap();
         e.w(&store::overrides_path(e.data.path(), "cs2", 43), "{nope");
         assert!(c.open("cs2".into(), 43).is_err());
         let v = c.intent(Intent::Undo).unwrap().view;
@@ -2605,7 +2663,7 @@ mod tests {
             c.open("cs2".into(), 43).unwrap(),
             Opened::NeedsStart { .. }
         ));
-        let v = c.start(Start::Keep).unwrap().view;
+        let v = c.start(Start::Keep, None).unwrap().view;
         assert_eq!(facts(&v).account, 43);
         assert_eq!(facts(&v).persona.as_deref(), Some("B"));
         assert!(store::overrides_path(e.data.path(), "cs2", 43).exists());
@@ -2615,7 +2673,7 @@ mod tests {
     }
 
     #[test]
-    fn facts_report_file_start_and_profile() {
+    fn facts_report_file_and_start() {
         let e = Env::new();
         let mut c = edited(&e);
         let v = c.intent(Intent::Redo).unwrap().view;
@@ -2625,22 +2683,47 @@ mod tests {
         assert_eq!(f.file_role, "primary");
         assert!(!f.file_confirmed && !f.applied && f.single_file.is_none());
         assert_eq!(f.start, Start::Keep);
-        assert_eq!(f.profile_slug, profile_store::BUILTIN);
-        assert_eq!(f.profile_name, profile_store::builtin().name);
-        assert!(f.follows_default);
         let p = c.preview().unwrap();
         assert!(facts(&c.apply(p.token).unwrap().view).applied);
-        let slug = w_on_arrow_up(&mut c);
-        let v = c.set_active_profile(slug.clone()).unwrap().unwrap();
-        let f = facts(&v);
-        assert!(!f.follows_default && f.applied);
-        assert_eq!(
-            (f.profile_slug.as_str(), f.profile_name.as_str()),
-            (slug.as_str(), "Arrows")
-        );
         // A reopen reads the same facts from disk.
         let v = reopen(&e).1;
-        assert!(facts(&v).applied && !facts(&v).follows_default);
+        assert!(facts(&v).applied);
+    }
+
+    #[test]
+    fn a_shown_steam_folder_is_checked_kept_and_used() {
+        let e = Env::new();
+        // The data folder exists and holds no Steam.
+        let empty = &e.data;
+        let mut c = AppCore::new(Some(empty.path().into()), Some(e.data.path().into()));
+        assert_eq!(c.home().unwrap().games[0].missing, Some(Missing::NoSteam));
+        let not_steam = empty.path().display().to_string();
+        assert!(c.set_steam_root(not_steam).is_err());
+        // As pasted from Explorer's "Copy as path".
+        c.set_steam_root(format!("\"{}\"", e.root.path().display()))
+            .unwrap();
+        assert_eq!(c.home().unwrap().games[0].missing, None);
+        assert!(c.open("cs2".into(), 42).is_ok());
+    }
+
+    #[test]
+    fn own_cover_wins_and_can_be_dropped() {
+        let e = Env::new();
+        let c = core(&e);
+        let cover = || c.cover("cs2".into()).unwrap();
+        assert!(cover().is_empty());
+        let steam = "appcache/librarycache/730/library_600x900.jpg";
+        e.w(&e.root.path().join(steam), "steam's");
+        assert_eq!(cover(), b"steam's");
+        let mine = vec![0xff, 0xd8, 0xff, 1];
+        c.set_cover("cs2".into(), Some(mine.clone())).unwrap();
+        assert_eq!(cover(), mine);
+        assert!(c.set_cover("cs2".into(), Some(b"<svg>".to_vec())).is_err());
+        assert!(c.set_cover("../x".into(), Some(mine.clone())).is_err());
+        assert_eq!(cover(), mine);
+        c.set_cover("cs2".into(), None).unwrap();
+        c.set_cover("cs2".into(), None).unwrap();
+        assert_eq!(cover(), b"steam's");
     }
 
     #[test]
@@ -2663,7 +2746,7 @@ mod tests {
         assert!(h.default_profile.default && h.default_profile.builtin);
         assert_eq!(h.games.len(), 2);
         let g = &h.games[0];
-        assert!(g.id == "cs2" && g.name == "Counter-Strike 2" && g.installed);
+        assert!(g.id == "cs2" && g.name == "Counter-Strike 2" && g.missing.is_none());
         assert_eq!(g.lines.iter().map(|l| l.account).collect::<Vec<_>>(), [42]);
         // Home only reads: still the first launch until it is finished.
         assert!(c.home().unwrap().first_launch);
@@ -2682,16 +2765,16 @@ mod tests {
             .collect();
         assert_eq!(ids, [("cs2", true), ("hll", false)]);
         let (cs2, hll) = (&h.games[0], &h.games[1]);
-        assert!(cs2.installed && cs2.error.is_none());
+        assert!(cs2.missing.is_none() && cs2.error.is_none());
         assert_eq!(
             cs2.lines.iter().map(|l| l.account).collect::<Vec<_>>(),
             [42]
         );
-        assert!(!hll.installed && hll.lines.is_empty() && hll.error.is_none());
+        assert!(hll.missing.is_some() && hll.lines.is_empty() && hll.error.is_none());
         e.hll();
         let h = core(&e).home().unwrap();
         let hll = &h.games[1];
-        assert!(hll.name == "Hell Let Loose" && hll.installed && hll.error.is_none());
+        assert!(hll.name == "Hell Let Loose" && hll.missing.is_none() && hll.error.is_none());
         assert_eq!(hll.lines.iter().map(|l| l.account).collect::<Vec<_>>(), [0]);
     }
 
@@ -2722,7 +2805,7 @@ mod tests {
         let mut c = core(&e);
         c.guard = no_game;
         c.open("hll".into(), 0).unwrap();
-        let v = c.start(Start::AsIs).unwrap().view;
+        let v = c.start(Start::AsIs, None).unwrap().view;
         assert!(v
             .keys
             .iter()
@@ -2761,7 +2844,7 @@ mod tests {
         e.hll();
         let mut c = core(&e);
         c.open("hll".into(), 0).unwrap();
-        let v = c.start(Start::Fresh).unwrap().view;
+        let v = c.start(Start::Fresh, None).unwrap().view;
         let on = |v: &ViewModel, key: &str| -> Vec<(String, String)> {
             v.keys
                 .iter()
@@ -2815,7 +2898,7 @@ mod tests {
         e.hll();
         let mut c = core(&e);
         c.open("hll".into(), 0).unwrap();
-        c.start(Start::Fresh).unwrap();
+        c.start(Start::Fresh, None).unwrap();
         std::fs::remove_file(e.hll_file()).unwrap();
         let v = ready(core(&e).open("hll".into(), 0).unwrap());
         let n = v.notice.unwrap();
@@ -2828,72 +2911,19 @@ mod tests {
     }
 
     #[test]
-    fn set_default_rebuilds_following_game() {
+    fn default_profile_is_what_the_next_set_up_uses() {
         let e = Env::new();
         let mut c = core(&e);
-        c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Fresh).unwrap();
-        c.intent(jump_to_f6()).unwrap();
         let slug = w_on_arrow_up(&mut c);
-        let v = c.set_default_profile(slug.clone()).unwrap().unwrap();
-        assert_eq!(command_on(&v, "ArrowUp").as_deref(), Some("+forward"));
-        assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
-        assert_eq!(
-            v.notice.as_deref(),
-            Some("Your own edits were kept and replayed on the new profile.")
-        );
-        assert!(facts(&v).follows_default && facts(&v).profile_slug == slug);
-        assert!(!profile_store::active_path(e.data.path(), "cs2", 42).exists());
+        c.set_default_profile(slug.clone()).unwrap();
+        assert!(c.delete_profile(slug.clone()).is_err());
         let list = c.list_profiles().unwrap();
-        assert_eq!(
-            list.iter()
-                .filter(|p| p.default)
-                .map(|p| &p.slug)
-                .collect::<Vec<_>>(),
-            [&slug]
-        );
+        let default: Vec<_> = list.iter().filter(|p| p.default).map(|p| &p.slug).collect();
+        assert_eq!(default, [&slug]);
         assert_eq!(c.home().unwrap().default_profile.slug, slug);
-        // A game with its own profile keeps it.
-        c.set_active_profile(profile_store::BUILTIN.into()).unwrap();
-        c.set_default_profile(profile_store::BUILTIN.into())
-            .unwrap();
-        assert!(c.set_default_profile(slug).unwrap().is_none());
-    }
-
-    #[test]
-    fn set_default_refused_while_unsaved() {
-        let e = Env::new();
-        let mut c = edited(&e);
-        let slug = w_on_arrow_up(&mut c);
-        std::fs::remove_file(saved(&e)).unwrap();
-        std::fs::create_dir_all(saved(&e)).unwrap();
-        let mut to_f7 = jump_to_f6();
-        if let Intent::Move { to, .. } = &mut to_f7 {
-            *to = "F7".into();
-        }
-        assert!(c.intent(to_f7).unwrap().error.is_some());
-        let err = c.set_default_profile(slug).unwrap_err();
-        assert!(err.contains("couldn't be saved"), "{err}");
-        assert_eq!(settings::load(e.data.path()).default_profile, None);
-        let err = c.use_default_profile().unwrap_err();
-        assert!(err.contains("couldn't be saved"), "{err}");
-    }
-
-    #[test]
-    fn use_default_unpins() {
-        let e = Env::new();
-        let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Fresh).unwrap();
-        let slug = w_on_arrow_up(&mut c);
-        let v = c.set_active_profile(slug).unwrap().unwrap();
+        let v = c.start(Start::Fresh, None).unwrap().view;
         assert_eq!(command_on(&v, "ArrowUp").as_deref(), Some("+forward"));
-        assert!(!facts(&v).follows_default);
-        let v = c.use_default_profile().unwrap().unwrap();
-        assert!(!profile_store::active_path(e.data.path(), "cs2", 42).exists());
-        assert!(facts(&v).follows_default);
-        assert_eq!(facts(&v).profile_slug, profile_store::BUILTIN);
-        assert_eq!(command_on(&v, "KeyO").as_deref(), Some("+forward"));
     }
 
     #[test]
@@ -2902,7 +2932,10 @@ mod tests {
         let mut c = core(&e);
         assert!(c.set_keyboard(Layout::Iso).unwrap().is_none());
         c.open("cs2".into(), 42).unwrap();
-        assert_eq!(c.start(Start::Fresh).unwrap().view.layout, Layout::Iso);
+        assert_eq!(
+            c.start(Start::Fresh, None).unwrap().view.layout,
+            Layout::Iso
+        );
         let v = c.set_keyboard(Layout::Ansi).unwrap().unwrap();
         assert_eq!(v.layout, Layout::Ansi);
         assert_eq!(v.caps, geometry(Layout::Ansi));
@@ -2927,7 +2960,7 @@ mod tests {
         // CS2 can't name IntlBackslash on any keyboard, so this guards the ANSI path rather
         // than telling ISO and ANSI apart. The pair is skipped whole: W keeps its action.
         let none = |v: &ViewModel| !v.keys.iter().any(|k| k.key == "IntlBackslash");
-        let v = c.start(Start::Fresh).unwrap().view;
+        let v = c.start(Start::Fresh, None).unwrap().view;
         assert!(none(&v));
         assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+forward"));
         assert!(none(&reopen(&e).1));
@@ -2946,20 +2979,16 @@ mod tests {
         c.set_keyboard(Layout::Ansi).unwrap();
         c.open("cs2".into(), 42).unwrap();
         assert_eq!(layout_used(&c), Layout::Ansi);
-        c.start(Start::Fresh).unwrap();
+        c.start(Start::Fresh, None).unwrap();
         c.set_keyboard(Layout::Iso).unwrap();
         assert_eq!(layout_used(&c), Layout::Iso);
         c.set_keyboard(Layout::Ansi).unwrap();
         assert_eq!(layout_used(&c), Layout::Ansi);
-        // The profile was saved while the keyboard was ISO, so each switch must put it back.
-        c.set_active_profile(slug.clone()).unwrap();
+        // The profile was saved while the keyboard was ISO, so a set-up must put it back.
+        c.restart(Start::Fresh, Some(slug)).unwrap();
         assert_eq!(layout_used(&c), Layout::Ansi);
-        c.use_default_profile().unwrap();
-        assert_eq!(layout_used(&c), Layout::Ansi);
-        c.set_default_profile(slug.clone()).unwrap();
-        assert_eq!(layout_used(&c), Layout::Ansi);
-        let p = c.get_profile(slug.clone()).unwrap();
-        c.save_profile(slug, p).unwrap();
+        reopen(&e);
+        c.open("cs2".into(), 42).unwrap();
         assert_eq!(layout_used(&c), Layout::Ansi);
     }
 
@@ -2989,7 +3018,7 @@ mod tests {
         let e = Env::new();
         e.w(&e.root.path().join("config/loginusers.vdf"), "{{{ not vdf");
         let h = core(&e).home().unwrap();
-        assert!(h.games[0].installed && h.games[0].lines.is_empty());
+        assert!(h.games[0].missing.is_none() && h.games[0].lines.is_empty());
         let err = h.games[0].error.clone().unwrap();
         assert!(!err.is_empty());
         std::fs::remove_file(e.root.path().join("config/loginusers.vdf")).unwrap();
@@ -3023,7 +3052,7 @@ mod tests {
         let e = Env::new();
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Keep).unwrap();
+        c.start(Start::Keep, None).unwrap();
         let slug = c
             .duplicate_profile(profile_store::BUILTIN.into(), "Mine".into())
             .unwrap();
@@ -3031,7 +3060,7 @@ mod tests {
         let t = read(&file);
         assert!(t.contains("\"ISO\""), "{t}");
         e.w(&file, &t.replace("\"ISO\"", "\"ANSI\""));
-        c.set_active_profile(slug).unwrap();
+        e.w(&profile_store::active_path(e.data.path(), "cs2", 42), &slug);
         assert!(!settings::settings_path(e.data.path()).exists());
         let h = core(&e).home().unwrap();
         assert_eq!(h.keyboard, Layout::Ansi);
@@ -3047,7 +3076,7 @@ mod tests {
     }
 
     #[test]
-    fn unchanged_keyboard_or_default_keeps_undo() {
+    fn unchanged_keyboard_keeps_undo() {
         let e = Env::new();
         let mut c = edited(&e);
         c.set_keyboard(Layout::Ansi).unwrap();
@@ -3058,8 +3087,6 @@ mod tests {
         c.intent(to_f7).unwrap();
         c.intent(Intent::Undo).unwrap();
         let v = c.set_keyboard(Layout::Ansi).unwrap().unwrap();
-        assert!(v.can_redo && v.notice.is_none());
-        let v = c.use_default_profile().unwrap().unwrap();
         assert!(v.can_redo && v.notice.is_none());
     }
 
@@ -3076,7 +3103,7 @@ mod tests {
         store::keep_base_path(e.data.path(), "cs2", 42)
     }
 
-    const SET_UP_AGAIN: &str = "This game was set up before profiles became swaps. Start over from the game's defaults to set it up again.";
+    const SET_UP_AGAIN: &str = "This game was set up before profiles became swaps. Press Choose keys again to set it up again.";
 
     #[test]
     fn keep_start_snapshots_file() {
@@ -3085,7 +3112,7 @@ mod tests {
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
         assert!(!keep_base(&e).exists());
-        let v = c.start(Start::Keep).unwrap().view;
+        let v = c.start(Start::Keep, None).unwrap().view;
         assert_eq!(read(&keep_base(&e)), original);
         // The player's own bindings, swapped: W ⇄ O.
         assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+forward"));
@@ -3097,7 +3124,7 @@ mod tests {
         let e = Env::new();
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Fresh).unwrap();
+        c.start(Start::Fresh, None).unwrap();
         assert!(!keep_base(&e).exists());
     }
 
@@ -3107,7 +3134,7 @@ mod tests {
         let mut c = core(&e);
         c.guard = no_game;
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Keep).unwrap();
+        c.start(Start::Keep, None).unwrap();
         let p = c.preview().unwrap();
         assert!(p.rows.iter().any(|r| r.command == "+forward"));
         c.apply(p.token).unwrap();
@@ -3123,9 +3150,9 @@ mod tests {
         let e = Env::new();
         let mut c = core(&e);
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Keep).unwrap();
+        c.start(Start::Keep, None).unwrap();
         play(&e);
-        let v = c.restart(Start::Keep).unwrap().view;
+        let v = c.restart(Start::Keep, None).unwrap().view;
         assert_eq!(read(&keep_base(&e)), read(&e.primary()));
         // play put +use on O; the swap moves it to W.
         assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+use"));
@@ -3138,10 +3165,10 @@ mod tests {
         let mut c = core(&e);
         c.guard = no_game;
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Fresh).unwrap();
+        c.start(Start::Fresh, None).unwrap();
         let p = c.preview().unwrap();
         c.apply(p.token).unwrap();
-        c.restart(Start::Keep).unwrap();
+        c.restart(Start::Keep, None).unwrap();
         // The file before the first apply is the player's own, not the Fresh result.
         assert_eq!(read(&keep_base(&e)), original);
     }
@@ -3164,7 +3191,7 @@ mod tests {
         // A file on the game's defaults.
         e.w(&e.primary(), &read(&e.defaults_file()));
         let h = hint_of(core(&e).open("cs2".into(), 42).unwrap());
-        assert!(h.suggested == Start::Keep && h.reason.is_none());
+        assert!(h.suggested == Start::Fresh && h.reason.is_none());
     }
 
     #[test]
@@ -3174,7 +3201,7 @@ mod tests {
         std::fs::remove_file(keep_base(&e)).unwrap();
         std::fs::remove_dir_all(backup::game_dir(e.data.path(), "cs2")).unwrap();
         let (mut c, _) = reopen(&e);
-        let v = c.restart(Start::AsIs).unwrap().view;
+        let v = c.restart(Start::AsIs, None).unwrap().view;
         assert!(!v.notice.unwrap_or_default().contains("set it up again"));
         drop(c);
         let (c, v) = reopen(&e);
@@ -3182,19 +3209,35 @@ mod tests {
         assert!(c.preview().is_ok());
     }
 
+    /// "Keep my keys" after an apply: the keys the game has now, and nothing counts as changed.
     #[test]
-    fn asis_ignores_profile_changes() {
+    fn asis_takes_the_file_as_it_is_now() {
         let e = Env::new();
         let mut c = core(&e);
+        c.guard = no_game;
         c.open("cs2".into(), 42).unwrap();
-        let before = c.start(Start::AsIs).unwrap().view;
-        assert_eq!(command_on(&before, "KeyO").as_deref(), Some("+forward"));
-        let slug = w_on_arrow_up(&mut c);
-        let after = c.set_active_profile(slug).unwrap().unwrap();
-        assert_eq!(command_on(&after, "KeyO").as_deref(), Some("+forward"));
+        c.start(Start::Fresh, None).unwrap();
+        c.intent(jump_to_f6()).unwrap();
+        let p = c.preview().unwrap();
+        c.apply(p.token).unwrap();
+        c.restart(Start::AsIs, None).unwrap();
+        let (mut c, v) = reopen(&e);
+        assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
+        assert_eq!(v.summary.changed, 0);
+        assert!(v
+            .keys
+            .iter()
+            .all(|k| k.status == southpaw_binds::editor::KeyStatus::Unchanged));
+        let mut to_f8 = jump_to_f6();
+        if let Intent::Move { from, to, .. } = &mut to_f8 {
+            (*from, *to) = (Some("F6".into()), "F8".into());
+        }
+        let v = c.intent(to_f8).unwrap().view;
+        assert_eq!(v.summary.changed, 1);
+        let row = v.actions.iter().find(|a| a.command == "+jump").unwrap();
         assert_eq!(
-            command_on(&after, "ArrowUp"),
-            command_on(&before, "ArrowUp")
+            (&row.from_keys[..], &row.default_keys[..]),
+            (&["F6".to_string()][..], &["Space".to_string()][..])
         );
     }
 
@@ -3204,7 +3247,7 @@ mod tests {
         let mut c = core(&e);
         c.guard = no_game;
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::AsIs).unwrap();
+        c.start(Start::AsIs, None).unwrap();
         c.intent(jump_to_f6()).unwrap();
         let p = c.preview().unwrap();
         assert!(p.rows.iter().any(|r| r.command == "+jump"));
@@ -3214,18 +3257,31 @@ mod tests {
         assert_eq!(command_on(&v, "F6").as_deref(), Some("+jump"));
     }
 
+    /// Windows only: a file open without write sharing can be copied but not replaced.
+    #[cfg(windows)]
     #[test]
-    fn restart_asis_after_apply_uses_the_first_backup() {
+    fn failed_set_up_again_puts_the_snapshot_back() {
+        use std::os::windows::fs::OpenOptionsExt;
         let e = Env::new();
-        let original = read(&e.primary());
         let mut c = core(&e);
         c.guard = no_game;
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Fresh).unwrap();
+        c.start(Start::Keep, None).unwrap();
         let p = c.preview().unwrap();
         c.apply(p.token).unwrap();
-        c.restart(Start::AsIs).unwrap();
-        assert_eq!(read(&keep_base(&e)), original);
+        let (snap, edits) = (read(&keep_base(&e)), read(&saved(&e)));
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1) // FILE_SHARE_READ
+            .open(saved(&e))
+            .unwrap();
+        let err = c.restart(Start::AsIs, None).unwrap_err();
+        assert!(err.contains("cannot save your edits"), "{err}");
+        drop(lock);
+        assert_eq!(read(&keep_base(&e)), snap);
+        assert_eq!(read(&saved(&e)), edits);
+        let c = reopen(&e).0;
+        assert!(c.preview().unwrap().rows.is_empty());
     }
 
     /// Account 42 started on Keep before snapshots existed: overrides of `version` with `ops`.
@@ -3254,7 +3310,7 @@ mod tests {
         let mut c = core(&e);
         c.guard = no_game;
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Keep).unwrap();
+        c.start(Start::Keep, None).unwrap();
         let p = c.preview().unwrap();
         c.apply(p.token).unwrap();
         // A second apply makes a newer backup that holds the swapped file.
@@ -3308,7 +3364,7 @@ mod tests {
         assert_eq!(c.preview().unwrap_err(), SET_UP_AGAIN);
         assert_eq!(read(&e.primary()), written);
         // Changing the starting point sets it up again.
-        c.restart(Start::Fresh).unwrap();
+        c.restart(Start::Fresh, None).unwrap();
         assert!(c.preview().is_ok());
     }
 
@@ -3365,7 +3421,7 @@ mod tests {
         let mut c = core(&e);
         c.guard = no_game;
         c.open("cs2".into(), 42).unwrap();
-        c.start(Start::Keep).unwrap();
+        c.start(Start::Keep, None).unwrap();
         drop(c);
         // Changed in game before the first apply: the reopened base swaps the new file.
         let mut v = Vcfg::parse(read(&e.primary())).unwrap();
@@ -3398,17 +3454,20 @@ mod tests {
     }
 
     #[test]
-    fn old_keep_without_ops_keeps_its_file() {
+    fn old_keep_without_ops_only_gains_its_pairs() {
         let e = Env::new();
-        let old = old_overrides(&e, Start::Keep, vec![]);
+        old_overrides(&e, Start::Keep, vec![]);
         reopen(&e);
-        assert_eq!(read(&saved(&e)), old);
+        let o = store::load(&saved(&e)).unwrap().unwrap();
+        assert_eq!((o.start, o.ops.len()), (Start::Keep, 0));
+        assert_eq!(o.pairs, Some(profile_store::builtin().pairs));
+        assert!(!has_copy(saved(&e).parent().unwrap()));
     }
 
     #[test]
     fn profile_save_round_trips_pairs() {
         let e = Env::new();
-        let mut c = core(&e);
+        let c = core(&e);
         let slug = c
             .duplicate_profile(profile_store::BUILTIN.into(), "Mine".into())
             .unwrap();

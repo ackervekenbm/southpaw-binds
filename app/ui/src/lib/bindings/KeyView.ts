@@ -6,4 +6,8 @@ export type KeyView = { context: string,
 /**
  * KeyId, or `raw:<name>`.
  */
-key: string, command: string, label: string, short: string, category: Category, default_keys: Array<string>, status: KeyStatus, };
+key: string, command: string, label: string, short: string, category: Category, 
+/**
+ * Where the action was before anything moved: see `ActionRow::from_keys`.
+ */
+from_keys: Array<string>, status: KeyStatus, };

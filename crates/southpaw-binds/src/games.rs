@@ -20,8 +20,8 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 
 mod home;
-mod preview;
-pub use home::{home_lines, installed, HomeLine, LineStatus};
+pub(crate) mod preview;
+pub use home::{home_lines, is_steam_root, missing, steam_cover, HomeLine, LineStatus, Missing};
 pub use preview::{apply_desired, preview, preview_file, DiffRow, Preview, PreviewWarning};
 
 pub struct GameEnv {

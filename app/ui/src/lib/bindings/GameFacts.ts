@@ -20,11 +20,7 @@ file_confirmed: boolean,
 /**
  * The file's name when the game has only one (nothing to check); `None` with several.
  */
-single_file: string | null, start: Start, profile_slug: string, profile_name: string, 
-/**
- * No profile was picked for this game: it uses the default.
- */
-follows_default: boolean, 
+single_file: string | null, start: Start, 
 /**
  * This account has a last apply.
  */

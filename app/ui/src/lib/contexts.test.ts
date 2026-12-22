@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest'
 import type { ViewModel } from './bindings/ViewModel'
-import { groupRows, groupTabs, inContexts, keyActions, trayCounts } from './contexts'
+import { groupRows, groupTabs, inContexts, trayCounts } from './contexts'
+import { keyActions } from './selection'
 import hll from './fixtures/hll.json'
 
 const c = (id: string, tab: string | null) => ({ id, label: id, tab })
@@ -80,16 +81,9 @@ describe('inContexts', () => {
 describe('keyActions', () => {
   const vm = hll as unknown as ViewModel
   const infantry = inContexts(vm, groupTabs(vm.contexts)[1].items.map((c) => c.id))
-  const forward = infantry.keys.find((k) => k.key === 'KeyO')!
-  it('lists every action on the selection’s key', () => {
-    const [s, ...rest] = keyActions(infantry, 'edit', forward)
-    expect(rest).toEqual([])
-    expect([s.key, s.rows.map((r) => r.context)]).toEqual(['KeyO', ['onfoot', 'artillery', 'riflegrenade']])
-    // The defaults view goes by the default keys.
-    expect(keyActions(infantry, 'defaults', forward).map((x) => x.key)).toEqual(['KeyW'])
-  })
-  it('lists one action in one situation, and nothing without a selection', () => {
-    expect(keyActions(inContexts(vm, ['onfoot']), 'edit', forward).map((x) => x.rows.length)).toEqual([1])
-    expect(keyActions(infantry, 'edit', null)).toEqual([])
+  it('lists every action the key holds in the shown situations', () => {
+    const on = (v: ViewModel) => keyActions(v, 'edit', 'KeyO').map((r) => r.context)
+    expect(on(infantry)).toEqual(['onfoot', 'artillery', 'riflegrenade'])
+    expect(on(inContexts(vm, ['onfoot']))).toEqual(['onfoot'])
   })
 })

@@ -2,21 +2,36 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script lang="ts">
+  import type { Snippet } from 'svelte'
   import { whichFileFinish, whichFileStart } from './api'
+  import Banner from './Banner.svelte'
+  import type { GameEntry } from './bindings/GameEntry'
   import type { ViewModel } from './bindings/ViewModel'
   import type { WhichFileResult } from './bindings/WhichFileResult'
+  import Page from './Page.svelte'
 
-  // onview: the core re-read the file the user just edited in-game.
-  let { onview, oncontinue }: { onview: (v: ViewModel) => void; oncontinue: () => void } = $props()
+  let {
+    game,
+    sub,
+    error = $bindable(null),
+    onview,
+    ondone,
+  }: {
+    game: GameEntry
+    sub: Snippet
+    error?: string | null
+    /** The core read the file again, with the key just changed in the game. */
+    onview: (v: ViewModel) => void
+    ondone: () => void
+  } = $props()
 
   let started = $state(false)
   let result = $state<WhichFileResult | null>(null)
-  let error = $state<string | null>(null)
   let busy = $state(false)
+  const found = $derived(result?.kind === 'Confirmed' || result?.kind === 'Several')
 
   async function step(call: () => Promise<void>) {
-    busy = true
-    error = null
+    ;[busy, error] = [true, null]
     try {
       await call()
     } catch (e) {
@@ -27,54 +42,53 @@
   const start = () =>
     step(async () => {
       await whichFileStart()
-      started = true
-      result = null
+      ;[started, result] = [true, null]
     })
-  const done = () =>
+  const finish = () =>
     step(async () => {
       const r = await whichFileFinish()
       if (r.view) onview(r.view)
       result = r.result
+      if (r.result.kind === 'OnlyCopies') started = false
     })
 </script>
 
-<section class="first-run" aria-labelledby="which-title">
-  <h2 id="which-title">Which file counts?</h2>
-  {#if error}
-    <div class="banner" role="alert"><span>{error}</span></div>
-  {/if}
-
-  {#if result?.kind === 'Confirmed'}
-    <p role="status">Found it: CS2 saves your bindings to <code>{result.path}</code></p>
-    <div class="row"><button class="primary" onclick={oncontinue}>Continue</button></div>
-  {:else if result?.kind === 'OnlyCopies'}
-    <p role="status">
-      Only a copy changed ({result.paths.join(', ')}); change a binding in CS2 itself and quit the game, then try again.
-    </p>
-    <div class="row">
-      <button class="primary" disabled={busy} onclick={start}>Start check</button>
-      <button disabled={busy} onclick={oncontinue}>Skip for now</button>
+<Page title="Which file counts?" {game} {sub} back="the keyboard" onback={ondone} bind:error>
+  <div class="ask">
+    <div>
+      <h2 class="q">Let's find the file your game reads</h2>
+      <p class="muted">{game.name} keeps your keys in more than one file. This takes a minute.</p>
     </div>
-  {:else if result?.kind === 'Several'}
-    <p role="status">More than one file changed, so none is confirmed yet:</p>
-    <ul>
-      {#each result.paths as p (p)}<li><code>{p}</code></li>{/each}
-    </ul>
-    <div class="row"><button class="primary" onclick={oncontinue}>Continue</button></div>
-  {:else}
-    <p>CS2 keeps your bindings in more than one file. To find the one it reads:</p>
-    <p class="steps">Open CS2, change any one key binding, quit CS2, then press Done.</p>
-    {#if result?.kind === 'NothingChanged'}
-      <p class="warning" role="alert">Nothing changed. Did you quit CS2?</p>
+    {#if result?.kind === 'Confirmed'}
+      <Banner tone="ok"><b>Found it.</b> The game saves your keys in <code>{result.path}</code></Banner>
+    {:else if result?.kind === 'Several'}
+      <Banner tone="warn"><b>More than one file changed</b>, so it isn't sure yet: {#each result.paths as p, i (p)}{i ? ', ' : ''}<code>{p}</code>{/each}</Banner>
+    {:else if result?.kind === 'OnlyCopies'}
+      <Banner tone="warn"><b>Only a copy changed.</b> Change a key in the game itself, quit the game, and start the check again.</Banner>
+    {:else if result?.kind === 'NothingChanged'}
+      <Banner tone="warn"><b>Nothing changed yet.</b> Did you quit {game.name}? Then press Done again.</Banner>
     {/if}
-    <div class="row">
-      {#if result?.kind === 'NothingChanged'}
-        <button class="primary" disabled={busy} onclick={done}>Retry</button>
-      {:else}
-        <button class:primary={!started} disabled={busy || started} onclick={start}>Start check</button>
-        <button class:primary={started} disabled={busy || !started} onclick={done}>Done</button>
-      {/if}
-      <button disabled={busy} onclick={oncontinue}>Skip for now</button>
-    </div>
-  {/if}
-</section>
+    {#if found}
+      <div class="row"><button class="btn primary" onclick={ondone}>Continue</button></div>
+    {:else}
+      <div class="card pad">
+        <ol class="steps big">
+          <li class={started ? 'done' : 'now'}><b>Start the check</b><span class="small muted">{started ? 'The app is watching the files.' : 'The app remembers how the files look now.'}</span></li>
+          <li class:now={started}><b>Change any one key in the game</b><span class="small muted">Open {game.name}, change a key in its settings, and quit the game.</span></li>
+          <li><b>Come back and press Done</b></li>
+        </ol>
+      </div>
+      <div class="row">
+        {#if started}<button class="btn primary" disabled={busy} onclick={finish}>Done</button>
+        {:else}<button class="btn primary" disabled={busy} onclick={start}>Start the check</button>{/if}
+        <button class="btn quiet" disabled={busy} onclick={ondone}>Skip for now</button>
+      </div>
+    {/if}
+  </div>
+</Page>
+
+<style>
+  .ask {
+    max-width: 680px;
+  }
+</style>

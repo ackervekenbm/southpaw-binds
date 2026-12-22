@@ -1,14 +1,13 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Browser preview (`npm run dev` outside Tauri): the fresh CS2 view model with the built-in profile, read-only;
-// `?fixture=edited` shows a session with edits; `?fixture=keep` a Keep start; `?fixture=hll` Hell Let Loose's view under the CS2 accounts; Home lists two made-up accounts: "Lefty" (applied) opens
-// the editor, "Southpaw Alt" (not set up) walks Set up (start, "Which file counts?", the editor with its banner), as every
-// account does with `?flow=first-run`; Hell Let Loose (no accounts, not set up) walks the start screen into its editor with
-// its context tabs; `?state=reverted` or `?state=changed` shows the revert banner; the facts strip's
-// profile and start changes stay in memory; Backups lists three made-up backups, or none with `?backups=none`; Profiles
-// holds the built-in and two made-up profiles ("Older" shows a conversion notice), and saves stay in memory. The fixtures are written by Rust tests in
-// view.rs and profile_store.rs. `?flow=first-launch` starts on the first launch (keyboard, then profile) until it is finished.
+// Browser preview (`npm run dev` outside Tauri), read-only and with made-up data. `?fixture=` picks CS2's view: the default
+// (fresh), `edited`, `keep` or `hll`; `?state=reverted` or `changed` shows that banner. Games lists CS2 with two accounts,
+// "Lefty" (applied, opens the editor) and "Southpaw Alt" (not set up, walks the set-up; so does Lefty with
+// `?flow=first-run`), and Hell Let Loose (no accounts, not set up). `?games=none` finds no game, `?games=many` adds made-up
+// ones. "Keep my keys" shows the view without changes. `?backups=none` empties Backups. Profiles holds Southpaw and two
+// made-up ones; what is saved stays in memory. `?flow=first-launch` starts on the first launch until it is finished.
+// The fixtures are written by Rust tests in view.rs and profile_store.rs.
 
 import type { Applied } from './bindings/Applied'
 import type { StartHint } from './bindings/StartHint'
@@ -22,6 +21,7 @@ import type { IntentResult } from './bindings/IntentResult'
 import type { Opened } from './bindings/Opened'
 import type { PreviewView } from './bindings/PreviewView'
 import type { Restored } from './bindings/Restored'
+import type { GameEntry } from './bindings/GameEntry'
 import type { GameFacts } from './bindings/GameFacts'
 import type { HomeView } from './bindings/HomeView'
 import type { Start } from './bindings/Start'
@@ -46,9 +46,21 @@ const vm: ViewModel = {
 // The open game's view and the open account's facts (made-up); every view the mock returns carries them.
 let open: ViewModel = vm
 let facts: GameFacts | null = null
-const view = (): ViewModel => ({ ...open, facts: facts && { ...facts, ...profileFacts() } })
+const view = (): ViewModel => ({ ...open, facts })
 const firstRun = params.get('flow') === 'first-run'
 const dir = 'C:\\Program Files (x86)\\Steam\\userdata\\<account>\\730'
+
+// Made-up names, to see the page with more games.
+const MANY = ['Iron Front', 'Night Relay', 'Rust Harbor', 'Skyward'].map((name, i) => ({
+  id: `made-up-${i}`,
+  name,
+  code: name.slice(0, 2).toUpperCase(),
+  hue: (i * 83 + 200) % 360,
+  accounts: false,
+  missing: null,
+  error: null,
+  lines: [],
+}))
 
 // Made-up accounts: never real persona names or ids.
 let firstLaunch = params.get('flow') === 'first-launch'
@@ -64,18 +76,20 @@ export const home = async (): Promise<HomeView> => ({
       id: 'cs2',
       name: 'Counter-Strike 2',
       accounts: true,
-      installed: true,
+      code: 'CS2',
+      hue: 32,
+      missing: null,
       error: null,
       lines: [
         { account: 1001, persona: 'Lefty', status: { kind: 'Applied', at_ms: BigInt(Date.now()) }, file_state: vm.file_state },
         { account: 1002, persona: 'Southpaw Alt', status: { kind: 'NotSetUp' }, file_state: null },
       ],
     },
-    { id: 'hll', name: 'Hell Let Loose', accounts: false, installed: true, error: null, lines: [] },
-  ],
+    { id: 'hll', name: 'Hell Let Loose', code: 'HLL', hue: 82, accounts: false, missing: null, error: null, lines: [] },
+    ...(params.get('games') === 'many' ? MANY : []),
+  ].map((g) => (params.get('games') === 'none' ? { ...g, missing: { kind: g.id === 'cs2' ? 'NoSteam' : 'NeverStarted' }, lines: [] } : g)) as GameEntry[],
 })
 export async function openGame(game: string, account: number): Promise<Opened> {
-  pinned = null
   if (game === 'hll') {
     open = { ...(hll as unknown as ViewModel), file_state: null }
     facts = {
@@ -87,12 +101,9 @@ export async function openGame(game: string, account: number): Promise<Opened> {
       file_confirmed: true,
       single_file: 'Input.ini',
       start: 'fresh',
-      profile_slug: '',
-      profile_name: '',
-      follows_default: true,
       applied: false,
     }
-    return { kind: 'NeedsStart', file_confirmed: true, hint: { suggested: 'keep', reason: null } }
+    return { kind: 'NeedsStart', file_confirmed: true, hint: { suggested: 'fresh', reason: null } }
   }
   open = vm
   const lefty = !firstRun && account === 1001
@@ -105,13 +116,10 @@ export async function openGame(game: string, account: number): Promise<Opened> {
     file_confirmed: lefty,
     single_file: null,
     start: fixture === 'keep' ? 'keep' : 'fresh',
-    profile_slug: '',
-    profile_name: '',
-    follows_default: true,
     applied: lefty,
   }
   if (lefty) return { kind: 'Ready', ...view() }
-  const hint: StartHint = firstRun ? { suggested: 'asis', reason: { label: 'Forward', key: 'KeyO' } } : { suggested: 'keep', reason: null }
+  const hint: StartHint = firstRun ? { suggested: 'asis', reason: { label: 'Forward', key: 'KeyO' } } : { suggested: 'fresh', reason: null }
   return { kind: 'NeedsStart', file_confirmed: false, hint }
 }
 export async function whichFileFinish(): Promise<WhichFileDone> {
@@ -120,8 +128,22 @@ export async function whichFileFinish(): Promise<WhichFileDone> {
 }
 export async function chooseStart(start: Start): Promise<IntentResult> {
   if (facts) facts.start = start
+  if (start === 'asis') {
+    const same = <T extends { status: string }>(r: T, keys: string[]) => ({ ...r, from_keys: keys, status: r.status === 'InTray' ? r.status : 'Unchanged' })
+    open = {
+      ...open,
+      keys: open.keys.map((k) => same(k, open.actions.find((a) => a.context === k.context && a.command === k.command)?.keys ?? [])),
+      actions: open.actions.map((a) => same(a, a.keys)),
+      summary: { ...open.summary, changed: 0 },
+      can_undo: false,
+    } as ViewModel
+  }
   return { view: view(), error: null }
 }
+export const setSteamRoot = (): Promise<void> => Promise.reject("This isn't a Steam folder. Pick the one with steam.exe in it.")
+export const openRequests = (): Promise<void> => Promise.reject('preview mode: links need the app')
+export const cover = async (_game: string): Promise<string | null> => null
+export const setCover = (): Promise<void> => Promise.reject('preview mode: pictures need the app')
 export async function send(intent: Intent): Promise<IntentResult> {
   if (intent.kind === 'ImportExternal') return { view: { ...view(), file_state: null }, error: null }
   if (intent.kind === 'Undo' || intent.kind === 'Redo') return { view: view(), error: null }
@@ -129,25 +151,29 @@ export async function send(intent: Intent): Promise<IntentResult> {
   return Promise.reject('preview mode: edits need the app')
 }
 
-/** A stand-in for the core's preview: every action whose keys differ from the game defaults. */
+/** A stand-in for the core's preview: every action whose keys differ from where it was. */
 export function mockPreview(v: ViewModel): PreviewView {
   const same = (a: string[], b: string[]) => [...a].sort().join() === [...b].sort().join()
   return {
     rows: v.actions
-      .filter((a) => !same(a.default_keys, a.keys))
-      .map(({ context, command, label, default_keys, keys }) => ({ context, command, label, from: default_keys, to: keys })),
-    files: [
-      { path: `${dir}\\local\\cfg\\cs2_user_keys_0_slot0.vcfg`, role: 'primary', written: true },
-      { path: `${dir}\\remote\\cs2_user_keys.vcfg`, role: 'cloud', written: false },
-    ],
-    backup_root: '%APPDATA%\\Southpaw Binds\\backups\\cs2',
-    warnings: [
-      {
-        kind: 'CloudNotUpdated',
-        text: `these Steam Cloud/mirror copies are not updated, so Steam may put the old bindings back: ${dir}\\remote\\cs2_user_keys.vcfg`,
-        blocking: false,
-      },
-    ],
+      .filter((a) => !same(a.from_keys, a.keys))
+      .map(({ context, command, label, from_keys, keys }) => ({ context, command, label, from: from_keys, to: keys })),
+    ...(v.facts?.single_file
+      ? { files: [{ path: `%LOCALAPPDATA%\\HLL\\Saved\\Config\\WindowsNoEditor\\${v.facts.single_file}`, role: 'primary', written: true }], backup_root: '%APPDATA%\\Southpaw Binds\\backups\\hll', warnings: [] }
+      : {
+          files: [
+            { path: `${dir}\\local\\cfg\\cs2_user_keys_0_slot0.vcfg`, role: 'primary', written: true },
+            { path: `${dir}\\remote\\cs2_user_keys.vcfg`, role: 'cloud', written: false },
+          ],
+          backup_root: '%APPDATA%\\Southpaw Binds\\backups\\cs2',
+          warnings: [
+            {
+              kind: 'CloudNotUpdated',
+              text: `these Steam Cloud/mirror copies are not updated, so Steam may put the old bindings back: ${dir}\\remote\\cs2_user_keys.vcfg`,
+              blocking: false,
+            },
+          ],
+        }),
     token: 'preview',
   }
 }
@@ -196,23 +222,16 @@ const profiles = new Map<string, ProfileView>([
   ],
 ])
 let defaultSlug = BUILTIN
-// The open game's own pick; null follows the default.
-let pinned: string | null = null
-const profileFacts = () => {
-  const slug = pinned ?? defaultSlug
-  return { profile_slug: slug, profile_name: profiles.get(slug)?.name ?? slug, follows_default: pinned === null }
-}
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v))
 export const listProfiles = async (): Promise<ProfileSummary[]> =>
-  [...profiles].map(([slug, p]) => ({ slug, name: p.name, builtin: slug === BUILTIN, active: !!facts && slug === (pinned ?? defaultSlug), default: slug === defaultSlug, error: null }))
+  [...profiles].map(([slug, p]) => ({ slug, name: p.name, builtin: slug === BUILTIN, default: slug === defaultSlug, error: null }))
 export async function getProfile(slug: string): Promise<ProfileView> {
   const p = profiles.get(slug)
   return p ? { ...copy(p), layout: keyboard } : Promise.reject(`no profile ${slug}`)
 }
-export async function saveProfile(slug: string, edit: ProfileView): Promise<ViewModel | null> {
+export async function saveProfile(slug: string, edit: ProfileView): Promise<void> {
   if (slug === BUILTIN) return Promise.reject('the built-in profile is read-only; duplicate it to edit')
   profiles.set(slug, { ...copy(edit), notices: [] })
-  return null
 }
 export async function duplicateProfile(slug: string, name: string): Promise<string> {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'profile'
@@ -224,20 +243,10 @@ export async function duplicateProfile(slug: string, name: string): Promise<stri
 export async function deleteProfile(slug: string): Promise<void> {
   if (slug === BUILTIN) return Promise.reject('the built-in profile is read-only; duplicate it to edit')
   if (slug === defaultSlug) return Promise.reject('This is your default profile; make another profile the default first.')
-  if (slug === pinned) return Promise.reject('this profile is in use by a game; pick another one there first')
   profiles.delete(slug)
 }
-export async function setActiveProfile(slug: string): Promise<ViewModel | null> {
-  pinned = slug
-  return facts && view()
-}
-export async function setDefaultProfile(slug: string): Promise<ViewModel | null> {
+export async function setDefaultProfile(slug: string): Promise<void> {
   defaultSlug = slug
-  return facts && pinned === null ? view() : null
-}
-export async function useDefaultProfile(): Promise<ViewModel | null> {
-  pinned = null
-  return facts && view()
 }
 let keyboard: Layout = 'ISO'
 export async function setKeyboard(layout: Layout): Promise<ViewModel | null> {

@@ -39,27 +39,127 @@ pub struct HomeLine {
     pub file_state: Option<FileStateView>,
 }
 
-/// The game's `installed` path exists (for a Steam game: its app folder in a Steam library).
-pub fn installed(
+/// Why a game wasn't found, so the app can say what to do about it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../app/ui/src/lib/bindings/")]
+#[serde(tag = "kind")]
+pub enum Missing {
+    NoSteam,
+    NotInSteam {
+        steam_root: String,
+    },
+    /// The folder a game makes on its first start isn't there.
+    NeverStarted,
+}
+
+/// Whether `dir` is Steam's own folder, by the two files the app reads in it.
+pub fn is_steam_root(dir: &Path) -> bool {
+    ["config/loginusers.vdf", "steamapps/libraryfolders.vdf"]
+        .iter()
+        .all(|f| dir.join(f).is_file())
+}
+
+/// `None` when the game's `installed` path exists (for a Steam game: its app folder in a Steam
+/// library), else why it isn't found.
+pub fn missing(
     game: &GameDef,
     steam_root_arg: Option<PathBuf>,
     local_appdata: Option<PathBuf>,
-) -> bool {
+) -> Option<Missing> {
     // A game that isn't on Steam never looks for Steam.
+    let root = game
+        .steam_app_id
+        .and_then(|_| steam_root_arg.or_else(steam_root));
     let steam_app_dir = (|| {
-        let app_id = game.steam_app_id?;
-        let root = steam_root_arg.clone().or_else(steam_root)?;
-        let libs = std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf")).ok()?;
-        find_app_dir(&parse_libraryfolders(&libs).ok()?, app_id)
+        let libs = std::fs::read_to_string(root.as_ref()?.join("steamapps/libraryfolders.vdf"));
+        find_app_dir(&parse_libraryfolders(&libs.ok()?).ok()?, game.steam_app_id?)
     })();
     let ctx = PathContext {
-        steam_root: steam_root_arg.unwrap_or_default(),
+        steam_root: root.clone().unwrap_or_default(),
         account_id: 0,
         steam_app_dir,
         documents: dirs::document_dir(),
         local_appdata: local_appdata.or_else(dirs::data_local_dir),
     };
-    resolve(&game.installed, &ctx).is_ok_and(|p| p.exists())
+    if resolve(&game.installed, &ctx).is_ok_and(|p| p.exists()) {
+        return None;
+    }
+    Some(match (game.steam_app_id, root) {
+        (None, _) => Missing::NeverStarted,
+        (Some(_), Some(r)) if is_steam_root(&r) => Missing::NotInSteam {
+            steam_root: r.display().to_string(),
+        },
+        _ => Missing::NoSteam,
+    })
+}
+
+/// The cover Steam keeps on this PC for the game. Its place has changed over the years: beside
+/// the other games', in the game's own folder, or in a folder inside that. Else the picture the
+/// player gave it in Steam, having added it there as a non-Steam game.
+pub fn steam_cover(game: &GameDef, steam_root_arg: Option<PathBuf>) -> Option<PathBuf> {
+    const NAME: &str = "library_600x900.jpg";
+    let root = steam_root_arg.or_else(steam_root)?;
+    let Some(id) = game.steam_app_id else {
+        return shortcut_cover(&root, &game.name);
+    };
+    let cache = root.join("appcache/librarycache");
+    let own = cache.join(id.to_string());
+    let inside = std::fs::read_dir(&own).into_iter().flatten().flatten();
+    [own.join(NAME), cache.join(format!("{id}_{NAME}"))]
+        .into_iter()
+        .chain(inside.map(|d| d.path().join(NAME)))
+        .find(|p| p.is_file())
+}
+
+fn shortcut_cover(root: &Path, name: &str) -> Option<PathBuf> {
+    let users = std::fs::read_dir(root.join("userdata")).ok()?.flatten();
+    users.map(|u| u.path().join("config")).find_map(|config| {
+        let id = shortcut_id(&std::fs::read(config.join("shortcuts.vdf")).ok()?, name)?;
+        ["jpg", "png"]
+            .map(|ext| config.join(format!("grid/{id}p.{ext}")))
+            .into_iter()
+            .find(|p| p.is_file())
+    })
+}
+
+/// The id Steam gave the non-Steam game `name`, from its binary `shortcuts.vdf`: a type byte, a
+/// zero-ended key, then a zero-ended string (1) or four bytes (2); 0 opens a block, 8 ends one.
+fn shortcut_id(mut b: &[u8], name: &str) -> Option<u32> {
+    fn text<'a>(b: &mut &'a [u8]) -> Option<&'a [u8]> {
+        let end = b.iter().position(|c| *c == 0)?;
+        let t = &b[..end];
+        *b = &b[end + 1..];
+        Some(t)
+    }
+    let mut id = None;
+    loop {
+        let (&kind, rest) = b.split_first()?;
+        b = rest;
+        if kind == 8 {
+            continue;
+        }
+        let key = text(&mut b)?;
+        match kind {
+            0 => id = None,
+            1 => {
+                let v = text(&mut b)?;
+                if key.eq_ignore_ascii_case(b"appname")
+                    && v.eq_ignore_ascii_case(name.as_bytes())
+                    && id.is_some()
+                {
+                    return id;
+                }
+            }
+            2 => {
+                let (v, rest) = b.split_first_chunk::<4>()?;
+                b = rest;
+                if key.eq_ignore_ascii_case(b"appid") {
+                    id = Some(u32::from_le_bytes(*v));
+                }
+            }
+            _ => return None,
+        }
+    }
 }
 
 /// One line per Steam account with a file or Southpaw data; a game without accounts gives at
@@ -178,7 +278,7 @@ mod tests {
     #[test]
     fn one_account_not_set_up() {
         let t = Env::new();
-        assert!(installed(&cs2(), Some(t.root.path().into()), None));
+        assert_eq!(missing(&cs2(), Some(t.root.path().into()), None), None);
         assert_eq!(
             lines(&t),
             vec![HomeLine {
@@ -188,6 +288,72 @@ mod tests {
                 file_state: None
             }]
         );
+    }
+
+    #[test]
+    fn missing_says_why() {
+        let t = Env::new();
+        let empty = tempfile::tempdir().unwrap();
+        assert_eq!(
+            missing(&cs2(), Some(empty.path().into()), None),
+            Some(Missing::NoSteam)
+        );
+        let manifest = t.root.path().join("steamapps/appmanifest_730.acf");
+        std::fs::remove_file(manifest).unwrap();
+        assert_eq!(
+            missing(&cs2(), Some(t.root.path().into()), None),
+            Some(Missing::NotInSteam {
+                steam_root: t.root.path().display().to_string()
+            })
+        );
+    }
+
+    #[test]
+    fn steam_cover_in_every_layout() {
+        for at in [
+            "730/library_600x900.jpg",
+            "730/abc/library_600x900.jpg",
+            "730_library_600x900.jpg",
+        ] {
+            let t = Env::new();
+            let root = Some(t.root.path().to_path_buf());
+            assert_eq!(steam_cover(&cs2(), root.clone()), None);
+            let p = t.root.path().join("appcache/librarycache").join(at);
+            t.w(&p, "x");
+            assert_eq!(steam_cover(&cs2(), root), Some(p));
+        }
+    }
+
+    #[test]
+    fn cover_of_a_game_the_player_added_to_steam() {
+        let t = Env::new();
+        let hll = GameDef::from_toml(crate::GAME_HLL).unwrap();
+        let root = Some(t.root.path().to_path_buf());
+        let config = t.root.path().join("userdata/42/config");
+        let entry = |n: u8, id: u32, name: &str| {
+            let mut v = vec![0, b'0' + n, 0];
+            v.extend(b"\x02appid\0");
+            v.extend(id.to_le_bytes());
+            v.extend(format!("\x01AppName\0{name}\0\x02IsHidden\0").bytes());
+            v.extend([0, 0, 0, 0, 0]);
+            v.extend(b"tags\0\x08\x08");
+            v
+        };
+        let mut file = b"\0shortcuts\0".to_vec();
+        file.extend(entry(0, 7, "Another Game"));
+        file.extend(entry(1, 3_000_000_001, "Hell Let Loose"));
+        file.extend([8, 8]);
+        std::fs::create_dir_all(&config).unwrap();
+        std::fs::write(config.join("shortcuts.vdf"), &file).unwrap();
+        // Added, but without a picture.
+        assert_eq!(steam_cover(&hll, root.clone()), None);
+        let p = config.join("grid/3000000001p.png");
+        t.w(&p, "x");
+        assert_eq!(steam_cover(&hll, root), Some(p));
+        // A cut-off file is no cover, not a crash.
+        for n in 0..file.len() {
+            shortcut_id(&file[..n], "nope");
+        }
     }
 
     #[test]
@@ -322,10 +488,13 @@ mod tests {
         let no_steam = || Some(t.root.path().join("no-steam"));
         let lines =
             || home_lines(&hll, no_steam(), Some(t.local_appdata()), t.data.path()).unwrap();
-        assert!(!installed(&hll, no_steam(), Some(t.local_appdata())));
+        assert_eq!(
+            missing(&hll, no_steam(), Some(t.local_appdata())),
+            Some(Missing::NeverStarted)
+        );
         assert_eq!(lines(), vec![]);
         t.hll();
-        assert!(installed(&hll, no_steam(), Some(t.local_appdata())));
+        assert_eq!(missing(&hll, no_steam(), Some(t.local_appdata())), None);
         assert_eq!(
             lines(),
             vec![HomeLine {

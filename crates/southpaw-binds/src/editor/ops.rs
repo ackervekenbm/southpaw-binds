@@ -1,6 +1,7 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+use crate::keys::KeyId;
 use crate::model::BindKey;
 use serde::{Deserialize, Serialize};
 
@@ -38,6 +39,10 @@ pub enum Op {
 pub struct Overrides {
     pub version: u32,
     pub start: Start,
+    /// The swaps this game was set up with: its own copy, so later profile changes never reach it.
+    /// `None` on AsIs (nothing is swapped) and in files from before games kept a copy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pairs: Option<Vec<(KeyId, KeyId)>>,
     pub ops: Vec<Op>,
 }
 
@@ -46,6 +51,7 @@ impl Overrides {
         Overrides {
             version: 2,
             start,
+            pairs: None,
             ops: vec![],
         }
     }
@@ -74,6 +80,7 @@ mod tests {
         let o = Overrides {
             version: 2,
             start: Start::Keep,
+            pairs: None,
             ops: vec![Op::Clear {
                 context: "default".into(),
                 key: BindKey::Known(KeyId::parse("KeyO").unwrap()),
@@ -84,6 +91,14 @@ mod tests {
             j,
             r#"{"version":2,"start":"keep","ops":[{"op":"clear","context":"default","key":"KeyO"}]}"#
         );
+        assert_eq!(serde_json::from_str::<Overrides>(&j).unwrap(), o);
+        let k = |s| KeyId::parse(s).unwrap();
+        let o = Overrides {
+            pairs: Some(vec![(k("KeyW"), k("KeyO"))]),
+            ..o
+        };
+        let j = serde_json::to_string(&o).unwrap();
+        assert!(j.contains(r#""pairs":[["KeyW","KeyO"]]"#), "{j}");
         assert_eq!(serde_json::from_str::<Overrides>(&j).unwrap(), o);
     }
 }

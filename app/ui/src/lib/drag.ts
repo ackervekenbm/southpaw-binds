@@ -28,6 +28,8 @@ export interface DragOptions {
   hitTest(x: number, y: number): string | null
   onDrop(source: DragSource, targetKey: string, alt: boolean): void
   onClick(source: DragSource): void
+  /** While dragging, the key under the pointer; both null when it ends. */
+  onOver?(source: DragSource | null, key: string | null): void
   ghost?: Ghost
 }
 
@@ -72,10 +74,15 @@ export function createDrag(opts: DragOptions) {
     },
     move(e: PointerLike) {
       if (!active) return
-      if (active.dragging) return ghost?.move(e.clientX, e.clientY)
+      if (active.dragging) {
+        ghost?.move(e.clientX, e.clientY)
+        opts.onOver?.(active.source, opts.hitTest(e.clientX, e.clientY))
+        return
+      }
       if (Math.hypot(e.clientX - active.x, e.clientY - active.y) < opts.threshold) return
       active.dragging = true
       ghost?.show(e.clientX, e.clientY, active.label)
+      opts.onOver?.(active.source, opts.hitTest(e.clientX, e.clientY))
     },
     up(e: PointerLike) {
       if (!active || e.pointerId !== active.pointerId || e.button !== active.button) return
@@ -83,6 +90,7 @@ export function createDrag(opts: DragOptions) {
       active = null
       if (!dragging) return opts.onClick(source)
       ghost?.hide()
+      opts.onOver?.(null, null)
       const target = opts.hitTest(e.clientX, e.clientY)
       if (target === null || (source.kind === 'key' && target === source.key)) return
       opts.onDrop(source, target, e.altKey)
@@ -90,6 +98,7 @@ export function createDrag(opts: DragOptions) {
     /** Pointer cancelled, window blurred or Escape: drop nothing. */
     cancel() {
       ghost?.hide()
+      opts.onOver?.(null, null)
       active = null
     },
   }

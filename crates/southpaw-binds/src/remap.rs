@@ -41,7 +41,7 @@ pub struct StartHint {
 
 /// Which start fits the file now: AsIs when, in any one context, more of the slots the profile
 /// would move already look swapped than default (counted over the slots the file fills), else
-/// Keep. Per context, so a game whose player swapped only on foot still reads as swapped. The
+/// Fresh. Per context, so a game whose player swapped only on foot still reads as swapped. The
 /// reason is the first action (definition order) found on a swapped key in a context that tipped it.
 pub fn start_hint(
     defaults: &BindingSet,
@@ -62,7 +62,7 @@ pub fn start_hint(
     let tipped = |ctx: &str| counts.get(ctx).is_some_and(|(sw, df)| sw > df);
     if !counts.keys().any(|c| tipped(c)) {
         return StartHint {
-            suggested: Start::Keep,
+            suggested: Start::Fresh,
             reason: None,
         };
     }
@@ -147,17 +147,17 @@ mod tests {
         );
     }
     #[test]
-    fn hint_defaults_file_suggests_keep() {
+    fn hint_defaults_file_suggests_fresh() {
         let d = defaults();
         let keep = StartHint {
-            suggested: Start::Keep,
+            suggested: Start::Fresh,
             reason: None,
         };
         assert_eq!(start_hint(&d, &d, &okl(), &cs2()), keep);
         assert_eq!(start_hint(&d, &BindingSet::default(), &okl(), &cs2()), keep);
     }
     #[test]
-    fn hint_tie_suggests_keep() {
+    fn hint_tie_suggests_fresh() {
         let d = defaults();
         let s = translate(&d, &okl(), &cs2());
         // One slot the swap fills differently (file has the swapped side), one it moves away (file has the default).
@@ -172,7 +172,7 @@ mod tests {
         let mut cur = BindingSet::default();
         cur.0.insert(a.clone(), ca.clone());
         cur.0.insert(b.clone(), cb.clone());
-        assert_eq!(start_hint(&d, &cur, &okl(), &cs2()).suggested, Start::Keep);
+        assert_eq!(start_hint(&d, &cur, &okl(), &cs2()).suggested, Start::Fresh);
     }
     #[test]
     fn hint_one_swapped_context_suggests_asis() {

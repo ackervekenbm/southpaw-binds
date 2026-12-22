@@ -1,106 +1,55 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest'
-import type { GameFacts } from './bindings/GameFacts'
+import type { GameEntry } from './bindings/GameEntry'
 import type { HomeLine } from './bindings/HomeLine'
-import { factsText, hintText, profileChangeable, lineStatusText, setupBanner, startText } from './facts'
+import type { ViewModel } from './bindings/ViewModel'
+import { hintText, lineStatus, mainLine, named, sortGames, summaryText } from './facts'
 
-const facts: GameFacts = {
-  game_name: 'Counter-Strike 2',
-  accounts: true,
-  account: 1001,
-  persona: 'Lefty',
-  file_role: 'primary',
-  file_confirmed: true,
-  single_file: null,
-  start: 'fresh',
-  profile_slug: 'builtin:right-hand-okl',
-  profile_name: 'Southpaw',
-  follows_default: true,
-  applied: true,
-}
-
-describe('factsText', () => {
-  it('names the game, account, file, start and profile', () => {
-    expect(factsText(facts, 'Counter-Strike 2')).toEqual({
-      title: 'Counter-Strike 2 · Steam account Lefty',
-      file: 'File: local ✓ confirmed',
-      start: 'Game defaults, swapped to the right',
-      profile: 'Profile: Southpaw (default)',
-    })
-  })
-  it('falls back to the account id, says cloud, keep and a picked profile', () => {
-    const t = factsText(
-      { ...facts, persona: null, file_role: 'cloud', file_confirmed: false, start: 'keep', follows_default: false, profile_name: 'Arrows' },
-      'Counter-Strike 2',
-    )
-    expect(t).toEqual({
-      title: 'Counter-Strike 2 · Steam account 1001',
-      file: 'File: cloud not confirmed',
-      start: 'Your keys, swapped to the right',
-      profile: 'Profile: Arrows',
-    })
-  })
-  it('leaves the account out for a game without accounts, and names its one file', () => {
-    const t = factsText({ ...facts, accounts: false, account: 0, persona: null, single_file: 'Input.ini' }, 'Hell Let Loose')
-    expect(t.title).toBe('Hell Let Loose')
-    expect(t.file).toBe('File: Input.ini')
-  })
-  it('shows an odd recorded role as it is', () => {
-    expect(factsText({ ...facts, file_role: 'mirror' }, 'CS2').file).toBe('File: mirror ✓ confirmed')
-  })
+const now = new Date(2026, 11, 22)
+const line = (status: HomeLine['status'], fs: 'Ok' | 'Reverted' | 'ChangedExternally' | null = null, account = 1): HomeLine => ({
+  account,
+  persona: null,
+  status,
+  file_state: fs && { kind: fs, differences: 1 },
 })
+const applied = (y: number, fs: 'Ok' | 'Reverted' | 'ChangedExternally' | null = 'Ok', account = 1) =>
+  line({ kind: 'Applied', at_ms: BigInt(+new Date(y, 11, 1)) }, fs, account)
 
-describe('start words', () => {
-  it('words each start', () => {
-    expect(startText('keep')).toBe('Your keys, swapped to the right')
-    expect(startText('asis')).toBe('Your keys, as they were')
-    expect(startText('fresh')).toBe('Game defaults, swapped to the right')
+describe('facts', () => {
+  it('line_status', () => {
+    expect(lineStatus(null).text).toBe('Not set up')
+    expect(lineStatus(line({ kind: 'NotSetUp' })).text).toBe('Not set up')
+    expect(lineStatus(line({ kind: 'SetUp' })).text).toBe('Not applied yet')
+    expect(lineStatus(line({ kind: 'FileMissing' })).tone).toBe('bad')
+    expect(lineStatus(line({ kind: 'Unreadable', reason: 'why' })).title).toBe('why')
+    expect(lineStatus(applied(2026), now).text).toMatch(/^Applied /)
+    expect(lineStatus(applied(2026), now).text).not.toContain('2026')
+    expect(lineStatus(applied(2025), now).text).toContain('2025')
+    expect(lineStatus(applied(2026, 'Reverted')).text).toBe('Undone by Steam')
+    expect(lineStatus(applied(2026, 'ChangedExternally')).text).toBe('Changed in game')
   })
-  it('words the hint reason, or nothing', () => {
-    expect(hintText({ suggested: 'asis', reason: { label: 'Forward', key: 'KeyO' } })).toBe('Forward is on O')
-    expect(hintText({ suggested: 'keep', reason: null })).toBeNull()
+  it('main_line_is_the_problem_then_the_newest_apply', () => {
+    const [old, recent, changed, none] = [applied(2024, 'Ok', 1), applied(2026, 'Ok', 2), applied(2023, 'ChangedExternally', 3), line({ kind: 'NotSetUp' }, null, 4)]
+    expect(mainLine([none, old, recent])).toBe(recent)
+    expect(mainLine([none, old, recent, changed])).toBe(changed)
+    expect(mainLine([])).toBeNull()
   })
-  it('offers no profile change with asis', () => {
-    expect(profileChangeable({ ...facts, start: 'asis' })).toBe(false)
-    expect(profileChangeable({ ...facts, start: 'keep' })).toBe(true)
+  it('games_sort_and_search', () => {
+    const g = (name: string, code: string, lines: HomeLine[] = []) => ({ name, code, lines }) as unknown as GameEntry
+    const games = [g('Beta', 'BB'), g('Alpha', 'AA'), g('Gamma', 'GG', [applied(2026)])]
+    const names = (s: 'az' | 'za' | 'recent') => sortGames(games, s).map((x) => x.name)
+    expect(names('az')).toEqual(['Alpha', 'Beta', 'Gamma'])
+    expect(names('za')).toEqual(['Gamma', 'Beta', 'Alpha'])
+    expect(names('recent')).toEqual(['Gamma', 'Alpha', 'Beta'])
+    expect(named(games[0], ' bb')).toBe(true)
+    expect(named(games[0], 'alp')).toBe(false)
   })
-  it('says the profile is not used with asis', () => {
-    expect(factsText({ ...facts, start: 'asis' }, 'CS2').profile).toBe('Profile: not used (your keys are taken as they are)')
-  })
-})
-
-describe('setupBanner', () => {
-  it('counts the bindings that will change', () => {
-    expect(setupBanner(12)).toBe('12 bindings will change. Look them over, then Preview & Apply.')
-    expect(setupBanner(1)).toBe('1 binding will change. Look them over, then Preview & Apply.')
-  })
-  it('says nothing changes yet with nothing moved, whatever the start', () => {
-    expect(setupBanner(0)).toBe('Nothing changes yet. Move keys to change them.')
-  })
-})
-
-describe('lineStatusText', () => {
-  const line = (status: HomeLine['status'], file_state: HomeLine['file_state'] = null): HomeLine => ({ account: 1, persona: null, status, file_state })
-  const now = new Date(2026, 11, 7, 12)
-  const today = BigInt(new Date(2026, 11, 7, 9).getTime())
-  const day = (d: Date, year?: 'numeric') => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year })
-
-  it('reads each status', () => {
-    expect(lineStatusText(line({ kind: 'NotSetUp' }), now)).toBe('not set up')
-    expect(lineStatusText(line({ kind: 'SetUp' }), now)).toBe('set up, not applied')
-    expect(lineStatusText(line({ kind: 'FileMissing' }), now)).toBe('file missing')
-    expect(lineStatusText(line({ kind: 'Unreadable', reason: 'state.json is broken' }), now)).toBe('state.json is broken')
-  })
-  it('dates an apply, with the year only when it is not this year', () => {
-    expect(lineStatusText(line({ kind: 'Applied', at_ms: today }), now)).toBe(`✓ applied ${day(new Date(2026, 11, 7))}`)
-    const old = new Date(2025, 0, 3)
-    expect(lineStatusText(line({ kind: 'Applied', at_ms: BigInt(old.getTime()) }), now)).toBe(`✓ applied ${day(old, 'numeric')}`)
-  })
-  it('adds what happened to the file since', () => {
-    const applied = { kind: 'Applied', at_ms: today } as const
-    expect(lineStatusText(line(applied, { kind: 'ChangedExternally', differences: 2 }), now)).toMatch(/ · changed in game$/)
-    expect(lineStatusText(line(applied, { kind: 'Reverted', differences: 2 }), now)).toMatch(/ · undone by Steam$/)
-    expect(lineStatusText(line(applied, { kind: 'Ok', differences: 0 }), now)).not.toMatch(/·/)
+  it('words', () => {
+    expect(hintText({ suggested: 'asis', reason: { label: 'Forward', key: 'KeyO' } })).toBe('Forward is already on O')
+    expect(hintText({ suggested: 'fresh', reason: null })).toBeNull()
+    const vm = (changed: number, in_tray: number) => ({ summary: { changed, in_tray } }) as ViewModel
+    expect(summaryText(vm(36, 4))).toBe('36 changed · 4 without a key')
+    expect(summaryText(vm(0, 0))).toBe('No changes yet')
   })
 })

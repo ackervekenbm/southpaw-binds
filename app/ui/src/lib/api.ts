@@ -27,15 +27,33 @@ export const preview = !('__TAURI_INTERNALS__' in window)
 // shortcut: the fixture ships in the app bundle too (~36 KB); lazy-import it if size matters.
 export const home = () => (preview ? mock.home() : invoke<HomeView>('home'))
 export const finishFirstLaunch = () => (preview ? mock.finishFirstLaunch() : invoke<void>('finish_first_launch'))
+export const setSteamRoot = (path: string) => (preview ? mock.setSteamRoot() : invoke<void>('set_steam_root', { path }))
+export const openRequests = () => (preview ? mock.openRequests() : invoke<void>('open_requests'))
+/** The game's cover as a data URL (all the CSP allows), or null when it has none. */
+export async function cover(game: string): Promise<string | null> {
+  if (preview) return mock.cover(game)
+  const bytes = new Uint8Array(await invoke<ArrayBuffer>('cover', { game }))
+  if (!bytes.length) return null
+  return new Promise((done, fail) => {
+    const r = new FileReader()
+    r.onload = () => done(r.result as string)
+    r.onerror = () => fail(r.error)
+    r.readAsDataURL(new Blob([bytes], { type: 'image/jpeg' }))
+  })
+}
+/** Sets the player's own cover, or goes back to the original with null. */
+export const setCover = (game: string, jpeg: number[] | null) =>
+  preview ? mock.setCover() : invoke<void>('set_cover', { game, jpeg })
 export const openGame = (game: string, account: number) =>
   preview ? mock.openGame(game, account) : invoke<Opened>('open_game', { game, account })
-export const chooseStart = (start: Start) =>
-  preview ? mock.chooseStart(start) : invoke<IntentResult>('choose_start', { start })
+/** `profile`: the one "Get new keys on the right" uses, once; null is the default. */
+export const chooseStart = (start: Start, profile: string | null) =>
+  preview ? mock.chooseStart(start) : invoke<IntentResult>('choose_start', { start, profile })
 export const send = (intent: Intent) => (preview ? mock.send(intent) : invoke<IntentResult>('send_intent', { intent }))
 export const previewApply = () => (preview ? mock.previewApply() : invoke<PreviewView>('preview_apply'))
 export const apply = (token: string) => (preview ? mock.apply() : invoke<Applied>('apply', { token }))
-export const restart = (start: Start) =>
-  preview ? mock.chooseStart(start) : invoke<IntentResult>('restart', { start })
+export const restart = (start: Start, profile: string | null) =>
+  preview ? mock.chooseStart(start) : invoke<IntentResult>('restart', { start, profile })
 export const whichFileStart = () => (preview ? Promise.resolve() : invoke<void>('which_file_start'))
 export const whichFileFinish = () => (preview ? mock.whichFileFinish() : invoke<WhichFileDone>('which_file_finish'))
 export const listBackups = () => (preview ? mock.listBackups() : invoke<BackupView[]>('list_backups'))
@@ -44,20 +62,15 @@ export const revealBackup = (id: string) => (preview ? mock.revealBackup() : inv
 export const listProfiles = () => (preview ? mock.listProfiles() : invoke<ProfileSummary[]>('list_profiles'))
 export const getProfile = (slug: string) =>
   preview ? mock.getProfile(slug) : invoke<ProfileView>('get_profile', { slug })
-/** The open game's new view when this is its profile, else null. */
 export const saveProfile = (slug: string, edit: ProfileView) =>
-  preview ? mock.saveProfile(slug, edit) : invoke<ViewModel | null>('save_profile', { slug, edit })
+  preview ? mock.saveProfile(slug, edit) : invoke<void>('save_profile', { slug, edit })
 export const duplicateProfile = (slug: string, name: string) =>
   preview ? mock.duplicateProfile(slug, name) : invoke<string>('duplicate_profile', { slug, name })
 export const deleteProfile = (slug: string) =>
   preview ? mock.deleteProfile(slug) : invoke<void>('delete_profile', { slug })
-export const setActiveProfile = (slug: string) =>
-  preview ? mock.setActiveProfile(slug) : invoke<ViewModel | null>('set_active_profile', { slug })
-/** The open game's new view when it follows the default, else null. */
+/** The profile the next set-up starts with. */
 export const setDefaultProfile = (slug: string) =>
-  preview ? mock.setDefaultProfile(slug) : invoke<ViewModel | null>('set_default_profile', { slug })
-export const useDefaultProfile = () =>
-  preview ? mock.useDefaultProfile() : invoke<ViewModel | null>('use_default_profile')
+  preview ? mock.setDefaultProfile(slug) : invoke<void>('set_default_profile', { slug })
 export const setKeyboard = (layout: Layout) =>
   preview ? mock.setKeyboard(layout) : invoke<ViewModel | null>('set_keyboard', { layout })
 export const layoutCaps = (layout: Layout) =>

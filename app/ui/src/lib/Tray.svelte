@@ -4,99 +4,48 @@
 <script lang="ts">
   import type { ViewModel } from './bindings/ViewModel'
   import type { DragSource } from './drag'
+  import Icon from './Icon.svelte'
   import type { Selection } from './selection'
-  import type { Mode } from './Shell.svelte'
   import { trayChips } from './tray'
 
+  // The actions without a key: drag one onto a key, or pick it and give it one above.
   let {
     vm,
-    mode,
+    selection = $bindable(null),
     onpick,
-    onselect,
-  }: {
-    vm: ViewModel
-    mode: Mode
-    onpick: (e: PointerEvent, source: DragSource, label: string) => void
-    /** Enter on a chip (a click selects through the drag's onClick). */
-    onselect: (s: Selection) => void
-  } = $props()
+  }: { vm: ViewModel; selection?: Selection | null; onpick: (e: PointerEvent, source: DragSource, label: string) => void } = $props()
 </script>
 
-<section class="tray">
-  <h2>Tray</h2>
-  <div class="strip">
-    {#each trayChips(vm) as c (c.context + c.command)}
-      <span class="chip">
+<section class="nokey" aria-label="Without a key">
+  <h3>Without a key</h3>
+  {#if vm.tray.length}
+    <div class="chips">
+      {#each trayChips(vm) as c (c.context + c.command)}
         <button
-          class="grab"
-          onpointerdown={(e) => {
-            if (e.button !== 0) return
-            if (mode === 'edit') onpick(e, { kind: 'tray', command: c.command, context: c.context }, c.label)
-            else onselect({ context: c.context, command: c.command })
-          }}
-          onkeydown={(e) => e.key === 'Enter' && onselect({ context: c.context, command: c.command })}
+          class="chip drag"
+          title="Drag onto a key"
+          aria-pressed={selection?.context === c.context && selection.command === c.command}
+          onpointerdown={(e) => e.button === 0 && onpick(e, { kind: 'tray', command: c.command, context: c.context }, c.label)}
+          onclick={() => (selection = { context: c.context, command: c.command })}
         >
-          {c.label}
-          <small>{c.reason}</small>
+          <Icon name="grip" class="sm" />&nbsp;{c.label} <small>{c.reason}</small>
         </button>
-      </span>
-    {:else}
-      <p class="empty">Every action has a key</p>
-    {/each}
-  </div>
+      {/each}
+    </div>
+  {:else}
+    <span class="small muted">Every action has a key.</span>
+  {/if}
 </section>
 
 <style>
-  .tray {
-    display: flex;
-    gap: 0.5rem;
-    align-items: center;
-    margin-top: 1rem;
+  .nokey {
+    align-items: flex-start;
   }
-  h2 {
-    font-size: 0.9rem;
-    margin: 0;
-    color: var(--muted);
-  }
-  .strip {
-    display: flex;
-    gap: 0.4rem;
-    align-items: center;
-    overflow-x: auto;
-    padding: 0.3rem 0;
+  h3,
+  .muted {
+    line-height: 30px;
   }
   .chip {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    background: var(--cap);
-    border: 1px solid var(--muted);
-    border-radius: 999px;
-    overflow: hidden;
-  }
-  button {
-    font: inherit;
-    font-size: 0.8rem;
-    color: inherit;
-    background: none;
-    border: 0;
-    padding: 0.2rem 0.7rem;
-    white-space: nowrap;
-  }
-  /* Inside the ring: the chip's overflow:hidden clips an outside one. */
-  button:focus-visible {
-    outline-offset: -2px;
-  }
-  .grab {
-    cursor: grab;
     touch-action: none;
-  }
-  small {
-    color: var(--muted);
-    margin-left: 0.3rem;
-  }
-  .empty {
-    margin: 0;
-    color: var(--muted);
   }
 </style>

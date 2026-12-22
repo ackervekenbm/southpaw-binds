@@ -2,34 +2,44 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, type Snippet } from 'svelte'
   import { apply, previewApply } from './api'
+  import Banner from './Banner.svelte'
   import type { Applied } from './bindings/Applied'
-  import type { ContextView } from './bindings/ContextView'
+  import type { GameEntry } from './bindings/GameEntry'
   import type { PreviewView } from './bindings/PreviewView'
+  import type { ViewModel } from './bindings/ViewModel'
   import { groupRows } from './contexts'
+  import { count } from './facts'
+  import Icon from './Icon.svelte'
   import { sidedName } from './labels'
+  import Page from './Page.svelte'
 
   let {
-    contexts,
+    vm,
+    game,
+    sub,
+    error = $bindable(null),
     onback,
-    onapplied,
     onbackups,
-    onkeep = null,
+    onapplied,
+    onkeep,
   }: {
-    /** The game's contexts: the changes are grouped by them. */
-    contexts: ContextView[]
+    vm: ViewModel
+    game: GameEntry
+    sub: Snippet
+    error?: string | null
     onback: () => void
-    onapplied: (a: Applied) => void
     onbackups: () => void
-    // Drops one row: the action keeps the keys it has in the file. Null where edits are off.
-    onkeep?: ((context: string, command: string) => Promise<void>) | null
+    onapplied: (a: Applied) => void
+    /** Drops one row: the action keeps the keys it has in the file. */
+    onkeep: (context: string, command: string) => Promise<unknown>
   } = $props()
 
   let pv = $state<PreviewView | null>(null)
-  let error = $state<string | null>(null)
   let done = $state<Applied | null>(null)
   let busy = $state(false)
+  let asking = $state(false)
 
   async function load() {
     try {
@@ -41,219 +51,144 @@
   }
   onMount(load)
 
-  let blocked = $derived(!pv || pv.rows.length === 0 || pv.warnings.some((w) => w.blocking))
+  const n = $derived(pv?.rows.length ?? 0)
+  const running = $derived(pv?.warnings.some((w) => w.kind === 'GameRunning') ?? false)
+  const cloud = $derived(pv?.warnings.find((w) => w.kind === 'CloudNotUpdated'))
+  const others = $derived(pv?.warnings.filter((w) => w.kind !== 'GameRunning' && w !== cloud) ?? [])
+  const blocked = $derived(!n || !!pv?.warnings.some((w) => w.blocking))
+  const written = $derived(pv?.files.find((f) => f.written)?.path ?? '')
+  $effect(() => {
+    if (blocked) asking = false
+  })
 
-  // Apply turns into "Confirm apply" for 4 s, as Reset does; the second click writes.
-  let confirming = $state(false)
-  let timer: ReturnType<typeof setTimeout> | undefined
-  $effect(() => () => clearTimeout(timer))
-  async function onapply() {
-    clearTimeout(timer)
-    if (!confirming) {
-      confirming = true
-      timer = setTimeout(() => (confirming = false), 4000)
-      return
-    }
-    confirming = false
-    if (!pv) return
-    busy = true
+  async function write() {
+    if (!pv || busy) return
+    ;[asking, busy, error] = [false, true, null]
     try {
       const a = await apply(pv.token)
       done = a
       onapplied(a)
     } catch (e) {
-      error = String(e)
       // The file may have changed: show what Apply would do now.
       await load()
+      error = String(e)
     }
     busy = false
   }
+  async function keep(context: string, command: string) {
+    busy = true
+    await onkeep(context, command)
+    await load()
+    busy = false
+  }
+  const focus = (el: HTMLElement) => el.focus()
 </script>
 
-<section class="preview" aria-label="Preview and apply">
-  {#if error}
-    <div class="banner" role="alert">
-      <span>{error}</span>
-      <button onclick={() => (error = null)} aria-label="Dismiss">×</button>
-    </div>
-  {/if}
+<svelte:window onkeydown={(e) => e.key === 'Escape' && (asking = false)} />
 
-  {#if done}
-    <h2>Applied. <button class="link" onclick={onbackups}>Backup {done.backup_id}</button></h2>
-    {#each done.warnings as w (w)}
-      <p class="warning"><strong>Note:</strong> {w}</p>
-    {/each}
-    <div class="row"><button onclick={onback}>Back to editor</button></div>
-  {:else if pv}
-    <h2>Preview &amp; Apply</h2>
+{#snippet keys(ks: string[], fresh = false)}
+  <span class="row">{#each ks as k (k)}<kbd class="key" class:new={fresh}>{sidedName(k)}</kbd>{:else}<span class="muted">none</span>{/each}</span>
+{/snippet}
 
-    {#each pv.warnings as w (w.kind)}
-      <p class="warning" class:blocking={w.blocking} role={w.blocking ? 'alert' : undefined}>
-        <strong>{w.blocking ? 'Cannot apply' : 'Note'}:</strong>
-        {w.text}
-      </p>
-    {/each}
-
-    {#if pv.rows.length === 0}
-      <p class="empty">Nothing to apply — the file already matches</p>
+<Page title="Preview & Apply" {game} {sub} back="the keyboard" {onback} bind:error>
+  {#snippet tools()}
+    {#if done}<button class="btn primary" onclick={onback}>Back to the keyboard</button>
+    {:else if asking}
+      <span class="confirm">Write {count(n, 'change')} to the game?</span>
+      <button class="btn quiet" use:focus onclick={() => (asking = false)}>Cancel</button>
+      <button class="btn primary" onclick={write}><Icon name="check" />Yes, apply</button>
     {:else}
-      <table>
-        <thead><tr><th>Action</th><th>From</th><th></th><th>To</th>{#if onkeep}<th></th>{/if}</tr></thead>
-        {#each groupRows(pv.rows, contexts) as g (g.name)}
-        <tbody>
-          <!-- One context (CS2): no headings, as it has no tabs. -->
-          {#if contexts.length > 1}<tr><th class="group" scope="rowgroup" colspan={onkeep ? 5 : 4}>{g.name}</th></tr>{/if}
-          {#each g.rows as r (r.context + ' ' + r.command)}
-            <tr>
-              <td>{r.label}</td>
-              <td>{#each r.from as k (k)}<kbd>{sidedName(k)}</kbd>{:else}<span class="none">unbound</span>{/each}</td>
-              <td aria-hidden="true">→</td>
-              <td>{#each r.to as k (k)}<kbd>{sidedName(k)}</kbd>{:else}<span class="none">unbound</span>{/each}</td>
-              {#if onkeep}
-                {@const keep = onkeep}
-                <td>
-                  <button
-                    disabled={busy}
-                    aria-label="Keep {r.label} as is"
-                    title="Drop this change: {r.label} keeps the keys it has now"
-                    onclick={async () => {
-                      busy = true
-                      await keep(r.context, r.command)
-                      await load()
-                      busy = false
-                    }}>Keep as is</button
-                  >
-                </td>
-              {/if}
-            </tr>
-          {/each}
-        </tbody>
-        {/each}
-      </table>
+      <button class="btn primary" disabled={blocked || busy} onclick={() => (asking = true)}>{n ? `Apply ${count(n, 'change')}` : 'Apply'}</button>
     {/if}
+  {/snippet}
 
-    <h3>Files</h3>
-    <ul class="files">
-      {#each pv.files as f (f.path)}
-        <li>
-          <code>{f.path}</code> · {f.role} ·
-          <span class:written={f.written}>{f.written ? 'written' : `not written (${f.role} copy)`}</span>
-        </li>
-      {/each}
-    </ul>
+  {#if pv}
+    <div class="two">
+      {#if done}
+        <div class="full">
+          <Banner tone="ok">
+            <b>Applied.</b> Start {game.name} to play with your new keys.
+            {#snippet action()}<button class="btn quiet" onclick={onbackups}><Icon name="history" />See the backup</button>{/snippet}
+          </Banner>
+        </div>
+        {#each done.warnings as w (w)}<div class="full"><Banner tone="warn">{w}</Banner></div>{/each}
+      {:else}
+        {#if running}
+          <div class="full">
+            <Banner tone="error">
+              <b>{game.name} is running.</b> Quit the game first, then apply.
+              {#snippet action()}<button class="btn" disabled={busy} onclick={load}>Check again</button>{/snippet}
+            </Banner>
+          </div>
+        {/if}
+        {#each others as w (w.kind)}<div class="full"><Banner tone={w.blocking ? 'error' : 'warn'}><span class="sentence">{w.text}</span></Banner></div>{/each}
+      {/if}
 
-    <h3>Backup</h3>
-    <p>Every file above is backed up first, to <code>{pv.backup_root}</code></p>
+      {#if !n && !done}
+        <div class="card empty-page">
+          <Icon name="check" />
+          <h2>Nothing to apply</h2>
+          <p>The game already has exactly these keys.</p>
+        </div>
+      {:else}
+        <div class="card changes" class:full={!!done}>
+          <table class="table">
+            <thead><tr><th scope="col">Action</th><th scope="col">{done ? 'Before' : 'Now'}</th><th></th><th scope="col">{done ? 'Now' : 'After'}</th><th></th></tr></thead>
+            {#each groupRows(pv.rows, vm.contexts) as g (g.name)}
+              <tbody>
+                <!-- One context (CS2): no headings, as it has no tabs. -->
+                {#if vm.contexts.length > 1}<tr class="group"><th colspan="5" scope="rowgroup">{g.name} <span class="badge">{g.rows.length}</span></th></tr>{/if}
+                {#each g.rows as r (r.context + ' ' + r.command)}
+                  <tr>
+                    <td>{r.label}</td>
+                    <td>{@render keys(r.from)}</td>
+                    <td class="arrow"><Icon name="right" class="sm" /></td>
+                    <td>{@render keys(r.to, true)}</td>
+                    <td class="act">
+                      {#if !done}
+                        <button class="btn quiet sm" disabled={busy} aria-label="Keep {r.label} as it is" title="Drop this change: {r.label} keeps the keys it has now" onclick={() => keep(r.context, r.command)}>Keep as it is</button>
+                      {/if}
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            {/each}
+          </table>
+        </div>
+      {/if}
 
-    <div class="row">
-      <button onclick={onback}>Back to editor</button>
-      <button class="primary" class:confirm={confirming} disabled={blocked || busy} onclick={onapply}>
-        {confirming ? 'Confirm apply' : 'Apply'}
-      </button>
+      {#if n && !done}
+        <aside class="side">
+          <div class="card pad">
+            <h2>What happens</h2>
+            <ol class="steps">
+              <li><b>Your current file is backed up.</b><span class="small muted">You can always go back: <button class="link" onclick={onbackups}>Backups</button></span></li>
+              <li><b>The new keys are written.</b><code title={written}>{#each written.split('\\') as p, i (i)}{#if i}\<wbr />{/if}{p}{/each}</code></li>
+              <li><b>Start the game and play.</b><span class="small muted">Your key menu shows the new keys.</span></li>
+            </ol>
+          </div>
+          {#if cloud}
+            <div class="card pad note" title={cloud.text}>
+              <Icon name="warn" />
+              <div>
+                <b>Steam may put the old keys back</b>
+                <p class="small muted">Steam keeps its own copy of this file, and the app doesn't change it. If your old keys return, open the game here and apply again.</p>
+              </div>
+            </div>
+          {/if}
+        </aside>
+      {/if}
     </div>
-  {:else if !error}
-    <p>Loading…</p>
-  {:else}
-    <div class="row"><button onclick={onback}>Back to editor</button></div>
+  {:else if error}
+    <div class="empty-page"><button class="btn" onclick={() => ((error = null), load())}>Try again</button></div>
   {/if}
-</section>
+</Page>
 
 <style>
-  .preview {
-    min-height: calc(100vh - 8rem);
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
+  .sentence {
+    display: block;
   }
-  h2 {
-    font-size: 1.1rem;
-    margin: 0 0 0.5rem;
-  }
-  h3 {
-    font-size: 0.95rem;
-    margin: 1rem 0 0.2rem;
-    color: var(--muted);
-  }
-  .warning {
-    margin: 0;
-    padding: 0.5rem 0.8rem;
-    border: 1px solid var(--muted);
-    border-radius: var(--radius);
-  }
-  .warning.blocking {
-    background: var(--danger);
-    border-color: var(--danger);
-  }
-  .empty {
-    color: var(--accent);
-  }
-  table {
-    border-collapse: collapse;
-    width: 100%;
-    max-width: 48rem;
-  }
-  th {
-    text-align: left;
-    color: var(--muted);
-    font-weight: 600;
-  }
-  th,
-  td {
-    padding: 0.3rem 0.6rem;
-    border-bottom: 1px solid var(--cap-unchanged);
-  }
-  .group {
-    padding-top: 1rem;
-    color: var(--fg);
-  }
-  kbd {
-    display: inline-block;
-    min-width: 1.4rem;
-    text-align: center;
-    margin-right: 0.25rem;
-    padding: 0.05rem 0.4rem;
-    font: inherit;
-    font-size: 0.85rem;
-    background: var(--cap);
-    color: var(--cap-fg);
-    border: 1px solid var(--muted);
-    border-radius: var(--radius);
-  }
-  .none {
-    color: var(--muted);
-    font-style: italic;
-  }
-  .files {
-    margin: 0;
-    padding-left: 1.2rem;
-    color: var(--muted);
-  }
-  .files code {
-    color: var(--fg);
-    word-break: break-all;
-  }
-  .written {
-    color: var(--accent);
-  }
-  p {
-    margin: 0;
-  }
-  .row {
-    /* A long list scrolls behind it: Apply stays in reach. */
-    position: sticky;
-    /* main's bottom padding, or the list would show under the bar. */
-    bottom: -1.5rem;
-    margin: auto 0 0;
-    padding: 0.8rem 0;
-    background: var(--bg);
-    border-top: 1px solid var(--muted);
-  }
-  .primary {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  .confirm {
-    background: var(--danger);
-    color: var(--fg);
+  .sentence::first-letter {
+    text-transform: uppercase;
   }
 </style>

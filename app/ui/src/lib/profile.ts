@@ -3,6 +3,7 @@
 
 // Profile editor helpers. Rust validates on save; this only keeps Save off and says why.
 
+import type { Cap } from './bindings/Cap'
 import type { Layout } from './bindings/Layout'
 import type { ProfileNotice } from './bindings/ProfileNotice'
 import type { ProfileView } from './bindings/ProfileView'
@@ -48,3 +49,12 @@ export const noticeText = (n: ProfileNotice): { pair: [string, string]; rest: st
   pair: [sidedName(n.left_out[0]), sidedName(n.left_out[1])],
   rest: `was left out: ${sidedName(n.key)} is already paired with ${sidedName(n.paired_with)}`,
 })
+
+/** The pairs in keyboard order, each from its first key on the keyboard; those with a key it lacks come first. */
+export function sortPairs(pairs: [string, string][], caps: Cap[]): [string, string][] {
+  const at = (k: string) => {
+    const c = caps.find((c) => c.key === k)
+    return c ? c.y * 100 + c.x : -1
+  }
+  return pairs.map(([a, b]): [string, string] => (at(a) <= at(b) ? [a, b] : [b, a])).sort((p, q) => at(p[0]) - at(q[0]))
+}

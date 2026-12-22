@@ -412,6 +412,14 @@ impl Session {
         &self.defaults
     }
 
+    /// The keys before anything moved: the game's defaults, or on AsIs the player's own.
+    pub fn original(&self) -> &BindingSet {
+        match self.overrides.start {
+            Start::AsIs => &self.base,
+            _ => &self.defaults,
+        }
+    }
+
     pub fn overrides(&self) -> &Overrides {
         &self.overrides
     }

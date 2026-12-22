@@ -34,21 +34,21 @@ async function shot(name, { query = '?fixture=edited', theme = 'neon', drawer = 
   console.log(`wrote docs/screenshots/${name}`)
 }
 const nav = (tab, name) => tab.getByRole('navigation', { name: 'Main' }).getByRole('button', { name }).click()
-// The app starts on Home; "Lefty" is the mock's set-up account.
-const lefty = (tab) => tab.getByRole('button', { name: 'Open' }).click()
+// The app starts on Games; "Lefty" is the mock's set-up account.
+const lefty = (tab) => tab.getByRole('button', { name: /^Open Counter-Strike 2, Lefty/ }).click()
 
-await shot('home.png', { query: '?' })
-// The first launch's second step: the default profile drawn on the keyboard just picked.
+await shot('games.png', { query: '?' })
 await shot('first-launch.png', {
   query: '?flow=first-launch',
-  steps: (tab) => tab.getByRole('button', { name: 'ISO' }).click(),
+  steps: (tab) => tab.getByRole('button', { name: 'Continue' }).click(),
 })
+await shot('setup.png', { steps: (tab) => tab.getByRole('button', { name: 'Set up Hell Let Loose' }).click() })
 await shot('game-page.png', { steps: lefty })
-// Hell Let Loose has no account: Set up (its row is after CS2's two), the start question, then the editor, every situation at once.
+// Hell Let Loose, every situation at once, with a key that does several things selected.
 await shot('game-page-hll.png', {
   steps: async (tab) => {
-    await tab.getByRole('button', { name: 'Set up' }).last().click()
-    await tab.getByRole('button', { name: /Start over/ }).click()
+    await tab.getByRole('button', { name: 'Set up Hell Let Loose' }).click()
+    await tab.getByRole('button', { name: 'Get new keys on the right', exact: true }).click()
     await tab.locator('[data-key="KeyO"]').click()
   },
 })
@@ -59,19 +59,26 @@ await shot('preview-apply.png', {
     await tab.getByRole('button', { name: 'Preview & Apply' }).click()
   },
 })
-await shot('action-list.png', { drawer: 'open', steps: lefty })
+await shot('action-list.png', {
+  drawer: 'open',
+  steps: async (tab) => {
+    await lefty(tab)
+    await tab.locator('.drawer').evaluate((el) => (el.closest('.body').scrollTop += el.getBoundingClientRect().top - 230)) // under the key strip, which stays in view
+  },
+})
 await shot('profiles.png', {
   steps: async (tab) => {
     await nav(tab, 'Profiles')
-    await tab.getByRole('button', { name: 'Arrows' }).click()
+    await tab.locator('.picker').click()
+    await tab.getByRole('option', { name: /Arrows/ }).click()
     await tab.locator('[data-key="KeyW"]').click()
   },
 })
 await shot('backups.png', {
   steps: async (tab) => {
     await lefty(tab)
-    await tab.getByRole('button', { name: 'Backups' }).click() // in the facts strip
-    await tab.addStyleTag({ content: 'tr:has(.warn) { display: none }' }) // the mock's damaged backup
+    await tab.getByRole('button', { name: 'Backups' }).click()
+    await tab.addStyleTag({ content: 'tr:has(.tag.danger) { display: none }' }) // the mock's damaged backup
   },
 })
 await browser.close()

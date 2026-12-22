@@ -6,11 +6,7 @@ export type ProfileSummary = {
  */
 slug: string, name: string, builtin: boolean, 
 /**
- * The open game's profile.
- */
-active: boolean, 
-/**
- * Games without a profile of their own use this one.
+ * The one the set-up starts with.
  */
 default: boolean, 
 /**

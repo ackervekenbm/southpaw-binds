@@ -5,9 +5,10 @@
 
 use super::Session;
 use crate::game::Category;
+use crate::games::preview::rows;
 use crate::keyboard::{geometry, Cap};
 use crate::keys::Layout;
-use crate::model::{diff, BindKey};
+use crate::model::{BindKey, BindingSet};
 use crate::remap::TrayReason;
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -31,7 +32,8 @@ pub struct KeyView {
     pub label: String,
     pub short: String,
     pub category: Category,
-    pub default_keys: Vec<String>,
+    /// Where the action was before anything moved: see `ActionRow::from_keys`.
+    pub from_keys: Vec<String>,
     pub status: KeyStatus,
 }
 
@@ -53,7 +55,10 @@ pub struct ActionRow {
     pub label: String,
     pub short: String,
     pub category: Category,
+    /// The game's own keys for it.
     pub default_keys: Vec<String>,
+    /// Its keys before anything moved: the game's own, or the player's when those were kept.
+    pub from_keys: Vec<String>,
     pub keys: Vec<String>,
     pub status: RowStatus,
     /// Why the action is in the tray; None when it has a key.
@@ -126,10 +131,6 @@ pub struct GameFacts {
     /// The file's name when the game has only one (nothing to check); `None` with several.
     pub single_file: Option<String>,
     pub start: super::Start,
-    pub profile_slug: String,
-    pub profile_name: String,
-    /// No profile was picked for this game: it uses the default.
-    pub follows_default: bool,
     /// This account has a last apply.
     pub applied: bool,
 }
@@ -168,9 +169,9 @@ fn describe(session: &Session, context: &str, command: &str) -> (String, String,
         )
 }
 
-fn default_keys(session: &Session, context: &str, command: &str) -> Vec<String> {
+fn keys_in(set: &BindingSet, context: &str, command: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    for ((c, k), v) in session.defaults().iter() {
+    for ((c, k), v) in set.iter() {
         let k = key_str(k);
         if c == context && v == command && !out.contains(&k) {
             out.push(k);
@@ -233,7 +234,8 @@ fn action_rows(session: &Session, keys: &[KeyView], tray: &[TrayView]) -> Vec<Ac
                 label,
                 short,
                 category,
-                default_keys: default_keys(session, context, command),
+                default_keys: keys_in(session.defaults(), context, command),
+                from_keys: keys_in(session.original(), context, command),
                 keys: ks,
                 status,
                 tray_reason,
@@ -253,11 +255,11 @@ pub fn view(session: &Session, layout: Layout) -> ViewModel {
         .iter()
         .map(|(slot, command)| {
             let (context, bk) = slot;
-            let default_keys = default_keys(session, context, command);
+            let from_keys = keys_in(session.original(), context, command);
             let key = key_str(bk);
             let status = if edited.contains(slot) {
                 KeyStatus::Edited
-            } else if default_keys.contains(&key) {
+            } else if from_keys.contains(&key) {
                 KeyStatus::Unchanged
             } else {
                 KeyStatus::Moved
@@ -270,7 +272,7 @@ pub fn view(session: &Session, layout: Layout) -> ViewModel {
                 label,
                 short,
                 category,
-                default_keys,
+                from_keys,
                 status,
             }
         })
@@ -308,7 +310,8 @@ pub fn view(session: &Session, layout: Layout) -> ViewModel {
         keys,
         actions,
         summary: Summary {
-            changed: diff(session.current(), session.desired()).len() as u32,
+            // Actions, not slots: the number Preview lists.
+            changed: rows(session.game(), session.current(), session.desired()).len() as u32,
             in_tray: tray.len() as u32,
         },
         tray,
@@ -331,7 +334,7 @@ mod tests {
     use crate::model::BindingSet;
     use crate::profile::Profile;
 
-    const CHANGED: u32 = 46;
+    const CHANGED: u32 = 34;
     const D: &str = "default";
 
     fn k(s: &str) -> BindKey {
@@ -360,7 +363,7 @@ mod tests {
         let o = key(&v, "KeyO");
         assert_eq!(o.status, KeyStatus::Moved);
         assert_eq!(o.label, "Forward");
-        assert_eq!(o.default_keys, ["KeyW"]);
+        assert_eq!(o.from_keys, ["KeyW"]);
     }
 
     #[test]

@@ -2,60 +2,60 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script lang="ts">
+  import type { Layout } from './bindings/Layout'
+  import Icon from './Icon.svelte'
+  import KeyboardPick from './KeyboardPick.svelte'
+  import Page from './Page.svelte'
   import { applyTheme, CATEGORIES, loadTheme, saveTheme, THEMES, type ThemeId } from './themes'
 
-  // App-wide settings only; the game's own facts live on its page.
-  let theme = $state(loadTheme(() => localStorage))
+  // App-wide settings only; what belongs to a game is on its page.
+  let {
+    keyboard,
+    error = $bindable(null),
+    onkeyboard,
+  }: { keyboard: Layout | null; error?: string | null; onkeyboard: (l: Layout) => void } = $props()
 
+  let theme = $state(loadTheme(() => localStorage))
   function pick(id: ThemeId) {
     theme = id
     saveTheme(() => localStorage, id)
     applyTheme(id, document.documentElement)
   }
+  const ABOUT: Record<ThemeId, string> = {
+    neon: 'Dark, with a cyan accent.',
+    'high-contrast': 'Black, white and yellow, with sharp edges. Safe for colour blindness.',
+  }
 </script>
 
-<fieldset>
-  <legend>Theme</legend>
-  {#each Object.entries(THEMES) as [id, t] (id)}
-    <label>
-      <input type="radio" name="theme" checked={theme === id} onchange={() => pick(id as ThemeId)} />
-      <span class="name">{t.name}</span>
-      <span class="swatches" aria-hidden="true">
-        {#each CATEGORIES as c (c)}<span style:background={t.vars[`--cat-${c}`]}></span>{/each}
-      </span>
-    </label>
-  {/each}
-</fieldset>
-
-<style>
-  fieldset {
-    border: 1px solid var(--muted);
-    border-radius: var(--radius);
-    padding: 1rem 1.25rem;
-    max-width: 28rem;
-    margin-bottom: 1rem;
-  }
-  legend {
-    padding: 0 0.4rem;
-    color: var(--muted);
-  }
-  label {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.4rem 0;
-    cursor: pointer;
-  }
-  .name {
-    min-width: 8rem;
-  }
-  .swatches {
-    display: flex;
-    gap: 3px;
-  }
-  .swatches span {
-    width: 1rem;
-    height: 1rem;
-    border-radius: 3px;
-  }
-</style>
+<Page title="Settings" bind:error>
+  <div class="page settings">
+    <section>
+      <div class="shead">
+        <h2>Your keyboard</h2>
+        <p class="muted small">Every keyboard in the app is drawn like yours, and keys you don't have are never used.</p>
+      </div>
+      <KeyboardPick value={keyboard} onpick={onkeyboard} />
+    </section>
+    <section>
+      <div class="shead">
+        <h2>Look</h2>
+        <p class="muted small">Changes right away.</p>
+      </div>
+      <div class="picks">
+        {#each Object.entries(THEMES) as [id, t] (id)}
+          {@const v = t.vars}
+          <button class="card pick" aria-pressed={theme === id} onclick={() => pick(id as ThemeId)}>
+            <span class="tprev" style:background={v['--bg']} style:border-color={v['--line']}>
+              <span style:background={v['--panel']} style:border-right="1px solid {v['--line']}">
+                <i style:background={v['--accent']}></i><i style:background={v['--line']}></i><i style:background={v['--line']}></i>
+              </span>
+              <span class="sw">{#each CATEGORIES as c (c)}<i style:background={v[`--cat-${c}`]} style:border-radius={v['--radius-s']}></i>{/each}</span>
+            </span>
+            <span class="at"><b>{t.name}</b><span class="on"><Icon name="check" class="sm" /></span></span>
+            <span class="small muted">{ABOUT[id as ThemeId]}</span>
+          </button>
+        {/each}
+      </div>
+    </section>
+  </div>
+</Page>

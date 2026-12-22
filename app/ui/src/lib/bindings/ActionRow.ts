@@ -6,7 +6,15 @@ import type { TrayReason } from "./TrayReason";
 /**
  * One row per (context, command): what the action list and "game defaults" views render.
  */
-export type ActionRow = { context: string, command: string, label: string, short: string, category: Category, default_keys: Array<string>, keys: Array<string>, status: RowStatus, 
+export type ActionRow = { context: string, command: string, label: string, short: string, category: Category, 
+/**
+ * The game's own keys for it.
+ */
+default_keys: Array<string>, 
+/**
+ * Its keys before anything moved: the game's own, or the player's when those were kept.
+ */
+from_keys: Array<string>, keys: Array<string>, status: RowStatus, 
 /**
  * Why the action is in the tray; None when it has a key.
  */
