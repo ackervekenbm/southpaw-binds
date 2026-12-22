@@ -20,10 +20,10 @@ export function groupTabs(contexts: ContextView[]): TabGroup[] {
 }
 
 /** Rows under their context's name ("Infantry · On foot"), in tab order; contexts without rows are left out. */
-export const groupRows = <T extends { context: string }>(rows: T[], contexts: ContextView[]): { name: string; rows: T[] }[] =>
+export const groupRows = <T extends { context: string }>(rows: T[], contexts: ContextView[]): { name: string; context: ContextView; rows: T[] }[] =>
   groupTabs(contexts)
     .flatMap((g) => g.items)
-    .map((c) => ({ name: c.tab ? `${c.tab} · ${c.label}` : c.label, rows: rows.filter((r) => r.context === c.id) }))
+    .map((c) => ({ name: c.tab ? `${c.tab} · ${c.label}` : c.label, context: c, rows: rows.filter((r) => r.context === c.id) }))
     .filter((g) => g.rows.length)
 
 /** Tray chips per context id, so a tab can say how many of the header's "without a key" it holds. */

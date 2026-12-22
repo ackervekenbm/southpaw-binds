@@ -5,6 +5,7 @@
   import type { ActionRow } from './bindings/ActionRow'
   import type { Category } from './bindings/Category'
   import type { ViewModel } from './bindings/ViewModel'
+  import { groupRows } from './contexts'
   import { filterRows, type Only } from './filter'
   import Icon from './Icon.svelte'
   import { capLabel, sidedName } from './labels'
@@ -34,7 +35,10 @@
   let only = $state<Only>('all')
   const rows = $derived(filterRows(vm.actions, { text, category, only }, capLabel))
   const row = $derived(rowOf(vm, selection))
-  const situation = (id: string) => vm.contexts.find((c) => c.id === id)?.label ?? id
+  const groups = $derived(groupRows(rows, vm.contexts))
+  // From every row, not only the matching ones, so searching never renames or drops a header.
+  const shown = $derived(groupRows(vm.actions, vm.contexts).map((g) => g.context))
+  const oneTab = $derived(shown.every((c) => c.tab === shown[0].tab))
 
   const select = (r: ActionRow) => (selection = { context: r.context, command: r.command })
   // Enter asks for the key straight away; Space only selects.
@@ -72,25 +76,28 @@
     </div>
     <table class="table">
       <thead><tr><th scope="col">Action</th><th scope="col">Category</th><th scope="col">In the game</th><th scope="col">Now</th><th></th></tr></thead>
-      <tbody>
-        {#each rows as r (r.context + r.command)}
-          <tr tabindex="0" aria-selected={r === row} onclick={() => select(r)} onkeydown={(e) => rowKey(e, r)}>
-            <td>{r.label}{#if vm.contexts.length > 1}{' '}<span class="small muted">{situation(r.context)}</span>{/if}</td>
-            <td><span class="row"><span class="dot" style:--c="var(--cat-{r.category})"></span>{r.category}</span></td>
-            <td>{@render keys(r.default_keys)}</td>
-            <td>{@render keys(r.keys, r.status !== 'Unchanged')}</td>
-            <td>{#if r.status === 'Edited'}<span class="tag accent">your edit</span>{:else if r.status === 'InTray'}<span class="tag warn">without a key</span>{/if}</td>
-          </tr>
-        {:else}
-          <tr><td colspan="5" class="muted">No actions match.</td></tr>
-        {/each}
-      </tbody>
+      {#each groups as g (g.context.id)}
+        <tbody>
+          {#if shown.length > 1}<tr class="group"><th colspan="5" scope="rowgroup">{oneTab ? g.context.label : g.name} <span class="badge">{g.rows.length}</span></th></tr>{/if}
+          {#each g.rows as r (r.command)}
+            <tr tabindex="0" aria-selected={r === row} onclick={() => select(r)} onkeydown={(e) => rowKey(e, r)}>
+              <td>{r.label}</td>
+              <td><span class="row"><span class="dot" style:--c="var(--cat-{r.category})"></span>{r.category}</span></td>
+              <td>{@render keys(r.default_keys)}</td>
+              <td>{@render keys(r.keys, r.status !== 'Unchanged')}</td>
+              <td>{#if r.status === 'Edited'}<span class="tag accent">your edit</span>{:else if r.status === 'InTray'}<span class="tag warn">without a key</span>{/if}</td>
+            </tr>
+          {/each}
+        </tbody>
+      {:else}
+        <tbody><tr><td colspan="5" class="muted">No actions match.</td></tr></tbody>
+      {/each}
     </table>
   {/if}
 </details>
 
 <style>
-  tbody tr {
+  tbody tr[tabindex] {
     cursor: pointer;
   }
   tbody tr:focus-visible {
