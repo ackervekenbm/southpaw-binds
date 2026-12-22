@@ -36,6 +36,8 @@ pub fn resolve(template: &str, ctx: &PathContext) -> Result<PathBuf, PathError> 
             "steam_app_dir" => out.push(need(&ctx.steam_app_dir)?),
             "documents" => out.push(need(&ctx.documents)?),
             "local_appdata" => out.push(need(&ctx.local_appdata)?),
+            // Windows keeps it beside `Local`.
+            "local_low" => out.push(need(&ctx.local_appdata)?.with_file_name("LocalLow")),
             _ => return Err(PathError::UnknownToken(name.to_string())),
         }
     }
@@ -62,6 +64,18 @@ mod tests {
             .unwrap(),
             PathBuf::from("/s/userdata/42/730/local/cfg/x.vcfg")
         );
+        let win = PathContext {
+            local_appdata: Some("/u/AppData/Local".into()),
+            ..ctx
+        };
+        assert_eq!(
+            resolve("{local_low}/x", &win).unwrap(),
+            PathBuf::from("/u/AppData/LocalLow/x")
+        );
+        let ctx = PathContext {
+            local_appdata: None,
+            ..win
+        };
         assert!(matches!(
             resolve("{documents}/x", &ctx),
             Err(PathError::Unavailable(_))

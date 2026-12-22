@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! Test support only: a fake Steam root with CS2 installed, and a fake local app data folder
-//! for Hell Let Loose. Panics on failure, like a test.
+//! for Hell Let Loose and Sons Of The Forest. Panics on failure, like a test.
 
 use std::path::{Path, PathBuf};
 
@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 const DEFAULTS: &str = include_str!("../tests/fixtures/user_keys_default.vcfg");
 const AUTHOR: &str = include_str!("../tests/fixtures/cs2_user_keys_author.vcfg");
 const HLL_AUTHOR: &str = include_str!("../tests/fixtures/hll_right_hand.ini");
+
+const SOTF_AUTHOR: &str = include_str!("../tests/fixtures/sotf_right_hand.cfg");
 
 pub struct Env {
     pub root: tempfile::TempDir,
@@ -80,6 +82,22 @@ impl Env {
     /// HLL installed, with a right-handed Input.ini.
     pub fn hll(&self) {
         self.w(&self.hll_file(), HLL_AUTHOR);
+    }
+    /// Sons Of The Forest's settings file in the fake `LocalLow` folder.
+    pub fn sotf_file(&self) -> PathBuf {
+        self.root
+            .path()
+            .join("LocalLow/Endnight/SonsOfTheForest/SonsGameSettings.cfg")
+    }
+    /// Sons Of The Forest installed through Steam, with right-handed keys.
+    pub fn sotf(&self) {
+        let apps = self.root.path().join("steamapps");
+        self.w(
+            &apps.join("appmanifest_1326470.acf"),
+            "\"AppState\" { \"installdir\" \"Sons\" }",
+        );
+        std::fs::create_dir_all(apps.join("common/Sons")).unwrap();
+        self.w(&self.sotf_file(), SOTF_AUTHOR);
     }
     pub fn w(&self, p: &Path, s: &str) {
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();

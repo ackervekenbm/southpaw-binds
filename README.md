@@ -24,7 +24,7 @@ of lost. Because it only edits the game's settings, there's no remapping softwar
 running while you play: typing works as normal and there's nothing for anti-cheat
 to look at.
 
-> **Status.** Counter-Strike 2 and Hell Let Loose, on Windows. A desktop app with a visual editor.
+> **Status.** Counter-Strike 2, Hell Let Loose and Sons Of The Forest, on Windows. A desktop app with a visual editor.
 
 ## Highlights
 
@@ -80,7 +80,7 @@ you can keep anywhere.
 Everything stays on your PC, in `%APPDATA%\Southpaw Binds\`:
 
 - `backups\`: a copy of the game's files from before every apply;
-- `games\`: per game, the last apply and, per Steam account (Hell Let Loose has none), the
+- `games\`: per game, the last apply and, per Steam account (for a game that keeps one set per account), the
   swaps it was set up with, your editor changes and, with **Keep my keys**, a copy of
   your own keys from when you picked it;
 - `profiles\`: your own layout profiles;
@@ -126,6 +126,16 @@ tab and the climb key are written back exactly as they were. If the game hasn't 
 its movement list (it only writes a list that differs from its own), the app writes
 the whole list it knows, and the preview says so. Keys are read as on a US keyboard.
 Details: [docs/games/hll.md](docs/games/hll.md).
+</details>
+
+<details>
+<summary><b>Where is Sons Of The Forest's file, and what does the app change?</b></summary>
+
+`%USERPROFILE%\AppData\LocalLow\Endnight\SonsOfTheForest\SonsGameSettings.cfg`, the game's
+settings file. The app changes only the keys in it; your other settings stay as they are.
+The game keeps one set of keys for the whole PC, so every Steam account shares it.
+Controller, mouse movement, Escape and Enter aren't changed.
+Details: [docs/games/sotf.md](docs/games/sotf.md).
 </details>
 
 <details>
