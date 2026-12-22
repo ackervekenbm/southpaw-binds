@@ -34,6 +34,8 @@ const LABELS: Record<string, string> = {
   AltLeft: 'Alt',
   AltRight: 'AltGr',
   Space: 'Space',
+  WheelUp: 'Wheel ↑',
+  WheelDown: 'Wheel ↓',
   ContextMenu: 'Menu',
   Insert: 'Ins',
   Delete: 'Del',

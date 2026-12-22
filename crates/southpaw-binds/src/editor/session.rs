@@ -110,6 +110,16 @@ impl Session {
             .map(|((_, k), _)| k.clone())
     }
 
+    /// Why no action can go on `to`, in words for the user; `None` when it can.
+    pub fn target_refusal(&self, to: &BindKey) -> Option<String> {
+        match to {
+            BindKey::Known(k) if !self.game.allows(k, self.profile.physical_layout) => Some(
+                format!("{} can't be bound in {}", k.as_str(), self.game.name),
+            ),
+            _ => None,
+        }
+    }
+
     /// Why `move_command` would refuse this move, in words for the user. `None` when it
     /// would go ahead, or when the command already sits on `to` (a genuine no-op).
     pub fn move_refusal(
@@ -123,8 +133,8 @@ impl Session {
             BindKey::Known(k) => k.as_str().to_string(),
             BindKey::Raw(r) => r.clone(),
         };
-        if matches!(to, BindKey::Known(k) if !self.game.allows(k, self.profile.physical_layout)) {
-            return Some(format!("{} can't be bound in {}", name(to), self.game.name));
+        if let Some(why) = self.target_refusal(to) {
+            return Some(why);
         }
         if self.desired.get(context, to).map(String::as_str) == Some(command) {
             return None;
@@ -154,10 +164,8 @@ impl Session {
         to: BindKey,
         swap: bool,
     ) -> bool {
-        if let BindKey::Known(k) = &to {
-            if !self.game.allows(k, self.profile.physical_layout) {
-                return false;
-            }
+        if self.target_refusal(&to).is_some() {
+            return false;
         }
         if self.desired.get(context, &to).map(String::as_str) == Some(command) {
             return false;
@@ -193,14 +201,61 @@ impl Session {
         self.edit(ops)
     }
 
-    pub fn clear(&mut self, context: &str, key: BindKey) -> bool {
-        if self.desired.get(context, &key).is_none() {
+    /// Moves everything `from` holds in `contexts` onto `to`, as one undoable edit. Per context
+    /// an occupant of `to` goes to the tray as Bumped; `swap` trades the two keys instead.
+    pub fn move_key(
+        &mut self,
+        contexts: &[String],
+        from: &BindKey,
+        to: &BindKey,
+        swap: bool,
+    ) -> bool {
+        if from == to || self.target_refusal(to).is_some() {
             return false;
         }
-        self.edit(vec![Op::Clear {
-            context: context.into(),
-            key,
-        }])
+        let mut ops = vec![];
+        for context in contexts {
+            let here = self.desired.get(context, from);
+            let there = self.desired.get(context, to);
+            if here == there || (here.is_none() && !swap) {
+                continue;
+            }
+            let mut put = |key: &BindKey, command: Option<&String>| {
+                let (context, key) = (context.clone(), key.clone());
+                ops.push(match command {
+                    Some(c) => Op::Set {
+                        context,
+                        key,
+                        command: c.clone(),
+                    },
+                    None => Op::Clear { context, key },
+                });
+            };
+            if here.is_none() {
+                put(to, None);
+            } else {
+                put(from, None);
+                put(to, here);
+            }
+            if swap && there.is_some() {
+                put(from, there);
+            }
+        }
+        self.edit(ops)
+    }
+
+    /// Clears `key` in each of `contexts`, as one undoable edit.
+    pub fn clear(&mut self, contexts: &[impl AsRef<str>], key: BindKey) -> bool {
+        let ops = contexts
+            .iter()
+            .map(AsRef::as_ref)
+            .filter(|c| self.desired.get(c, &key).is_some())
+            .map(|c| Op::Clear {
+                context: c.into(),
+                key: key.clone(),
+            })
+            .collect();
+        self.edit(ops)
     }
 
     /// Takes over what changed in the file since the last apply (`written`), raw keys included:
@@ -546,13 +601,84 @@ mod tests {
         assert!(s.overrides().ops.is_empty() && s2.overrides().ops.is_empty());
     }
 
+    /// Two situations share O; in `b` its target P is taken, and only `c` has a key on P alone.
+    fn shared() -> (Session, Vec<String>) {
+        let mut b = BindingSet::default();
+        for (c, key, cmd) in [
+            ("a", "KeyO", "walk"),
+            ("b", "KeyO", "aim"),
+            ("b", "KeyP", "fire"),
+            ("c", "KeyP", "horn"),
+            ("other", "KeyO", "menu"),
+        ] {
+            b.insert(c, k(key), cmd.to_string());
+        }
+        (keep(b, vec![]), ["a", "b", "c"].map(String::from).to_vec())
+    }
+    fn on(s: &Session, context: &str, key: &str) -> Option<String> {
+        s.desired().get(context, &k(key)).cloned()
+    }
+
+    #[test]
+    fn move_key_moves_every_context_as_one_edit() {
+        let (mut s, tab) = shared();
+        let before = s.desired().clone();
+        assert!(s.move_key(&tab, &k("KeyO"), &k("KeyP"), false));
+        assert_eq!(on(&s, "a", "KeyP").as_deref(), Some("walk"));
+        assert_eq!(on(&s, "b", "KeyP").as_deref(), Some("aim"));
+        assert_eq!(on(&s, "c", "KeyP").as_deref(), Some("horn"));
+        assert_eq!((on(&s, "a", "KeyO"), on(&s, "b", "KeyO")), (None, None));
+        // A context outside the tab keeps its key.
+        assert_eq!(on(&s, "other", "KeyO").as_deref(), Some("menu"));
+        assert_eq!(reason(&s, "fire"), Some(TrayReason::Bumped));
+        assert!(s.undo());
+        assert_eq!(s.desired(), &before);
+        assert!(!s.can_undo());
+    }
+
+    #[test]
+    fn move_key_swap_trades_both_keys() {
+        let (mut s, tab) = shared();
+        let before = s.desired().clone();
+        assert!(s.move_key(&tab, &k("KeyO"), &k("KeyP"), true));
+        assert_eq!(on(&s, "a", "KeyP").as_deref(), Some("walk"));
+        assert_eq!(on(&s, "b", "KeyP").as_deref(), Some("aim"));
+        assert_eq!(on(&s, "b", "KeyO").as_deref(), Some("fire"));
+        assert_eq!(on(&s, "c", "KeyO").as_deref(), Some("horn"));
+        assert_eq!(on(&s, "c", "KeyP"), None);
+        for cmd in ["walk", "aim", "fire", "horn"] {
+            assert_eq!(reason(&s, cmd), None, "{cmd}");
+        }
+        // Trading back restores every key.
+        assert!(s.move_key(&tab, &k("KeyO"), &k("KeyP"), true));
+        assert_eq!(s.desired(), &before);
+    }
+
+    #[test]
+    fn move_key_noops_record_nothing() {
+        let (mut s, tab) = shared();
+        assert!(!s.move_key(&tab, &k("KeyO"), &k("KeyO"), false));
+        assert!(!s.move_key(&tab, &k("KeyZ"), &k("KeyO"), false));
+        assert!(!s.move_key(&tab, &k("KeyO"), &k("IntlBackslash"), false)); // not on ANSI
+        assert!(!s.can_undo() && s.overrides().ops.is_empty());
+    }
+
+    #[test]
+    fn clear_takes_a_shared_key_in_one_edit() {
+        let (mut s, tab) = shared();
+        assert!(s.clear(&tab, k("KeyO")));
+        assert_eq!((on(&s, "a", "KeyO"), on(&s, "b", "KeyO")), (None, None));
+        assert_eq!(on(&s, "other", "KeyO").as_deref(), Some("menu"));
+        assert!(s.undo() && !s.can_undo());
+    }
+
     #[test]
     fn clear_puts_command_in_tray() {
         let mut s = fresh();
-        assert!(s.clear(D, k("KeyO")));
+        assert!(s.clear(&[D], k("KeyO")));
         assert_eq!(reason(&s, "+forward"), Some(TrayReason::Cleared));
         assert!(!s.desired().0.contains_key(&slot("KeyO")));
-        assert!(!s.clear(D, k("KeyO")));
+        assert!(!s.clear(&[D], k("KeyO")));
         let t = s.tray();
         assert_eq!(t[0].command, "+forward");
         assert_eq!(t[0].reason, TrayReason::Cleared);
@@ -561,7 +687,7 @@ mod tests {
     #[test]
     fn tray_to_key_assigns() {
         let mut s = fresh();
-        s.clear(D, k("KeyO"));
+        s.clear(&[D], k("KeyO"));
         assert!(s.move_command(D, "+forward", None, k("KeyO"), false));
         assert_eq!(at(&s, "KeyO").as_deref(), Some("+forward"));
         assert_eq!(reason(&s, "+forward"), None);
@@ -572,7 +698,7 @@ mod tests {
         let mut s = fresh();
         let f = s.desired().clone();
         s.move_command(D, "+jump", None, k("KeyH"), false);
-        s.clear(D, k("KeyO"));
+        s.clear(&[D], k("KeyO"));
         let e2 = s.desired().clone();
         s.move_command(D, "+use", None, k("F7"), true);
         assert!(s.undo() && s.undo() && s.undo());
@@ -586,10 +712,10 @@ mod tests {
     #[test]
     fn new_edit_clears_redo() {
         let mut s = fresh();
-        s.clear(D, k("KeyO"));
+        s.clear(&[D], k("KeyO"));
         s.undo();
         assert!(s.can_redo());
-        s.clear(D, k("KeyK"));
+        s.clear(&[D], k("KeyK"));
         assert!(!s.can_redo());
         assert!(!s.redo());
     }
@@ -598,7 +724,7 @@ mod tests {
     fn reset_drops_overrides() {
         let mut s = fresh();
         let f = s.desired().clone();
-        s.clear(D, k("KeyO"));
+        s.clear(&[D], k("KeyO"));
         s.move_command(D, "+jump", None, k("KeyH"), true);
         let before = s.desired().clone();
         assert!(s.reset());
@@ -644,7 +770,7 @@ mod tests {
         let mut cur = BindingSet::default();
         cur.insert(D, k("Enter"), "ent_fire script X".into());
         let mut s = keep(cur, vec![]);
-        assert!(s.clear(D, k("Enter")));
+        assert!(s.clear(&[D], k("Enter")));
         assert_eq!(reason(&s, "ent_fire script X"), Some(TrayReason::Cleared));
     }
 
@@ -720,7 +846,7 @@ mod tests {
         let mut s = fresh();
         let on_h = at(&s, "KeyH").unwrap();
         assert!(s.move_command(D, "+jump", None, k("KeyH"), false)); // Bumped
-        assert!(s.clear(D, k("KeyO"))); // +forward: Cleared
+        assert!(s.clear(&[D], k("KeyO"))); // +forward: Cleared
         let t = s.tray();
         let rank = |r: TrayReason| match r {
             TrayReason::Bumped | TrayReason::Cleared => 0,

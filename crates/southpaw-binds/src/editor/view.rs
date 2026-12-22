@@ -468,7 +468,7 @@ mod tests {
         let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
         let mut s = Session::new(g, p, d.clone(), d, None, Overrides::new(Start::Fresh));
         assert!(s.move_command(D, "+jump", None, k("F7"), false));
-        assert!(s.clear(D, k("KeyN")));
+        assert!(s.clear(&[D], k("KeyN")));
         let v = vm(&s);
         assert_eq!(row(&v, "say gg").keys, ["raw:JOY1"]);
         assert!(row(&v, "+attack2").keys.len() > 1);

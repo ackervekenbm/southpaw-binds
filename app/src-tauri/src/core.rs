@@ -81,8 +81,15 @@ pub enum Intent {
         to: String,
         swap: bool,
     },
+    /// A whole key, dragged in a view of several contexts: everything it holds in them moves together.
+    MoveKey {
+        contexts: Vec<String>,
+        from: String,
+        to: String,
+        swap: bool,
+    },
     Clear {
-        context: String,
+        contexts: Vec<String>,
         key: String,
     },
     Undo,
@@ -995,7 +1002,19 @@ impl AppCore {
                 }
                 moved
             }
-            Intent::Clear { context, key: k } => s.clear(&context, key(&k)?),
+            Intent::MoveKey {
+                contexts,
+                from,
+                to,
+                swap,
+            } => {
+                let to = key(&to)?;
+                if let Some(why) = s.target_refusal(&to) {
+                    return Err(why);
+                }
+                s.move_key(&contexts, &key(&from)?, &to, swap)
+            }
+            Intent::Clear { contexts, key: k } => s.clear(&contexts, key(&k)?),
             Intent::Undo => s.undo(),
             Intent::Redo => s.redo(),
             Intent::Reset => s.reset(),
@@ -1877,7 +1896,7 @@ mod tests {
         c.open("cs2".into(), 42).unwrap();
         c.start(Start::Keep).unwrap();
         let bad = Intent::Clear {
-            context: "default".into(),
+            contexts: vec!["default".into()],
             key: "NotAKey".into(),
         };
         assert!(c.intent(bad).is_err());
@@ -2734,6 +2753,46 @@ mod tests {
             .unwrap()
             .last_applies
             .contains_key(&0));
+    }
+
+    #[test]
+    fn move_key_moves_a_shared_hll_key_and_undoes_at_once() {
+        let e = Env::new();
+        e.hll();
+        let mut c = core(&e);
+        c.open("hll".into(), 0).unwrap();
+        let v = c.start(Start::Fresh).unwrap().view;
+        let on = |v: &ViewModel, key: &str| -> Vec<(String, String)> {
+            v.keys
+                .iter()
+                .filter(|k| k.key == key)
+                .map(|k| (k.context.clone(), k.command.clone()))
+                .collect()
+        };
+        let tab: Vec<String> = v
+            .contexts
+            .iter()
+            .filter(|c| c.tab.as_deref() == Some("Infantry"))
+            .map(|c| c.id.clone())
+            .collect();
+        let before = on(&v, "KeyO");
+        let inside = |b: &[(String, String)]| -> Vec<(String, String)> {
+            b.iter().filter(|(c, _)| tab.contains(c)).cloned().collect()
+        };
+        assert!(inside(&before).len() > 1 && inside(&before).len() < before.len());
+        let mv = |to: &str| Intent::MoveKey {
+            contexts: tab.clone(),
+            from: "KeyO".into(),
+            to: to.into(),
+            swap: false,
+        };
+        let v = c.intent(mv("F9")).unwrap().view;
+        assert_eq!(inside(&on(&v, "F9")), inside(&before));
+        // The Driver tab's actions stay.
+        assert_eq!(on(&v, "KeyO").len(), before.len() - inside(&before).len());
+        let v = c.intent(Intent::Undo).unwrap().view;
+        assert!(on(&v, "KeyO") == before && !v.can_undo);
+        assert!(c.intent(mv("NotAKey")).is_err());
     }
 
     #[test]

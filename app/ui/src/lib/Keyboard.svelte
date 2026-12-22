@@ -14,6 +14,7 @@
   import MousePanel from './MousePanel.svelte'
   import { rowOf, selectedKeys, type Selection } from './selection'
   import type { Mode } from './Shell.svelte'
+  import { CATEGORIES } from './themes'
 
   let {
     vm,
@@ -31,7 +32,7 @@
 
   type Shown = { context: string; command: string; label: string; short: string; category: Category; status?: KeyStatus }
 
-  // One key can hold several commands (e.g. different contexts): the first is shown.
+  // One key can hold several commands (a whole tab's contexts): the first is shown, with a count.
   // The defaults view places each action on its default keys, without statuses.
   let byKey = $derived.by(() => {
     const all: (Shown & { key: string })[] =
@@ -44,6 +45,9 @@
   let sources = $derived(
     new Set(vm.keys.filter((kv) => !kv.default_keys.includes(kv.key)).flatMap((kv) => kv.default_keys)),
   )
+  // The legend: only what this view shows.
+  let shownCaps = $derived([...byKey.values()].flat())
+  let cats = $derived(CATEGORIES.filter((c) => shownCaps.some((s) => s.category === c && s.status !== 'Unchanged')))
   // The mouse panel sits right of the keyboard in the same coordinate space (one overlay).
   const GAP = 8
   let kbWidth = $derived(Math.max(...vm.caps.map((c) => c.x + c.w)))
@@ -111,6 +115,13 @@
     </svg>
   </div>
 </div>
+<p class="legend">
+  {#each cats as c (c)}<span><i style:background="var(--cat-{c})"></i>{c}</span>{/each}
+  {#if mode === 'edit'}
+    <span><i class="grey"></i>same as the game's default</span>
+    <span><i class="left"></i>its action moved away</span>
+  {/if}
+</p>
 
 <style>
   .fit {
@@ -124,6 +135,31 @@
     margin: 0 0 0.5rem;
     font-size: 0.8rem;
     color: var(--muted);
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 1rem;
+    margin: 0.4rem 8px 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .legend i {
+    width: 0.7rem;
+    height: 0.7rem;
+    box-sizing: border-box;
+    border-radius: 2px;
+  }
+  .legend .grey {
+    background: var(--cap-unchanged);
+  }
+  .legend .left {
+    border: 2px dashed var(--outline-default);
   }
   .keyboard {
     position: relative;

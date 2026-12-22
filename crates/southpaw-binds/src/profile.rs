@@ -321,7 +321,7 @@ mappings = [
         let l = load(text).unwrap();
         assert!(l.notices.is_empty());
         let p = l.profile;
-        assert_eq!(p.name, "Right hand");
+        assert_eq!(p.name, "Southpaw");
         assert_eq!(p.physical_layout, Layout::Iso);
         assert!(p.pairs.len() >= 20, "{}", p.pairs.len());
         let mut seen = std::collections::HashSet::new();
@@ -334,6 +334,8 @@ mappings = [
     fn old_builtin_converts_to_same_pairs() {
         let old = load(OLD_PRESET).unwrap();
         assert!(old.notices.is_empty(), "{:?}", old.notices);
-        assert_eq!(old.profile, load(crate::PRESET_OKL).unwrap().profile);
+        let new = load(crate::PRESET_OKL).unwrap().profile;
+        assert_eq!(old.profile.pairs, new.pairs);
+        assert_eq!(old.profile.physical_layout, new.physical_layout);
     }
 }

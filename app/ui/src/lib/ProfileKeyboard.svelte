@@ -73,7 +73,7 @@
         kv={undefined}
         inert={false}
         focusable={!readOnly}
-        raised={!!lit && partners.get(lit) === cap.key}
+        raised={!!lit && (lit === cap.key || partners.get(lit) === cap.key)}
         selected={cap.key === selected}
         onselect={onkey}
         onhover={(k) => (hovered = k)}
