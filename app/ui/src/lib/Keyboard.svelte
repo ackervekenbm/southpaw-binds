@@ -6,9 +6,12 @@
   import CapView, { type OnCap } from './Cap.svelte'
   import { link, moves } from './connectors'
   import type { DragSource } from './drag'
+  import Icon from './Icon.svelte'
+  import { sidedName } from './labels'
   import { MOUSE_CAPS, MOUSE_ROW } from './mouse'
   import { rowOf, selectedKeys, type Selection } from './selection'
   import type { Mode } from './Shell.svelte'
+  import { resize, size } from './size.svelte'
   import { CATEGORIES } from './themes'
 
   let {
@@ -43,9 +46,19 @@
 
   // The mouse sits right of the keyboard, or as a row under it when that would make the keys too small.
   let box = $state(0)
-  const narrow = $derived(box < 968)
-  const kbWidth = $derived(Math.max(...vm.caps.map((c) => c.x + c.w)))
-  const caps = $derived([...vm.caps, ...(narrow ? MOUSE_ROW : MOUSE_CAPS.map((c) => ({ ...c, x: c.x + kbWidth + 3 })))])
+  const board = $derived(resize(vm.caps, size.now))
+  const kbWidth = $derived(Math.max(...board.map((c) => c.x + c.w)))
+  const kbHeight = $derived(Math.max(...board.map((c) => c.y + c.h)))
+  const narrow = $derived(box / (kbWidth + 23) < 8.56)
+  const mouse = $derived(
+    narrow
+      ? MOUSE_ROW.map((c) => ({ ...c, x: (c.x * kbWidth) / 90, y: kbHeight + 1.5, w: (c.w * kbWidth) / 90 }))
+      : MOUSE_CAPS.map((c) => ({ ...c, x: c.x + kbWidth + 3 })),
+  )
+  const caps = $derived([...board, ...mouse])
+  // Keys with an action that a smaller keyboard doesn't have: they still work, so they stay in reach.
+  const undrawn = $derived(vm.caps.filter((c) => byKey.has(c.key) && !board.some((b) => b.key === c.key)).map((c) => c.key))
+  const source = (key: string, on: OnCap[]): DragSource => ({ kind: 'key', key, command: on[0].command, context: on[0].context, whole: true })
   const width = $derived(Math.max(...caps.map((c) => c.x + c.w)))
   const height = $derived(Math.max(...caps.map((c) => c.y + c.h)))
   // A quarter key: small keys are drawn taller than wide, so a label has two lines.
@@ -81,7 +94,7 @@
         drop={!!drag && drag.to === cap.key && drag.from !== cap.key}
         onselect={() => (selection = identityOf(cap.key))}
         onhover={(over) => (hovered = over ? cap.key : null)}
-        onpick={mode === 'edit' && on.length ? (e, label) => onpick(e, { kind: 'key', key: cap.key, command: on[0].command, context: on[0].context, whole: true }, label) : undefined}
+        onpick={mode === 'edit' && on.length ? (e, label) => onpick(e, source(cap.key, on), label) : undefined}
         onclear={mode === 'edit' && on.length ? () => onclear(cap.key) : undefined}
       />
     {/each}
@@ -90,6 +103,31 @@
     </svg>
   </div>
 </div>
+{#if undrawn.length}
+  <section class="nokey undrawn" aria-label="On keys not on your keyboard">
+    <h3>On keys not on your keyboard</h3>
+    <div class="chips">
+      {#each undrawn as key (key)}
+        {@const on = byKey.get(key)!}
+        {@const label = on.map((s) => s.label).join(', ')}
+        <button
+          class="chip"
+          class:drag={mode === 'edit'}
+          title={mode === 'edit' ? 'Drag onto a key' : undefined}
+          aria-pressed={lit.has(key)}
+          onpointerdown={(e) => mode === 'edit' && e.button === 0 && onpick(e, source(key, on), label)}
+          onclick={() => (selection = identityOf(key))}
+          oncontextmenu={(e) => {
+            e.preventDefault()
+            if (mode === 'edit') onclear(key)
+          }}
+        >
+          {#if mode === 'edit'}<Icon name="grip" class="sm" />&nbsp;{/if}<b>{sidedName(key)}</b>&nbsp;<span class="does">{label}</span>
+        </button>
+      {/each}
+    </div>
+  </section>
+{/if}
 <div class="keys-legend">
   {#each cats as c (c)}<span><i style:--c="var(--cat-{c})"></i>{c[0].toUpperCase() + c.slice(1)}</span>{/each}
   {#if mode === 'edit'}

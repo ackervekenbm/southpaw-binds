@@ -50,6 +50,8 @@ code { font: 12px/1.5 ui-monospace, Consolas, monospace; color: var(--muted); ov
 .settings .version { padding-top: var(--s5); border-top: 1px solid var(--line); user-select: text; }
 .settings h3 { margin-bottom: 10px; color: var(--muted); font-size: var(--t-s); }
 .picks { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); align-items: stretch; }
+.picks.five { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); } .five .pick { padding: var(--s3); } .five .pick[aria-pressed='true'] rect { fill: var(--accent); }
+h3.next { margin-top: 20px; } .picks + .note { margin: 10px 0 0; }
 .pick { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: var(--s4); color: var(--fg); justify-content: flex-start; }
 .pick .at { justify-content: space-between; }
 .pick .on:not(rect):not(path) { visibility: hidden; display: grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 50%; background: var(--accent); color: var(--accent-fg); }
