@@ -512,6 +512,72 @@ impl Game {
     }
 }
 
+/// Copies a game's overrides, if any, to `overrides.<unix seconds>.json` before they are replaced.
+fn set_edits_aside(path: &Path) -> Result<(), String> {
+    if path.exists() {
+        let copy = backup_copy_path(path);
+        std::fs::copy(path, &copy).map_err(|x| {
+            format!(
+                "cannot keep a copy of your edits in {}: {x}",
+                copy.display()
+            )
+        })?;
+    }
+    Ok(())
+}
+
+/// The keys the app shows for the account of `e`, as overrides another account can use: always
+/// on the game's defaults, which every account shares, never on this account's own file.
+fn copied(e: &GameEnv, keyboard: Layout) -> Result<Overrides, String> {
+    let path = store::overrides_path(&e.data_dir, &e.game.id, e.ctx.account_id);
+    let saved = store::load(&path)
+        .map_err(|x| {
+            format!(
+                "cannot read that account's edits in {}: {x}",
+                path.display()
+            )
+        })?
+        .ok_or("That account isn't set up in this app yet.")?;
+    // Opening an account from an older version brings it up to date; copying must not write there.
+    let old = (saved.pairs.is_none() && saved.start != Start::AsIs)
+        || (saved.start == Start::Keep && store::saved_version(&path) == Some(1));
+    let open_first = "Open that account in this app once, then copy its keys.";
+    if old {
+        return Err(open_first.into());
+    }
+    if saved.start == Start::Fresh {
+        return Ok(saved);
+    }
+    // As `keep_base`, without taking a snapshot: its file until it applied, then the snapshot.
+    let (target, _, applied, broken) = target(e)?;
+    let snap = store::keep_base_path(&e.data_dir, &e.game.id, e.ctx.account_id);
+    let base = match broken.is_none() && !applied && target.exists() {
+        true => target,
+        false => snap,
+    };
+    if !base.exists() {
+        return Err(open_first.into());
+    }
+    let base = games::current(e, &base).map_err(msg)?;
+    let defaults = games::defaults(e).map_err(msg)?;
+    let session = |base: Option<BindingSet>, o: Overrides| {
+        let profile = Profile {
+            pairs: o.pairs.clone().unwrap_or_default(),
+            physical_layout: keyboard,
+            ..profile_store::builtin()
+        };
+        let current = defaults.clone();
+        Session::new(e.game.clone(), profile, defaults.clone(), current, base, o)
+    };
+    let mut o = Overrides::new(Start::Fresh);
+    o.pairs = Some(saved.pairs.clone().unwrap_or_default());
+    let theirs = session(Some(base), saved);
+    let mut s = session(None, o);
+    let fresh = s.desired().clone();
+    s.import_external(theirs.desired(), &fresh);
+    Ok(s.overrides().clone())
+}
+
 const SET_UP_AGAIN: &str = "This game was set up before profiles became swaps. Press Choose keys again to set it up again.";
 
 /// The Keep/AsIs snapshot for this account, as bindings. A new one is copied from `target` when
@@ -1052,15 +1118,7 @@ impl AppCore {
         // The file as it is now: an apply or the game may have changed it.
         let target = games::target_file(&g.env).map_err(msg)?;
         g.current = games::current(&g.env, &target).map_err(msg)?;
-        if g.path.exists() {
-            let copy = backup_copy_path(&g.path);
-            std::fs::copy(&g.path, &copy).map_err(|x| {
-                format!(
-                    "cannot keep a copy of your edits in {}: {x}",
-                    copy.display()
-                )
-            })?;
-        }
+        set_edits_aside(&g.path)?;
         // A failure puts the snapshot back: an old Keep game would else swap its swapped file.
         let snap = store::keep_base_path(&g.env.data_dir, &g.env.game.id, g.env.ctx.account_id);
         let before = (
@@ -1086,6 +1144,47 @@ impl AppCore {
                 });
             }
         };
+        g.dirty = false;
+        let mut v = g.view(&s);
+        v.notice = g.notice.take();
+        g.session = Some(s);
+        Ok(IntentResult {
+            view: v,
+            error: None,
+        })
+    }
+
+    /// Gives the open account the keys account `from` has in this app, applied or not, whether
+    /// the open one was set up or not. `from` is only read. Its own overrides are kept as
+    /// `restart` does, and a failure changes nothing.
+    pub fn copy_keys(&mut self, from: u32) -> Result<IntentResult, String> {
+        self.flush()?;
+        let g = self.game.as_ref().ok_or("no game is open")?;
+        if g.env.game.accounts != Accounts::Steam || from == g.env.ctx.account_id {
+            return Err("pick another account to copy from".into());
+        }
+        let e = games::env(
+            &g.env.game.id,
+            self.steam(&g.env.data_dir),
+            self.local_appdata.clone(),
+            Some(from),
+            Some(g.env.data_dir.clone()),
+        )
+        .map_err(msg)?;
+        let o = copied(&e, g.keyboard)?;
+        let g = self.game.as_mut().ok_or("no game is open")?;
+        // The file as it is now, as in `restart`; a missing one still shows the defaults.
+        let target = games::target_file(&g.env).map_err(msg)?;
+        let current = match target.exists() {
+            true => games::current(&g.env, &target).map_err(msg)?,
+            false => g.defaults.clone(),
+        };
+        set_edits_aside(&g.path)?;
+        store::save(&g.path, &o)
+            .map_err(|x| format!("cannot save your edits to {}: {x}", g.path.display()))?;
+        g.current = current;
+        g.profile.pairs = o.pairs.clone().unwrap_or_default();
+        let s = g.session(o);
         g.dirty = false;
         let mut v = g.view(&s);
         v.notice = g.notice.take();
@@ -3237,6 +3336,105 @@ mod tests {
             (&row.from_keys[..], &row.default_keys[..]),
             (&["F6".to_string()][..], &["Space".to_string()][..])
         );
+    }
+
+    /// Account 42 set up from `start` with +jump on F6, then 43 opened.
+    fn two_with_42_set_up(e: &Env, start: Start) -> (AppCore, ViewModel) {
+        e.two_accounts();
+        // So "their own file" and "the defaults" differ.
+        let own = std::fs::read_to_string(e.primary()).unwrap();
+        e.w(&e.primary(), &own.replace("\"+reload\"", "\"say hi\""));
+        let mut c = core(e);
+        c.open("cs2".into(), 42).unwrap();
+        c.start(start, None).unwrap();
+        let v = c.intent(jump_to_f6()).unwrap().view;
+        c.open("cs2".into(), 43).unwrap();
+        (c, v)
+    }
+
+    fn all_keys(v: &ViewModel) -> Vec<(String, String, String)> {
+        let mut k: Vec<_> = v
+            .keys
+            .iter()
+            .map(|k| (k.context.clone(), k.key.clone(), k.command.clone()))
+            .collect();
+        k.sort();
+        k
+    }
+
+    #[test]
+    fn copy_keys_gives_the_other_accounts_keys_and_only_reads_it() {
+        for start in [Start::Fresh, Start::Keep, Start::AsIs] {
+            let e = Env::new();
+            let (mut c, theirs) = two_with_42_set_up(&e, start);
+            let files = |id: u32| {
+                let dir = store::overrides_path(e.data.path(), "cs2", id);
+                let mut l: Vec<_> = std::fs::read_dir(dir.parent().unwrap())
+                    .unwrap()
+                    .map(|f| f.unwrap().path())
+                    .map(|p| (p.clone(), std::fs::read(p).unwrap()))
+                    .collect();
+                l.sort();
+                l
+            };
+            let (before, game_file) = (files(42), std::fs::read(e.primary()).unwrap());
+            let v = c.copy_keys(42).unwrap().view;
+            assert_eq!(all_keys(&v), all_keys(&theirs), "{start:?}");
+            assert!(!v.can_undo);
+            assert_eq!(files(42), before, "{start:?}");
+            assert_eq!(std::fs::read(e.primary()).unwrap(), game_file);
+            // Each has its own from here: an edit on one, and a reopen, leave the other alone.
+            let v = c
+                .intent(Intent::Clear {
+                    contexts: vec!["default".into()],
+                    key: "F6".into(),
+                })
+                .unwrap()
+                .view;
+            assert_eq!(command_on(&v, "F6"), None);
+            let again = ready(core(&e).open("cs2".into(), 43).unwrap());
+            assert_eq!(all_keys(&again), all_keys(&v), "{start:?}");
+            assert_eq!(files(42), before, "{start:?}");
+        }
+    }
+
+    #[test]
+    fn copied_keys_are_what_apply_writes() {
+        let e = Env::new();
+        let (mut c, theirs) = two_with_42_set_up(&e, Start::AsIs);
+        c.guard = no_game;
+        c.copy_keys(42).unwrap();
+        let p = c.preview().unwrap();
+        c.apply(p.token).unwrap();
+        c.restart(Start::AsIs, None).unwrap();
+        let v = ready(core(&e).open("cs2".into(), 43).unwrap());
+        assert_eq!(all_keys(&v), all_keys(&theirs));
+    }
+
+    #[test]
+    fn copy_keys_over_a_set_up_account_keeps_its_old_edits() {
+        let e = Env::new();
+        let (mut c, theirs) = two_with_42_set_up(&e, Start::Fresh);
+        c.start(Start::AsIs, None).unwrap();
+        let path = store::overrides_path(e.data.path(), "cs2", 43);
+        let old = std::fs::read(&path).unwrap();
+        assert_eq!(all_keys(&c.copy_keys(42).unwrap().view), all_keys(&theirs));
+        let kept = std::fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .map(|f| f.unwrap().path())
+            .any(|p| p != path && std::fs::read(p).unwrap() == old);
+        assert!(kept);
+    }
+
+    #[test]
+    fn copy_keys_refuses_an_account_without_keys_and_itself() {
+        let e = Env::new();
+        e.two_accounts();
+        let mut c = core(&e);
+        c.open("cs2".into(), 43).unwrap();
+        assert!(c.copy_keys(42).err().unwrap().contains("isn't set up"));
+        assert!(c.copy_keys(43).is_err());
+        assert!(!store::overrides_path(e.data.path(), "cs2", 43).exists());
     }
 
     #[test]

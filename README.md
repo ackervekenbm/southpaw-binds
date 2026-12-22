@@ -29,6 +29,7 @@ to look at.
 ## Highlights
 
 - 👋 **A two-step welcome.** The first time you start it, pick your keyboard (ISO or ANSI), then see where your left-hand keys go on it. **Go to your games**, or **Change keys first**.
+- 👥 **The same keys on another Steam account.** Copy them from an account you already set up; after that each account has its own. It never happens by itself.
 - 🕹️ **Your games, as covers or as a list.** The app finds the supported games on your PC and shows each with its status, per Steam account. Search, sort, **Scan** again, or **Add game** when one is missing. Covers come from Steam on your own PC (also a picture you gave a non-Steam game there), or pick your own.
 - 🎮 **A visual keyboard editor.** Your keyboard and mouse on screen, every action on its key. Drag an action onto another key to move it, or select it and use **Change key**.
 - 🔀 **New keys, or your own.** Setting up a game asks one thing: **Get new keys on the right** (the game's own keys, moved by your profile) or **Keep my keys** (nothing moves, you drag what you want).

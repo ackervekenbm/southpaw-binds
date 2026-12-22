@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script lang="ts">
-  import { send } from './api'
+  import { copyKeys, send } from './api'
   import ActionList from './ActionList.svelte'
   import Banner from './Banner.svelte'
   import type { ActionRow } from './bindings/ActionRow'
@@ -14,13 +14,14 @@
   import ContextTabs from './ContextTabs.svelte'
   import { inContexts, trayCounts } from './contexts'
   import { createDrag, keyAt, type DragSource } from './drag'
-  import { count, summaryText } from './facts'
+  import { copyable, count, lineStatus, summaryText, who } from './facts'
   import Icon from './Icon.svelte'
   import Keyboard from './Keyboard.svelte'
   import KeyInfo from './KeyInfo.svelte'
   import { assign, routeKey } from './keys'
   import Page from './Page.svelte'
   import type { Panel } from './places'
+  import { popup } from './popup'
   import type { Selection } from './selection'
   import type { Mode } from './Shell.svelte'
   import Tray from './Tray.svelte'
@@ -55,6 +56,12 @@
   const ids = $derived(contexts.length ? contexts : vm.contexts.map((c) => c.id))
   const shown = $derived(inContexts(vm, ids))
   const facts = $derived(vm.facts)
+  const others = $derived(facts ? copyable(game.lines, facts.account) : [])
+  let copying = $state(false)
+  async function copy(from: number) {
+    copying = false
+    if (await run(() => copyKeys(from))) [selection, toast, dismissed] = [null, null, []]
+  }
 
   type Notice = 'reverted' | 'changed' | 'own' | 'new'
   const notice = $derived.by((): Notice | null => {
@@ -197,6 +204,25 @@
           </button>
         {/if}
         <span class="grow"></span>
+        {#if others.length && facts}
+          <span class="copy">
+            <button class="btn quiet" title="Copy from account" aria-haspopup="menu" aria-expanded={copying} disabled={mode !== 'edit'} onclick={() => (copying = !copying)}>
+              <Icon name="copy" /><span class="lbl">Copy from account</span>
+            </button>
+            {#if copying}
+              <div class="pop" role="menu" aria-label="Copy from account" use:popup={() => (copying = false)}>
+                <div class="pop-label">Give {facts.persona ?? facts.account} the same keys as…</div>
+                {#each others as o (o.account)}
+                  <button class="pop-item" role="menuitem" onclick={() => copy(o.account)}>
+                    <Icon name="steam" /><span class="grow"><b>{who(o)}</b><br /><span class="small muted">{lineStatus(o).text}</span></span>
+                  </button>
+                {/each}
+                <div class="pop-sep"></div>
+                <p class="small muted">Only {facts.persona ?? facts.account} changes. The changes you made here are dropped (a copy is kept). The game only changes when you press Apply.</p>
+              </div>
+            {/if}
+          </span>
+        {/if}
         <button class="btn quiet backups" title="Backups" onclick={() => onpanel('backups')}><Icon name="history" /><span class="lbl">Backups</span></button>
       </section>
     {/if}
@@ -265,8 +291,19 @@
   .unsure :global(svg) {
     vertical-align: -3px;
   }
-  .backups {
+  .backups,
+  .copy {
+    position: relative;
     align-self: center;
+  }
+  .copy .pop {
+    top: 42px;
+    right: 0;
+    width: 340px;
+  }
+  .copy p {
+    margin: 0;
+    padding: 4px 10px 8px;
   }
   .capture-all {
     position: fixed;

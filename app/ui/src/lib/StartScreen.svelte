@@ -13,10 +13,11 @@
   import { onMount } from 'svelte'
   import { listProfiles } from './api'
   import type { GameEntry } from './bindings/GameEntry'
+  import type { HomeLine } from './bindings/HomeLine'
   import type { ProfileSummary } from './bindings/ProfileSummary'
   import type { Start } from './bindings/Start'
   import type { StartHint } from './bindings/StartHint'
-  import { hintText } from './facts'
+  import { hintText, who as nameOf } from './facts'
   import Icon from './Icon.svelte'
   import Page from './Page.svelte'
   import { popup } from './popup'
@@ -27,9 +28,11 @@
     who,
     hint,
     now,
+    others,
     error = $bindable(null),
     onback,
     onstart,
+    oncopy,
   }: {
     game: GameEntry
     /** The Steam account's name; null for a game without accounts. */
@@ -37,9 +40,12 @@
     hint: StartHint | null
     /** The answer the game was set up with, when it is asked again. */
     now: Start | null
+    /** The accounts whose keys can be used here. */
+    others: HomeLine[]
     error?: string | null
     onback: () => void
     onstart: (s: Start, profile: string | null) => Promise<void>
+    oncopy: (from: number) => Promise<void>
   } = $props()
 
   const again = $derived(now !== null)
@@ -62,12 +68,13 @@
     ),
   )
   let busy = $state(false)
-  async function choose(s: Start) {
+  async function once(call: () => Promise<void>) {
     if (busy) return
     busy = true
-    await onstart(s, s === 'fresh' ? (profile?.slug ?? null) : null)
+    await call()
     busy = false
   }
+  const choose = (s: Start) => once(() => onstart(s, s === 'fresh' ? (profile?.slug ?? null) : null))
 </script>
 
 {#snippet board(keys: string[], cls: string)}
@@ -102,6 +109,16 @@
           : 'Nothing changes in the game until you press Apply.'}
       </p>
     </div>
+    {#each others as o (o.account)}
+      <div class="card answer same">
+        <Icon name="copy" />
+        <span class="grow">
+          <span class="at"><b>Use the same keys as</b> <span class="who-line" title="Steam account"><Icon name="steam" /><b>{nameOf(o)}</b></span></span>
+          <span class="muted">Replaces the keys of this account with a copy. After that, each account has its own. Your current keys are backed up first.</span>
+        </span>
+        <button class="go" aria-label="Use the same keys as {nameOf(o)}" disabled={busy} onclick={() => once(() => oncopy(o.account))}>Choose this <Icon name="right" class="sm" /></button>
+      </div>
+    {/each}
     <div class="answers">
       <div class="card answer" class:is-suggested={tagged === 'fresh'}>
         {#if !again}{@render nowAfter(true)}{/if}

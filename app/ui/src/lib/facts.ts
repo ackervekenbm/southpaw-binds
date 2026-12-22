@@ -59,6 +59,10 @@ export function mainLine(lines: HomeLine[]): HomeLine | null {
   return [...lines].sort((a, b) => rank(a) - rank(b) || appliedAt(b) - appliedAt(a))[0] ?? null
 }
 
+/** The game's other accounts with keys in this app, to copy from. */
+export const copyable = (lines: HomeLine[], account: number) =>
+  lines.filter((l) => l.account !== account && (l.status.kind === 'SetUp' || l.status.kind === 'Applied'))
+
 /** A line's name: the persona, or the id when Steam doesn't know one. */
 export const who = (l: HomeLine) => l.persona ?? String(l.account)
 

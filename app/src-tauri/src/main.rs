@@ -42,6 +42,7 @@ fn main() {
             commands::preview_apply,
             commands::apply,
             commands::restart,
+            commands::copy_keys,
             commands::which_file_start,
             commands::which_file_finish,
             commands::list_backups,

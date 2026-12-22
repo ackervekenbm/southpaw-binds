@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { GameEntry } from './bindings/GameEntry'
 import type { HomeLine } from './bindings/HomeLine'
 import type { ViewModel } from './bindings/ViewModel'
-import { hintText, lineStatus, mainLine, named, sortGames, summaryText } from './facts'
+import { copyable, hintText, lineStatus, mainLine, named, sortGames, summaryText } from './facts'
 
 const now = new Date(2026, 11, 22)
 const line = (status: HomeLine['status'], fs: 'Ok' | 'Reverted' | 'ChangedExternally' | null = null, account = 1): HomeLine => ({
@@ -17,6 +17,13 @@ const applied = (y: number, fs: 'Ok' | 'Reverted' | 'ChangedExternally' | null =
   line({ kind: 'Applied', at_ms: BigInt(+new Date(y, 11, 1)) }, fs, account)
 
 describe('facts', () => {
+  it('copyable_is_every_other_account_with_keys', () => {
+    const [mine, theirs] = [applied(2026), line({ kind: 'SetUp' }, null, 2)]
+    const not = line({ kind: 'NotSetUp' }, null, 3)
+    expect(copyable([mine, theirs, not], 1)).toEqual([theirs])
+    expect(copyable([mine, theirs, not], 3)).toEqual([mine, theirs])
+  })
+
   it('line_status', () => {
     expect(lineStatus(null).text).toBe('Not set up')
     expect(lineStatus(line({ kind: 'NotSetUp' })).text).toBe('Not set up')

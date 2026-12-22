@@ -67,6 +67,8 @@ code { font: 12px/1.5 ui-monospace, Consolas, monospace; color: var(--muted); ov
 /* The whole card is the target of its one button; the profile menu sits above it. */
 .answer { position: relative; }
 .answer button.go { padding: 6px 0 0; border: 0; background: none; font: inherit; font-weight: 600; cursor: pointer; }
+.answer.same { flex-direction: row; align-items: center; gap: var(--s4); padding: 16px 20px; } .answer.same .muted { font-size: var(--t-m); }
+.answer.same button.go { flex: none; margin: 0; padding: 0; white-space: nowrap; }
 .answer button.go::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .answer .with { position: relative; z-index: 1; width: 100%; } .answer .with .dropdown { width: 100%; }
 div.answer:hover { background: var(--raise); border-color: var(--hover-line); }

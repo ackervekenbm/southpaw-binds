@@ -55,6 +55,8 @@ export const previewApply = () => (preview ? mock.previewApply() : invoke<Previe
 export const apply = (token: string) => (preview ? mock.apply() : invoke<Applied>('apply', { token }))
 export const restart = (start: Start, profile: string | null) =>
   preview ? mock.chooseStart(start) : invoke<IntentResult>('restart', { start, profile })
+/** Gives the open account the keys account `from` has in this app. */
+export const copyKeys = (from: number) => (preview ? mock.copyKeys() : invoke<IntentResult>('copy_keys', { from }))
 export const whichFileStart = () => (preview ? Promise.resolve() : invoke<void>('which_file_start'))
 export const whichFileFinish = () => (preview ? mock.whichFileFinish() : invoke<WhichFileDone>('which_file_finish'))
 export const listBackups = () => (preview ? mock.listBackups() : invoke<BackupView[]>('list_backups'))
