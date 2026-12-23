@@ -229,10 +229,12 @@ are skipped).
   the `windows` job does, fails if `dumpbin /dependents` shows `vcruntime140`
   or `WebView2Loader.dll` (both must be linked statically: the release is one
   exe), copies it to `SouthpawBinds-<version>-portable.exe` and writes `<exe>.sha256` (`<hex>  <name>`).
-- Every run uploads both as the artifact `southpaw-binds-portable`; a manual
+- It also writes `THIRD-PARTY-LICENSES.txt` (`scripts/third-party.mjs`: the licences of the crates and npm
+  packages built into the exe; a new npm package in the UI goes on its list).
+- Every run uploads them as the artifact `southpaw-binds-portable`; a manual
   run (`workflow_dispatch`) stops there. On a `v*` tag, job `release`
   (`needs: build`, Ubuntu, the only job with `contents: write`) downloads the
-  artifact and creates a **draft** release with both files; `build` fails if
+  artifact and creates a **draft** release with them, under short notes for players that the workflow holds; `build` fails if
   the tag isn't `v<version>`.
 - Process: bump the version in `app/src-tauri/tauri.conf.json`, both
   `Cargo.toml`s (then `cargo build` updates `Cargo.lock`) and

@@ -24,7 +24,7 @@ of lost. Because it only edits the game's settings, there's no remapping softwar
 running while you play: typing works as normal and there's nothing for anti-cheat
 to look at.
 
-> **Status.** Counter-Strike 2 and Hell Let Loose, on Windows. A desktop app with a visual editor; first release coming.
+> **Status.** Counter-Strike 2 and Hell Let Loose, on Windows. A desktop app with a visual editor.
 
 ## Highlights
 
@@ -62,8 +62,8 @@ More: [choosing your keys](docs/screenshots/setup.png),
 ## Get it
 
 Download `SouthpawBinds-<version>-portable.exe` from
-[GitHub Releases](https://github.com/ackervekenbm/southpaw-binds/releases) once
-the first release is published, and run it. There's no installer: it's one exe
+[GitHub Releases](https://github.com/ackervekenbm/southpaw-binds/releases)
+and run it. There's no installer: it's one exe
 you can keep anywhere.
 
 - It needs the Microsoft Edge WebView2 Runtime. Windows 10 and 11 already have
@@ -72,11 +72,12 @@ you can keep anywhere.
   it. Choose **More info**, then **Run anyway**.
 - **Settings** shows which version you have. Every build has its own: `0.1.0` is a release,
   `0.1.0-ci.412` an automatic test build.
-- Each release lists a `.sha256` checksum next to the exe.
+- Each release lists a `.sha256` checksum next to the exe, and the licences of the
+  open-source packages it is built with.
 
 ## Where your data lives
 
-Everything stays in `%APPDATA%\Southpaw Binds\` on your PC:
+Everything stays on your PC, in `%APPDATA%\Southpaw Binds\`:
 
 - `backups\`: a copy of the game's files from before every apply;
 - `games\`: per game, the last apply and, per Steam account (Hell Let Loose has none), the
@@ -86,6 +87,9 @@ Everything stays in `%APPDATA%\Southpaw Binds\` on your PC:
 - `covers\`: the pictures you picked for games yourself;
 - `app.json`: your keyboard type (ISO or ANSI), your default profile, the Steam
   folder if you had to show it, and whether you've been through the welcome.
+
+What only changes how the app looks (the theme, the keyboard's size, how Games is
+sorted) is kept by its window, in `%LOCALAPPDATA%\com.ackervekenbm.southpaw-binds\`.
 
 Nothing is sent anywhere.
 
