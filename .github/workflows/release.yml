@@ -81,6 +81,8 @@ jobs:
           # sha256sum format (LF, no BOM), so `sha256sum -c` reads it.
           [IO.File]::WriteAllText("$PWD\dist\$exe.sha256", "$hash  $exe`n")
           Get-Content "dist\$exe.sha256"
+          node scripts/third-party.mjs dist\THIRD-PARTY-LICENSES.txt
+          if ($LASTEXITCODE) { throw 'collecting the licences failed' }
           "exe=$exe" >> $env:GITHUB_OUTPUT
 
       - name: Upload artifact
@@ -109,6 +111,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EXE: ${{ needs.build.outputs.exe }}
+        # The generated list of changes comes after these notes.
         run: |
+          cat >notes.md <<END
+          Your games' controls, moved to the right side of the keyboard, for playing with the mouse in your left hand.
+
+          ## Get started
+
+          1. Download \`$EXE\` below and run it. There's nothing to install; it needs Windows 10 or 11.
+          2. Windows may warn you, because the exe isn't signed: choose **More info**, then **Run anyway**.
+          3. Pick your keyboard, open a game, look your keys over, then **Preview & Apply**. Close the game first.
+
+          Every apply makes a backup first, and **Backups** on the game's page puts it back. Which games work, and answers to common questions: [README](https://github.com/$GITHUB_REPOSITORY#readme). Something wrong? [Tell us](https://github.com/$GITHUB_REPOSITORY/issues/new).
+          END
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
-            --title "Southpaw Binds $GITHUB_REF_NAME" --generate-notes "dist/$EXE" "dist/$EXE.sha256"
+            --title "Southpaw Binds $GITHUB_REF_NAME" --notes-file notes.md --generate-notes \
+            "dist/$EXE" "dist/$EXE.sha256" dist/THIRD-PARTY-LICENSES.txt
