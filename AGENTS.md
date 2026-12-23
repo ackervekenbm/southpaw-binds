@@ -204,7 +204,7 @@ are skipped).
     `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked --
     -D warnings`, `cargo test --workspace --locked`;
   - job `windows`: `cargo test --locked`, `npm ci && npm run build` in
-    `app/ui`, the CLI release build (artifact `southpaw-windows-<version>`), then the app
+    `app/ui`, the CLI release build (artifact `southpaw-cli-windows-<version>`), then the app
     release build (`cargo build -p southpaw-app --release --locked --features
     custom-protocol`, artifact `southpaw-app-windows-<version>`, holding `SouthpawBinds-<version>.exe`). A `dumpbin /dependents`
     step fails the job if the exe imports `vcruntime140` (the VC runtime must be
