@@ -17,6 +17,8 @@ pub enum SafetyError {
     Guard(#[from] GuardError),
     #[error("{0} changed since it was read; aborting")]
     ChangedSinceRead(PathBuf),
+    #[error("{0} is read-only, so it was left as it is. Turn off Read-only in the file's properties, then try again")]
+    ReadOnly(PathBuf),
     #[error("verification failed: {0}")]
     VerifyFailed(String),
     #[error("no such backup: {0}")]

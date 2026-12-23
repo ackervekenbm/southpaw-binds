@@ -614,8 +614,11 @@ fn keep_base(
             .flatten(),
         Some(false) => Some(target.to_path_buf()),
     };
-    // A source that can't be read (a missing keys file) leaves the stored snapshot, if any.
-    if let Some(bytes) = source.and_then(|src| std::fs::read(src).ok()) {
+    // A source that can't be used (a missing or damaged keys file) leaves the stored snapshot, if any.
+    if let Some(bytes) = source
+        .and_then(|src| std::fs::read(src).ok())
+        .filter(|b| games::parse_user_file(e, b.clone()).is_ok())
+    {
         store::save_keep_base(&snap, &bytes).map_err(|x| {
             format!(
                 "cannot keep a copy of your bindings in {}: {x}",
@@ -968,18 +971,23 @@ impl AppCore {
         let set_aside = saved.as_ref().is_some_and(|o| {
             o.start == Start::Keep && !o.ops.is_empty() && store::saved_version(&path) == Some(1)
         });
-        // A missing file still opens on the defaults, so its backups stay reachable; preview and
-        // apply refuse, since they read it.
-        let missing = (!target.exists()).then(|| {
-            let n = &def.name;
-            let whose = if steam { " for this account" } else { "" };
-            format!("The {n} keys file{whose} is missing ({}). Restore a backup, or start {n} once to recreate it.", target.display())
-        });
+        // A missing or damaged file still opens on the defaults, so its backups stay reachable;
+        // preview and apply refuse, since they read it.
+        let n = &def.name;
+        let whose = if steam { " for this account" } else { "" };
+        let (current, unusable) = if !target.exists() {
+            (None, Some(format!("The {n} keys file{whose} is missing ({}). Restore a backup, or start {n} once to recreate it.", target.display())))
+        } else {
+            match games::current(&e, &target) {
+                Ok(b) => (Some(b), None),
+                Err(x) => (None, Some(format!("The {n} keys file{whose} can't be read ({}): {x:#}. Restore a backup, or change a key in {n} so it writes the file again.", target.display()))),
+            }
+        };
         // Revert detection is a courtesy: no error in it may keep the editor from opening.
         let (fs, notice) = match (state_notice, file_state(&e)) {
             (Some(n), _) => (None, Some(n)),
-            // Nothing to compare: the missing file is the news.
-            _ if missing.is_some() => (None, None),
+            // Nothing to compare: the missing or damaged file is the news.
+            _ if unusable.is_some() => (None, None),
             (None, Ok(fs)) => (fs, None),
             (None, Err(x)) => (
                 None,
@@ -1020,14 +1028,13 @@ impl AppCore {
             file_role: role(&e, &target),
             file_confirmed,
             applied,
-            current: if target.exists() {
-                games::current(&e, &target).map_err(msg)?
-            } else {
-                games::defaults(&e).map_err(msg)?
+            current: match current {
+                Some(b) => b,
+                None => games::defaults(&e).map_err(msg)?,
             },
             defaults: games::defaults(&e).map_err(msg)?,
             file_state: fs,
-            notice: join(missing, join(notice, profile_notice)),
+            notice: join(unusable, join(notice, profile_notice)),
             env: e,
             path,
             session: None,
@@ -2876,6 +2883,43 @@ mod tests {
         let hll = &h.games[1];
         assert!(hll.name == "Hell Let Loose" && hll.missing.is_none() && hll.error.is_none());
         assert_eq!(hll.lines.iter().map(|l| l.account).collect::<Vec<_>>(), [0]);
+    }
+
+    #[test]
+    fn damaged_keys_file_opens_and_restores() {
+        for text in ["", "\"config\"\n{\n\t\"bindings\"\n\t{\n\t\t\"W\""] {
+            let e = Env::new();
+            let original = read(&e.primary());
+            let mut c = core(&e);
+            c.guard = no_game;
+            c.open("cs2".into(), 42).unwrap();
+            c.start(Start::Fresh, None).unwrap();
+            let token = c.preview().unwrap().token;
+            c.apply(token).unwrap();
+            e.w(&e.primary(), text);
+
+            let v = ready(c.open("cs2".into(), 42).unwrap());
+            assert!(v.notice.unwrap().contains("can't be read"));
+            assert!(v.file_state.is_none());
+            assert!(c.preview().is_err());
+            assert_eq!(read(&e.primary()), text);
+            let id = c.list_backups().unwrap()[0].id.clone();
+            assert!(c.restore_backup(id).unwrap().view.is_some());
+            assert_eq!(read(&e.primary()), original);
+        }
+    }
+
+    /// Before the first apply the snapshot is taken again on every open.
+    #[test]
+    fn damaged_keys_file_leaves_the_snapshot() {
+        let e = Env::new();
+        let original = read(&e.primary());
+        let mut c = core(&e);
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::AsIs, None).unwrap();
+        e.w(&e.primary(), "");
+        ready(c.open("cs2".into(), 42).unwrap());
+        assert_eq!(read(&keep_base(&e)), original);
     }
 
     #[test]
