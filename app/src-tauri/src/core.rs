@@ -2851,7 +2851,7 @@ mod tests {
         assert!(h.first_launch);
         assert_eq!(h.keyboard, Layout::Iso);
         assert!(h.default_profile.default && h.default_profile.builtin);
-        assert_eq!(h.games.len(), 2);
+        assert_eq!(h.games.len(), southpaw_binds::games().len());
         let g = &h.games[0];
         assert!(g.id == "cs2" && g.name == "Counter-Strike 2" && g.missing.is_none());
         assert_eq!(g.lines.iter().map(|l| l.account).collect::<Vec<_>>(), [42]);
@@ -2862,7 +2862,7 @@ mod tests {
     }
 
     #[test]
-    fn home_lists_both_games() {
+    fn home_lists_every_game() {
         let e = Env::new();
         let h = core(&e).home().unwrap();
         let ids: Vec<_> = h
@@ -2870,7 +2870,7 @@ mod tests {
             .iter()
             .map(|g| (g.id.as_str(), g.accounts))
             .collect();
-        assert_eq!(ids, [("cs2", true), ("hll", false)]);
+        assert_eq!(ids, [("cs2", true), ("hll", false), ("rv", false)]);
         let (cs2, hll) = (&h.games[0], &h.games[1]);
         assert!(cs2.missing.is_none() && cs2.error.is_none());
         assert_eq!(
@@ -2980,6 +2980,27 @@ mod tests {
             .unwrap()
             .last_applies
             .contains_key(&0));
+    }
+
+    #[test]
+    fn rv_new_keys_are_applied_and_read_back() {
+        let e = Env::new();
+        assert!(core(&e).home().unwrap().games[2].missing.is_some());
+        e.rv();
+        let g = &core(&e).home().unwrap().games[2];
+        assert!(g.missing.is_none() && g.error.is_none() && g.lines.len() == 1);
+        let mut c = core(&e);
+        c.guard = no_game;
+        c.open("rv".into(), 0).unwrap();
+        c.start(Start::Fresh, None).unwrap();
+        let p = c.preview().unwrap();
+        assert_eq!(PathBuf::from(&p.files[0].path), e.rv_file());
+        assert!(!p.warnings.iter().any(|w| w.blocking));
+        c.apply(p.token).unwrap();
+        let v = ready(core(&e).open("rv".into(), 0).unwrap());
+        assert_eq!(v.file_state.unwrap().kind, FileState::Ok);
+        let on = |key: &str, cmd: &str| v.keys.iter().any(|k| k.key == key && k.command == cmd);
+        assert!(on("KeyO", "MoveForward") && on("KeyO", "VehicleThrottleUp"));
     }
 
     #[test]

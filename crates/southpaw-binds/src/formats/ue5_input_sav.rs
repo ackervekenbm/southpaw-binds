@@ -1,9 +1,10 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! Unreal Engine 5's own key settings, `EnhancedInputUserSettings.sav`: a binary save holding a
-//! key profile with one row per key the player changed.
+//! Unreal Engine 5's own key settings, `EnhancedInputUserSettings.sav`: a binary save holding
+//! key profiles, each with one row per key the player changed. Only the active one is used.
 //!
+//! A profile is its class, its object name, the number of rows (`u32`), the rows and its name.
 //! A row is four strings (mapping name, key, and the two halves of a device id) and six bytes.
 //! A string is its length with the closing zero (`i32`), the text and that zero.
 
@@ -28,7 +29,7 @@ struct Row {
 #[derive(Debug, Clone)]
 pub struct UeSav {
     bytes: Vec<u8>,
-    /// Where the number of rows is; the rows follow it.
+    /// Where the active profile's number of rows is; the rows follow it.
     count_at: usize,
     rows: Vec<Row>,
 }
@@ -61,48 +62,86 @@ fn read_string(b: &[u8], at: usize) -> Result<(String, usize), FormatError> {
     Ok((text.into(), end))
 }
 
+fn read_u32(b: &[u8], at: usize) -> Result<u32, FormatError> {
+    let n = b.get(at..).and_then(|b| b.first_chunk());
+    let n = n.ok_or(FormatError::Syntax {
+        offset: at,
+        msg: "expected a number".into(),
+    })?;
+    Ok(u32::from_le_bytes(*n))
+}
+
+fn find(b: &[u8], what: &[u8]) -> Option<usize> {
+    b.windows(what.len()).position(|w| w == what)
+}
+
+/// The name of the profile the game uses, from the settings before the profiles.
+fn active_profile(b: &[u8]) -> Result<String, FormatError> {
+    let mut name = string("CurrentProfileIdentifierString");
+    name.extend(string("StrProperty"));
+    let at = find(b, &name).ok_or_else(|| {
+        FormatError::InvalidValue("the file doesn't say which key profile is active".into())
+    })?;
+    // Between the type and the value: an index and a size (`i32`), and a flag byte.
+    Ok(read_string(b, at + name.len() + 9)?.0)
+}
+
+/// The rows after the count at `count_at`, and where they end.
+fn read_rows(bytes: &[u8], count_at: usize) -> Result<(Vec<Row>, usize), FormatError> {
+    let (mut rows, mut at) = (vec![], count_at + 4);
+    for _ in 0..read_u32(bytes, count_at)? {
+        let start = at;
+        let (name, key_start) = read_string(bytes, at)?;
+        let (key, key_end) = read_string(bytes, key_start)?;
+        let (_, next) = read_string(bytes, key_end)?;
+        let (_, next) = read_string(bytes, next)?;
+        at = next + TAIL.len();
+        // Another slot or device would be a second key for the action.
+        if bytes.get(next..at) != Some(&TAIL) {
+            return Err(FormatError::Syntax {
+                offset: next,
+                msg: format!("{name} has a kind of key this app doesn't know"),
+            });
+        }
+        rows.push(Row {
+            name,
+            key,
+            key_at: key_start..key_end,
+            full: start..at,
+        });
+    }
+    Ok((rows, at))
+}
+
 impl UeSav {
     pub fn parse(bytes: Vec<u8>) -> Result<UeSav, FormatError> {
         if !bytes.starts_with(b"GVAS") {
             return Err(FormatError::InvalidValue("not an Unreal save file".into()));
         }
-        let class = string(PROFILE);
-        let mut found = (0..bytes.len()).filter(|&i| bytes[i..].starts_with(&class));
-        let at = found.next().ok_or(FormatError::NoBindingsBlock)?;
-        if found.next().is_some() {
-            return Err(FormatError::InvalidValue(
-                "the file holds more than one key profile".into(),
-            ));
-        }
-        let (_, count_at) = read_string(&bytes, at + class.len())?;
-        let count = bytes[count_at..].first_chunk().ok_or(FormatError::Syntax {
-            offset: count_at,
-            msg: "the file stops before its keys".into(),
-        })?;
-        let (mut rows, mut at) = (vec![], count_at + 4);
-        for _ in 0..u32::from_le_bytes(*count) {
-            let start = at;
-            let (name, key_start) = read_string(&bytes, at)?;
-            let (key, key_end) = read_string(&bytes, key_start)?;
-            let (_, next) = read_string(&bytes, key_end)?;
-            let (_, next) = read_string(&bytes, next)?;
-            at = next + TAIL.len();
-            // Another slot or device would be a second key for the action.
-            if bytes.get(next..at) != Some(&TAIL) {
+        let at = find(&bytes, &string(PROFILE)).ok_or(FormatError::NoBindingsBlock)?;
+        // The number of profiles is right before the first one.
+        let profiles = read_u32(&bytes, at.saturating_sub(4))?;
+        let active = active_profile(&bytes[..at])?;
+        let (mut at, mut found) = (at, None);
+        for _ in 0..profiles {
+            let (class, next) = read_string(&bytes, at)?;
+            if class != PROFILE {
                 return Err(FormatError::Syntax {
-                    offset: next,
-                    msg: format!("{name} has a kind of key this app doesn't know"),
+                    offset: at,
+                    msg: "expected a key profile".into(),
                 });
             }
-            rows.push(Row {
-                name,
-                key,
-                key_at: key_start..key_end,
-                full: start..at,
-            });
+            let (_, count_at) = read_string(&bytes, next)?;
+            let (rows, next) = read_rows(&bytes, count_at)?;
+            let (id, next) = read_string(&bytes, next)?;
+            at = next;
+            if id == active {
+                found = Some((count_at, rows));
+            }
         }
-        // The profile's name follows, so a misread row can't go unnoticed.
-        read_string(&bytes, at)?;
+        let (count_at, rows) = found.ok_or_else(|| {
+            FormatError::InvalidValue(format!("the active key profile, {active}, isn't there"))
+        })?;
         Ok(UeSav {
             bytes,
             count_at,
@@ -167,7 +206,7 @@ impl UeSav {
         Ok(())
     }
 
-    /// Everything but the number of rows and the rows this app owns, for checking that a write
+    /// Everything but the active profile's number of rows and the rows this app owns, for checking that a write
     /// left it alone.
     pub fn outside_bindings(&self, g: &GameDef) -> Vec<u8> {
         let mut out = self.bytes[..self.count_at].to_vec();
@@ -276,6 +315,29 @@ mod tests {
     }
 
     #[test]
+    fn only_the_active_profile_is_used() {
+        const RESET: &[u8] = include_bytes!("../../tests/fixtures/rv_after_reset.sav");
+        let (g, mut f) = (g(), UeSav::parse(RESET.into()).unwrap());
+        let defaults = f.read(&g);
+        assert_eq!(
+            defaults,
+            g.inline_defaults().unwrap(),
+            "no rows: all defaults"
+        );
+        let mut b = defaults.clone();
+        b.remove("foot", &k("KeyW"));
+        b.insert("foot", k("KeyO"), "MoveForward".into());
+        f.write(&g, &b).unwrap();
+        assert_eq!(f.read(&g), b);
+        // The new row is in controller1, the second of the five profiles.
+        let at = |s: &str| find(f.bytes(), &string(s)).unwrap();
+        let row = at("MoveForward");
+        assert!(at("EnhancedPlayerMappableKeyProfile_1") < row);
+        assert!(row < at("EnhancedPlayerMappableKeyProfile_2"));
+        assert_eq!(f.bytes().len(), RESET.len() + f.rows[0].full.len());
+    }
+
+    #[test]
     fn damaged_or_unknown_files_are_refused() {
         assert!(UeSav::parse(b"config".into()).is_err());
         assert!(UeSav::parse(b"GVAS".into()).is_err());
@@ -287,9 +349,7 @@ mod tests {
         for count in [23, 25, u32::MAX] {
             let mut b = FILE.to_vec();
             b[f.count_at..f.count_at + 4].copy_from_slice(&count.to_le_bytes());
-            // One row less leaves a row where the profile's name should be; the write check
-            // (`outside_bindings`) sees that, the parser can't.
-            assert!(UeSav::parse(b).is_err() || count == 23, "{count}");
+            assert!(UeSav::parse(b).is_err(), "{count}");
         }
         let mut b = FILE.to_vec();
         b[f.rows[0].full.end - 1] = 1;
