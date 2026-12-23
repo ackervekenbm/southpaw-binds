@@ -214,24 +214,26 @@ pub fn which_file_finish(e: &GameEnv) -> Result<WhichFileResult> {
     })
 }
 
-/// The game's own default bindings, from its defaults file.
+/// The game's own default bindings, from its definition or its defaults file.
 pub fn defaults(e: &GameEnv) -> Result<BindingSet> {
-    Ok(defaults_doc(e)?.read(&e.game))
+    match e.game.inline_defaults() {
+        Some(b) => Ok(b),
+        None => Ok(defaults_doc(e)?.read(&e.game)),
+    }
 }
 
 fn defaults_doc(e: &GameEnv) -> Result<Doc> {
-    let text = match &e.game.defaults {
+    let bytes = match &e.game.defaults {
         Defaults::File { file: tpl } => {
             let p = resolve(tpl, &e.ctx)?;
-            std::fs::read_to_string(&p)
-                .with_context(|| format!("cannot read defaults {}", p.display()))?
+            std::fs::read(&p).with_context(|| format!("cannot read defaults {}", p.display()))?
         }
         Defaults::Embedded { embedded } => crate::embedded(embedded)
             .with_context(|| format!("no embedded defaults named {embedded}"))?
-            .to_string(),
+            .into(),
         Defaults::Inline(_) => bail!("game definition has no defaults file"),
     };
-    Ok(Doc::parse(&e.game.format, text)?)
+    Ok(Doc::parse(&e.game.format, bytes)?)
 }
 
 /// How the file this account last applied to compares with that apply (spec 8.2), and how many
@@ -263,15 +265,14 @@ pub fn file_state(e: &GameEnv) -> Result<Option<(FileState, usize)>> {
 
 /// The bindings currently in `file`.
 pub fn current(e: &GameEnv, file: &Path) -> Result<BindingSet> {
-    let text =
-        std::fs::read_to_string(file).with_context(|| format!("cannot read {}", file.display()))?;
-    Ok(parse_user_file(e, text)?.read(&e.game))
+    let bytes = std::fs::read(file).with_context(|| format!("cannot read {}", file.display()))?;
+    Ok(parse_user_file(e, bytes)?.read(&e.game))
 }
 
 /// Parses a user bindings file. An empty one (a never-customised account) means the game's
 /// defaults, so its block is filled with them and is written out in full, as CS2 writes it.
-pub fn parse_user_file(e: &GameEnv, text: String) -> Result<Doc> {
-    let mut v = Doc::parse(&e.game.format, text)?;
+pub fn parse_user_file(e: &GameEnv, bytes: Vec<u8>) -> Result<Doc> {
+    let mut v = Doc::parse(&e.game.format, bytes)?;
     fill_missing(e, &mut v)?;
     Ok(v)
 }

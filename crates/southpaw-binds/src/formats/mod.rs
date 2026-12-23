@@ -1,6 +1,7 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+pub mod changes;
 pub mod kv1;
 pub mod source2_vcfg;
 pub mod ue4_ini;
@@ -27,10 +28,14 @@ pub enum Doc {
 }
 
 impl Doc {
-    pub fn parse(format: &str, text: String) -> Result<Doc, FormatError> {
+    pub fn parse(format: &str, bytes: impl Into<Vec<u8>>) -> Result<Doc, FormatError> {
+        let text = || {
+            String::from_utf8(bytes.into())
+                .map_err(|_| FormatError::InvalidValue("the file is not UTF-8 text".into()))
+        };
         match format {
-            "source2_vcfg" => Ok(Doc::Vcfg(source2_vcfg::Vcfg::parse(text)?)),
-            "ue4_ini" => Ok(Doc::UeIni(ue4_ini::UeIni::parse(text)?)),
+            "source2_vcfg" => Ok(Doc::Vcfg(source2_vcfg::Vcfg::parse(text()?)?)),
+            "ue4_ini" => Ok(Doc::UeIni(ue4_ini::UeIni::parse(text()?)?)),
             other => Err(FormatError::InvalidValue(format!(
                 "unknown file format {other}"
             ))),
@@ -51,17 +56,27 @@ impl Doc {
         }
     }
 
-    pub fn text(&self) -> &str {
+    /// The whole file, as it would be written.
+    pub fn bytes(&self) -> &[u8] {
         match self {
-            Doc::Vcfg(v) => v.text(),
-            Doc::UeIni(u) => u.text(),
+            Doc::Vcfg(v) => v.text().as_bytes(),
+            Doc::UeIni(u) => u.text().as_bytes(),
         }
     }
 
-    pub fn outside_bindings(&self, g: &GameDef) -> String {
+    pub fn outside_bindings(&self, g: &GameDef) -> Vec<u8> {
         match self {
-            Doc::Vcfg(v) => v.outside_bindings(),
-            Doc::UeIni(u) => u.outside_bindings(g),
+            Doc::Vcfg(v) => v.outside_bindings().into_bytes(),
+            Doc::UeIni(u) => u.outside_bindings(g).into_bytes(),
+        }
+    }
+
+    /// Two actions on one key in one context, which `read` can't show both, as a message for
+    /// the player. A CS2 key holds one command, so there it can't happen.
+    pub fn clash(&self, g: &GameDef) -> Option<String> {
+        match self {
+            Doc::Vcfg(_) => None,
+            Doc::UeIni(u) => u.clash(g),
         }
     }
 
@@ -110,7 +125,8 @@ mod tests {
         let d = Doc::parse("source2_vcfg", t.clone()).unwrap();
         let v = source2_vcfg::Vcfg::parse(t).unwrap();
         assert_eq!(d.read(&g), source2_vcfg::read_bindings(&v, &g));
-        assert!(Doc::parse("nope", String::new()).is_err());
+        assert!(Doc::parse("nope", "").is_err());
+        assert!(Doc::parse("ue4_ini", [0xff, 0xfe]).is_err());
     }
 
     #[test]
@@ -120,6 +136,6 @@ mod tests {
         let mut d = Doc::parse("ue4_ini", fx("hll_no_axes.ini")).unwrap();
         assert_eq!(d.missing(), vec!["AxisMappings".to_string()]);
         d.fill_missing(&g, &defaults).unwrap();
-        assert_eq!(d.text(), defaults.text());
+        assert_eq!(d.bytes(), defaults.bytes());
     }
 }
