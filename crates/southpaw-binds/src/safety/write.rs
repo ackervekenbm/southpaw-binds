@@ -36,6 +36,10 @@ pub fn atomic_write(path: &Path, bytes: &[u8], expected_sha: &str) -> Result<(),
     if current != expected_sha {
         return Err(SafetyError::ChangedSinceRead(path.to_path_buf()));
     }
+    // Some players lock their config on purpose; Windows would only say "Access is denied".
+    if std::fs::metadata(path).is_ok_and(|m| m.permissions().readonly()) {
+        return Err(SafetyError::ReadOnly(path.to_path_buf()));
+    }
     let dir = match path.parent() {
         Some(d) if !d.as_os_str().is_empty() => d,
         _ => Path::new("."),
@@ -50,6 +54,22 @@ pub fn atomic_write(path: &Path, bytes: &[u8], expected_sha: &str) -> Result<(),
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[allow(clippy::permissions_set_readonly_false)] // a temp file, made writable for the cleanup
+    fn read_only_file_is_refused_by_name() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("f");
+        std::fs::write(&p, "old").unwrap();
+        let sha = sha256_file(&p).unwrap();
+        let mut perms = std::fs::metadata(&p).unwrap().permissions();
+        perms.set_readonly(true);
+        std::fs::set_permissions(&p, perms.clone()).unwrap();
+        let e = atomic_write(&p, b"new", &sha).unwrap_err().to_string();
+        assert!(e.contains("read-only") && e.contains(&p.display().to_string()));
+        assert_eq!(std::fs::read(&p).unwrap(), b"old");
+        perms.set_readonly(false);
+        std::fs::set_permissions(&p, perms).unwrap();
+    }
     #[test]
     fn atomic_write_replaces_and_checks_sha() {
         let d = tempfile::tempdir().unwrap();

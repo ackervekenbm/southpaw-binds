@@ -139,7 +139,8 @@ impl UeIni {
         let (mut header, mut maps, mut inside, mut at) = (None, vec![], false, 0);
         for raw in self.text.split_inclusive('\n') {
             let content = raw.trim_end_matches('\n').trim_end_matches('\r');
-            let trimmed = content.trim();
+            // Some editors save a byte-order mark in front of the first line.
+            let trimmed = content.trim_start_matches('\u{feff}').trim();
             if trimmed.starts_with('[') {
                 inside = trimmed == SECTION && header.is_none();
                 if inside {
@@ -405,6 +406,13 @@ K = "KeyK"
     }
     fn ini(name: &str) -> UeIni {
         UeIni::parse(fx(name)).unwrap()
+    }
+    #[test]
+    fn byte_order_mark_does_not_hide_the_keys() {
+        let plain = ini("hll_right_hand.ini");
+        let marked = UeIni::parse(format!("\u{feff}{}", plain.text().trim_start())).unwrap();
+        assert!(marked.scan().0.is_some());
+        assert_eq!(marked.scan().1.len(), plain.scan().1.len());
     }
     /// Keys of a command, sorted.
     fn keys_of(b: &BindingSet, cmd: &str) -> Vec<BindKey> {
