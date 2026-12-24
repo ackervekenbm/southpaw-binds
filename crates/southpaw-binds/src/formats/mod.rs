@@ -5,6 +5,7 @@ pub mod changes;
 pub mod kv1;
 pub mod source2_vcfg;
 pub mod ue4_ini;
+pub mod ue5_input_sav;
 
 use crate::game::GameDef;
 use crate::model::BindingSet;
@@ -25,12 +26,17 @@ pub enum FormatError {
 pub enum Doc {
     Vcfg(source2_vcfg::Vcfg),
     UeIni(ue4_ini::UeIni),
+    UeSav(ue5_input_sav::UeSav),
 }
 
 impl Doc {
     pub fn parse(format: &str, bytes: impl Into<Vec<u8>>) -> Result<Doc, FormatError> {
+        let bytes = bytes.into();
+        if format == "ue5_input_sav" {
+            return Ok(Doc::UeSav(ue5_input_sav::UeSav::parse(bytes)?));
+        }
         let text = || {
-            String::from_utf8(bytes.into())
+            String::from_utf8(bytes)
                 .map_err(|_| FormatError::InvalidValue("the file is not UTF-8 text".into()))
         };
         match format {
@@ -46,6 +52,7 @@ impl Doc {
         match self {
             Doc::Vcfg(v) => source2_vcfg::read_bindings(v, g),
             Doc::UeIni(u) => u.read(g),
+            Doc::UeSav(u) => u.read(g),
         }
     }
 
@@ -53,6 +60,7 @@ impl Doc {
         match self {
             Doc::Vcfg(v) => source2_vcfg::write_bindings(v, g, desired),
             Doc::UeIni(u) => u.write(g, desired),
+            Doc::UeSav(u) => u.write(g, desired),
         }
     }
 
@@ -61,6 +69,7 @@ impl Doc {
         match self {
             Doc::Vcfg(v) => v.text().as_bytes(),
             Doc::UeIni(u) => u.text().as_bytes(),
+            Doc::UeSav(u) => u.bytes(),
         }
     }
 
@@ -68,6 +77,7 @@ impl Doc {
         match self {
             Doc::Vcfg(v) => v.outside_bindings().into_bytes(),
             Doc::UeIni(u) => u.outside_bindings(g).into_bytes(),
+            Doc::UeSav(u) => u.outside_bindings(g),
         }
     }
 
@@ -77,6 +87,7 @@ impl Doc {
         match self {
             Doc::Vcfg(_) => None,
             Doc::UeIni(u) => u.clash(g),
+            Doc::UeSav(u) => u.clash(g),
         }
     }
 
@@ -87,6 +98,8 @@ impl Doc {
             Doc::Vcfg(v) if v.was_empty() => vec!["bindings".into()],
             Doc::Vcfg(_) => vec![],
             Doc::UeIni(u) => u.missing(),
+            // Keys it leaves out are normal: they are the defaults.
+            Doc::UeSav(_) => vec![],
         }
     }
 

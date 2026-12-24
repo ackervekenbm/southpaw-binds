@@ -11,6 +11,8 @@ const DEFAULTS: &str = include_str!("../tests/fixtures/user_keys_default.vcfg");
 const AUTHOR: &str = include_str!("../tests/fixtures/cs2_user_keys_author.vcfg");
 const HLL_AUTHOR: &str = include_str!("../tests/fixtures/hll_right_hand.ini");
 
+const RV_RESET: &[u8] = include_bytes!("../tests/fixtures/rv_after_reset.sav");
+
 pub struct Env {
     pub root: tempfile::TempDir,
     pub data: tempfile::TempDir,
@@ -80,6 +82,22 @@ impl Env {
     /// HLL installed, with a right-handed Input.ini.
     pub fn hll(&self) {
         self.w(&self.hll_file(), HLL_AUTHOR);
+    }
+    /// RV There Yet?'s key file in the fake local app data folder.
+    pub fn rv_file(&self) -> PathBuf {
+        self.local_appdata()
+            .join("Ride/Saved/SaveGames/EnhancedInputUserSettings.sav")
+    }
+    /// RV There Yet? installed through Steam, with its keys just reset.
+    pub fn rv(&self) {
+        let apps = self.root.path().join("steamapps");
+        self.w(
+            &apps.join("appmanifest_3949040.acf"),
+            "\"AppState\" { \"installdir\" \"Ride\" }",
+        );
+        std::fs::create_dir_all(apps.join("common/Ride")).unwrap();
+        std::fs::create_dir_all(self.rv_file().parent().unwrap()).unwrap();
+        std::fs::write(self.rv_file(), RV_RESET).unwrap();
     }
     pub fn w(&self, p: &Path, s: &str) {
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
