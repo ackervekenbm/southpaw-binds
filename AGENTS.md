@@ -15,6 +15,7 @@ One Cargo workspace; plain `cargo` commands cover only the core crate, which nev
 |---|---|
 | `crates/southpaw-binds/` | The core library and the `southpaw` CLI |
 | `definitions/` | Embedded profile presets and game definitions |
+| `docs/games/` | Verified facts per game (file locations, sync behaviour, quirks) |
 | `app/src-tauri/` | `southpaw-app`: the thin Tauri 2 shell. All logic stays in Rust |
 | `app/ui/` | The UI: Svelte 5 + TypeScript + Vite. It only renders and sends intents |
 
@@ -24,6 +25,7 @@ One Cargo workspace; plain `cargo` commands cover only the core crate, which nev
 cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   # core crate only
 (cd app/ui && npm run check && npm test && npm run build)                      # UI changes
 ```
+
 Also run the tests on Windows (the CI `windows` job, or [locally](docs/agents/windows-builds.md)).
 
 ## Always
@@ -35,7 +37,8 @@ Also run the tests on Windows (the CI `windows` job, or [locally](docs/agents/wi
 - **Real game files:** tests never touch a real Steam install or data folder, and
   anything that writes to a real install runs only with the owner present and the
   game closed. No Steam account ids, persona names or personal paths in the repo.
-- Every tracked source file carries the [copyright header](docs/agents/build-and-release.md#copyright-headers).
+- Every tracked `.rs`, `.mjs`, `.ts`, `.svelte` and `.css` file carries the
+  [copyright header](docs/agents/build-and-release.md#copyright-headers); `cargo test` checks it.
 
 ## Read before you work on
 
