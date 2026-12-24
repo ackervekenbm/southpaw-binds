@@ -18,7 +18,7 @@ Fixes #
   - [ ] `docs/games/` updated with anything newly verified
 - [ ] 📖 Docs updated, or not affected
   - [ ] README
-  - [ ] AGENTS.md
+  - [ ] AGENTS.md files and `docs/agents/`
 - [ ] 🎨 Visuals up to date
   - [ ] Banner
   - [ ] Screenshots of changed screens
