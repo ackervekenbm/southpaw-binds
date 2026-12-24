@@ -4,7 +4,7 @@
 
 # Dev loop from WSL: Vite serves app/ui on localhost:5173 (hot reload), and a
 # debug Windows build of the app loads it through WSL interop. Ctrl+C stops both.
-# Needs cargo-zigbuild, a `zig` wrapper and `zig-rc` on PATH (AGENTS.md, "Desktop app").
+# Needs cargo-zigbuild, a `zig` wrapper and `zig-rc` on PATH (docs/agents/windows-builds.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
