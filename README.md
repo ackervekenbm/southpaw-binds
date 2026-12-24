@@ -193,7 +193,7 @@ while you play.
 <summary><b>The <code>southpaw</code> command line (CS2 only)</b></summary>
 
 The same core ships as a command-line tool, `southpaw.exe` (download
-`southpaw-windows-<version>` from the latest
+`southpaw-cli-windows-<version>` from the latest
 [CI run](https://github.com/ackervekenbm/southpaw-binds/actions/workflows/ci.yml?query=branch%3Amain),
 or build it below). Close CS2 first.
 
