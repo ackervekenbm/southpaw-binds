@@ -71,7 +71,7 @@
         <dt>Source</dt>
         <dd><button class="link" onclick={() => open('source')}>ackervekenbm/southpaw-binds</button></dd>
         <dt>Feedback</dt>
-        <dd><button class="link" onclick={() => open('requests')}>Report an issue</button></dd>
+        <dd><button class="link" onclick={() => open('report')}>Report an issue</button></dd>
         <dt>Made by</dt>
         <dd><button class="link" onclick={() => open('author')}>ackervekenbm</button></dd>
         <dt>Licence</dt>

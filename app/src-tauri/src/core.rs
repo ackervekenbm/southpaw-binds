@@ -309,28 +309,42 @@ fn reveal(dir: &Path) -> Result<(), String> {
     run(cmd, "the folder")
 }
 
-/// The address of a page the UI can open, by name. Fixed addresses: nothing else from the UI
-/// reaches the browser.
-fn page_url(page: &str) -> Option<&'static str> {
-    Some(match page {
-        "source" => "https://github.com/ackervekenbm/southpaw-binds",
-        "requests" => "https://github.com/ackervekenbm/southpaw-binds/issues/new",
-        "author" => "https://github.com/ackervekenbm",
-        "licence" => "https://github.com/ackervekenbm/southpaw-binds/blob/main/LICENSE",
+const GITHUB: &str = "https://github.com/ackervekenbm";
+
+/// The address of a page the UI can open, by name. Nothing else from the UI reaches the browser.
+fn page_url(page: &str) -> Option<String> {
+    let path = match page {
+        "source" => "/southpaw-binds",
+        "requests" => "/southpaw-binds/issues/new?template=feature.yml",
+        "report" => {
+            let version = southpaw_binds::version_text().replace(' ', "%20");
+            return Some(format!(
+                "{GITHUB}/southpaw-binds/issues/new?template=bug.yml&version={version}"
+            ));
+        }
+        "author" => "",
+        "licence" => "/southpaw-binds/blob/main/LICENSE",
         _ => return None,
-    })
+    };
+    Some(format!("{GITHUB}{path}"))
 }
 
 /// Opens one of the app's pages on GitHub in the browser.
 pub fn open_page(page: &str) -> Result<(), String> {
     let url = page_url(page).ok_or_else(|| format!("unknown page {page:?}"))?;
-    let opener = if cfg!(windows) {
-        "explorer"
-    } else {
-        "xdg-open"
+    #[cfg(windows)]
+    let cmd = {
+        let mut c = std::process::Command::new("explorer");
+        // Quoted, or Explorer can trip over the `=` in the address and open a folder instead.
+        std::os::windows::process::CommandExt::raw_arg(&mut c, format!("\"{url}\""));
+        c
     };
-    let mut cmd = std::process::Command::new(opener);
-    cmd.arg(url);
+    #[cfg(not(windows))]
+    let cmd = {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(url);
+        c
+    };
     run(cmd, "the browser")
 }
 
@@ -1695,11 +1709,13 @@ mod tests {
 
     #[test]
     fn only_the_apps_own_pages_open() {
-        for page in ["source", "requests", "author", "licence"] {
+        for page in ["source", "requests", "report", "author", "licence"] {
             assert!(page_url(page)
                 .unwrap()
                 .starts_with("https://github.com/ackervekenbm"));
         }
+        let report = page_url("report").unwrap();
+        assert!(report.contains("template=bug.yml&version=") && !report.contains(' '));
         assert_eq!(page_url("https://evil.example"), None);
     }
 
