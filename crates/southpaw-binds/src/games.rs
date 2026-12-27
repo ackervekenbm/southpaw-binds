@@ -270,19 +270,21 @@ pub fn current(e: &GameEnv, file: &Path) -> Result<BindingSet> {
 }
 
 /// Parses a user bindings file. An empty one (a never-customised account) means the game's
-/// defaults, so its block is filled with them and is written out in full, as CS2 writes it.
+/// defaults, as does a key the file doesn't list, so both are filled in and written out.
 pub fn parse_user_file(e: &GameEnv, bytes: Vec<u8>) -> Result<Doc> {
     let mut v = Doc::parse(&e.game.format, bytes)?;
     fill_missing(e, &mut v)?;
     Ok(v)
 }
 
-/// Fills what the file lacks from the game's defaults (see `Doc::missing`).
+/// Fills what the file lacks from the game's defaults (see `Doc::fill_missing`). Without them a
+/// file that holds only some keys is still usable as it is; one that lacks a whole list is not.
 fn fill_missing(e: &GameEnv, v: &mut Doc) -> Result<()> {
-    if !v.missing().is_empty() {
-        v.fill_missing(&e.game, &defaults_doc(e)?)?;
+    match defaults_doc(e) {
+        Ok(d) => Ok(v.fill_missing(&e.game, &d)?),
+        Err(x) if !v.missing().is_empty() => Err(x),
+        Err(_) => Ok(()),
     }
-    Ok(())
 }
 
 pub fn plan(

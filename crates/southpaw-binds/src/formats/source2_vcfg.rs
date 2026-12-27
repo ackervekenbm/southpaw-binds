@@ -187,16 +187,33 @@ pub fn read_bindings(v: &Vcfg, g: &GameDef) -> BindingSet {
     b
 }
 
+/// The slot an entry's key name stands for; a name the game definition lacks ignores case, as CS2 does.
+fn slot(g: &GameDef, name: &str) -> BindKey {
+    match g.key_from_engine(name) {
+        BindKey::Raw(r) => BindKey::Raw(r.to_lowercase()),
+        k => k,
+    }
+}
+
+/// Adds every default whose key the file doesn't list: CS2 falls back to it, and only
+/// `<unbound>` switches it off.
+pub fn fill_missing(v: &mut Vcfg, g: &GameDef, defaults: &Vcfg) -> Result<(), FormatError> {
+    let listed: std::collections::BTreeSet<_> =
+        v.entries().iter().map(|(k, _)| slot(g, k)).collect();
+    for (k, cmd) in defaults.entries() {
+        if cmd != UNBOUND && !listed.contains(&slot(g, &k)) {
+            v.set(&k, &cmd)?;
+        }
+    }
+    Ok(())
+}
+
 /// Entries not in `desired` become `<unbound>`. A file with two entries for one slot is refused
 /// (DuplicateKey, nothing changed): `set` can only reach the first, so we can't resolve it safely.
 pub fn write_bindings(v: &mut Vcfg, g: &GameDef, desired: &BindingSet) -> Result<(), FormatError> {
     let mut seen = std::collections::BTreeSet::new();
     for (k, _) in v.entries() {
-        let slot = match g.key_from_engine(&k) {
-            BindKey::Raw(r) => BindKey::Raw(r.to_lowercase()),
-            k => k,
-        };
-        if !seen.insert(slot) {
+        if !seen.insert(slot(g, &k)) {
             return Err(FormatError::DuplicateKey(k));
         }
     }

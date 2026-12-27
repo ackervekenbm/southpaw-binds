@@ -1690,6 +1690,9 @@ mod tests {
     }
 
     /// Moves +jump from Space to F6.
+    /// What CS2 itself has on F6, a key the testkit's file doesn't list.
+    const F6_DEFAULT: &str = "save quick";
+
     fn jump_to_f6() -> Intent {
         Intent::Move {
             context: "default".into(),
@@ -1927,7 +1930,7 @@ mod tests {
         let mut c = edited(&e);
         let old = read(&saved(&e));
         let v = c.restart(Start::Keep, None).unwrap().view;
-        assert_eq!(command_on(&v, "F6"), None);
+        assert_eq!(command_on(&v, "F6").as_deref(), Some(F6_DEFAULT));
         assert!(store::load(&saved(&e)).unwrap().unwrap().ops.is_empty());
         // A second restart in the same second must not overwrite the first copy.
         c.restart(Start::Fresh, None).unwrap();
@@ -1997,12 +2000,12 @@ mod tests {
         let v = c.restart(Start::Keep, None).unwrap().view;
         // Only the edits go: the base is still the swapped snapshot, not the written file.
         assert_eq!(read(&keep_base(&e)), original);
-        assert_eq!(command_on(&v, "F6"), None);
+        assert_eq!(command_on(&v, "F6").as_deref(), Some(F6_DEFAULT));
         assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+forward"));
         let rows = c.preview().unwrap().rows;
         assert_eq!(
             rows.iter().map(|r| r.command.as_str()).collect::<Vec<_>>(),
-            ["+jump"]
+            ["+jump", F6_DEFAULT]
         );
         // A file that can't be read refuses the restart, and the edits stay.
         std::fs::remove_file(e.primary()).unwrap();
@@ -2082,7 +2085,7 @@ mod tests {
         let v = c.intent(jump_to_f6()).unwrap().view;
         assert!(v.can_undo);
         let v = c.intent(Intent::Undo).unwrap().view;
-        assert_eq!(command_on(&v, "F6"), None);
+        assert_eq!(command_on(&v, "F6").as_deref(), Some(F6_DEFAULT));
         assert!(!v.can_undo && v.can_redo);
         assert!(store::load(&saved(&e)).unwrap().unwrap().ops.is_empty());
     }
@@ -3608,7 +3611,7 @@ mod tests {
         assert_eq!(read(&keep_base(&e)), original);
         assert_eq!(v.notice, None);
         assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+forward"));
-        // Only the +jump edit, undone, differs from the file: no double swap.
+        // Only the +jump edit, undone, and what it took F6 from differ from the file: no double swap.
         assert_eq!(
             c.preview()
                 .unwrap()
@@ -3616,7 +3619,7 @@ mod tests {
                 .iter()
                 .map(|r| r.command.as_str())
                 .collect::<Vec<_>>(),
-            ["+jump"]
+            ["+jump", F6_DEFAULT]
         );
     }
 
@@ -3669,7 +3672,7 @@ mod tests {
             v.notice.as_deref(),
             Some(format!("Your earlier edits for this game were set aside (saved as {copy}): profiles now swap keys, and they no longer fit.").as_str())
         );
-        assert_eq!(command_on(&v, "F6"), None);
+        assert_eq!(command_on(&v, "F6").as_deref(), Some(F6_DEFAULT));
         // Once only.
         assert_eq!(reopen(&e).1.notice, None);
     }

@@ -32,6 +32,8 @@ block after a launch still has to be checked on a real PC.)
   `user_keys_default.vcfg` (F5 is `jpeg`, F6 is `save quick`). A key set to
   `"<unbound>"` does nothing. "Clear this key" and "reset this key to the game
   default" are therefore different actions.
+  Southpaw Binds reads a key the file leaves out as its default, and writes
+  `"<unbound>"` for one that is moved or cleared.
 
 ## Format
 
