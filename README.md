@@ -70,7 +70,7 @@ you can keep anywhere.
   it; if yours doesn't, the app says so and links the download.
 - The exe isn't signed, so Windows SmartScreen may warn the first time you run
   it. Choose **More info**, then **Run anyway**.
-- **Settings** shows which version you have. Every build has its own: `0.1.0` is a release,
+- **Settings → About** shows which version you have, with links to the source and to report an issue. Every build has its own: `0.1.0` is a release,
   `0.1.0-ci.412` an automatic test build.
 - Each release lists a `.sha256` checksum next to the exe, and the licences of the
   open-source packages it is built with.
