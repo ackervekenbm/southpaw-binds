@@ -62,6 +62,7 @@
       return false
     } finally {
       busy = false
+      refocus(() => picker)
     }
   }
   // Selected even when it fails to load (the page says so), so a broken profile can still be deleted.
@@ -98,6 +99,7 @@
   function revert() {
     if (saved) doc = clone(saved)
     selected = null
+    refocus(() => picker)
   }
   const duplicate = () =>
     guard(async () => {
@@ -110,7 +112,6 @@
       if (!slug) return
       await deleteProfile(slug)
       await reload()
-      refocus(() => picker)
     })
   function cancelDelete() {
     if (!deleting) return
