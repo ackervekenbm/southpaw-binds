@@ -134,7 +134,8 @@ fn own_spelling(e: &GameEnv, f: &Path) -> Result<PathBuf> {
     Ok(games::candidates(e)
         .into_iter()
         .map(|(_, p)| p)
-        .find(|p| apply::same_file_path(p, &f))
+        // `--steam-root` may be relative too.
+        .find(|p| std::path::absolute(p).is_ok_and(|p| apply::same_file_path(&p, &f)))
         .unwrap_or(f))
 }
 

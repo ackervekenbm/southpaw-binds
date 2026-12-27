@@ -306,34 +306,43 @@ fn three_files_apply_status_restore_roundtrip() {
 
 #[test]
 fn relative_file_is_backed_up_once_and_restores() {
-    let e = Env::new();
-    let before = read(&e.primary());
-    let run = |args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_southpaw"))
-            .current_dir(e.primary().parent().unwrap())
-            .args(["--steam-root", e.root.path().to_str().unwrap()])
-            .args(["--data-dir", e.data.path().to_str().unwrap()])
-            .args(args)
-            .output()
-            .unwrap()
-    };
-    let name = e.primary().file_name().unwrap().to_owned();
-    let o = run(&["apply", "--yes", "--file", name.to_str().unwrap()]);
-    let err = String::from_utf8_lossy(&o.stderr);
-    if cfg!(windows) && err.contains("is running") {
-        eprintln!("SKIP: {}", err.trim());
-        return;
+    // Relative to the keys folder, and with a relative Steam folder too.
+    for steam in [None, Some(".")] {
+        let e = Env::new();
+        let before = read(&e.primary());
+        let name = e.primary().file_name().unwrap().to_owned();
+        let (cwd, file) = match steam {
+            None => (e.primary().parent().unwrap().to_owned(), name.into()),
+            Some(_) => {
+                let root = e.root.path().to_owned();
+                let file = e.primary().strip_prefix(&root).unwrap().to_owned();
+                (root, file)
+            }
+        };
+        let root = steam.map_or(e.root.path(), Path::new);
+        let run = |args: &[&str]| {
+            Command::new(env!("CARGO_BIN_EXE_southpaw"))
+                .current_dir(&cwd)
+                .args(["--steam-root", root.to_str().unwrap()])
+                .args(["--data-dir", e.data.path().to_str().unwrap()])
+                .args(args)
+                .output()
+                .unwrap()
+        };
+        let o = run(&["apply", "--yes", "--file", file.to_str().unwrap()]);
+        let err = String::from_utf8_lossy(&o.stderr);
+        if cfg!(windows) && err.contains("is running") {
+            eprintln!("SKIP: {}", err.trim());
+            return;
+        }
+        assert!(o.status.success(), "{err}");
+        assert_ne!(read(&e.primary()), before);
+        let backups = run(&["backups"]).stdout;
+        let backups = String::from_utf8(backups).unwrap();
+        let o = run(&["restore", backups.split_whitespace().next().unwrap()]);
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        assert_eq!(read(&e.primary()), before);
     }
-    assert!(o.status.success(), "{err}");
-    assert_ne!(read(&e.primary()), before);
-    let id = e
-        .ok(&["backups"])
-        .split_whitespace()
-        .next()
-        .unwrap()
-        .to_string();
-    e.ok(&["restore", &id]);
-    assert_eq!(read(&e.primary()), before);
 }
 
 #[test]
