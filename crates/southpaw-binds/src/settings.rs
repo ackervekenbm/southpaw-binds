@@ -42,8 +42,13 @@ pub fn load(data_dir: &Path) -> Settings {
         .unwrap_or_default()
 }
 
+/// A file `load` couldn't read is kept as `app.json.damaged`, so its settings aren't lost.
 pub fn save(data_dir: &Path, s: &Settings) -> std::io::Result<()> {
-    write_atomic(&settings_path(data_dir), &serde_json::to_vec(s)?)
+    let path = settings_path(data_dir);
+    if std::fs::read(&path).is_ok_and(|b| serde_json::from_slice::<Settings>(&b).is_err()) {
+        std::fs::rename(&path, path.with_extension("json.damaged"))?;
+    }
+    write_atomic(&path, &serde_json::to_vec(s)?)
 }
 
 #[cfg(test)]
@@ -70,6 +75,22 @@ mod tests {
         };
         save(d.path(), &s).unwrap();
         assert_eq!(load(d.path()), s);
+    }
+
+    #[test]
+    fn a_damaged_file_is_kept_on_save() {
+        let d = tempfile::tempdir().unwrap();
+        let kept = d.path().join("app.json.damaged");
+        std::fs::write(settings_path(d.path()), r#"{"steam_root":"D:/St"#).unwrap();
+        save(d.path(), &load(d.path())).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&kept).unwrap(),
+            r#"{"steam_root":"D:/St"#
+        );
+        // A good file is simply replaced.
+        std::fs::remove_file(&kept).unwrap();
+        save(d.path(), &Settings::default()).unwrap();
+        assert!(!kept.exists());
     }
 
     #[test]
