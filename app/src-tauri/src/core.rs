@@ -1250,19 +1250,23 @@ impl AppCore {
         games::which_file_start(&g.env).map_err(msg)
     }
 
-    /// Step 3: record the file that changed. When the user edited a file the game reads, rebuild
-    /// from the target as it is now; else nothing changed for the editor, and undo stays.
+    /// Step 3: record the file that changed. When the user edited a file the game reads, or the target
+    /// changed since it was last read, rebuild from it; else undo stays.
     pub fn which_file_finish(&mut self) -> Result<WhichFileDone, String> {
         let g = self.game.as_mut().ok_or("no game is open")?;
         let result = games::which_file_finish(&g.env).map_err(msg)?;
         let (target, confirmed, _, _) = target(&g.env)?;
         g.file_role = role(&g.env, &target);
         g.file_confirmed = confirmed;
-        if matches!(
-            result,
-            WhichFileResult::Confirmed { .. } | WhichFileResult::Several { .. }
-        ) {
-            g.current = games::current(&g.env, &target).map_err(msg)?;
+        let current = games::current(&g.env, &target).map_err(msg)?;
+        // The target may also have been edited before the check started: compare what it holds.
+        if current != g.current
+            || matches!(
+                result,
+                WhichFileResult::Confirmed { .. } | WhichFileResult::Several { .. }
+            )
+        {
+            g.current = current;
             // The confirmed file may be another one: before an apply, Keep and AsIs snapshot it again.
             let start = g.session.as_ref().map(|s| s.overrides().start);
             if let Some(start @ (Start::Keep | Start::AsIs)) = start {
@@ -2815,6 +2819,23 @@ mod tests {
         let r = c.which_file_finish().unwrap();
         assert_eq!(r.result, WhichFileResult::NothingChanged);
         assert!(r.view.unwrap().can_undo);
+    }
+
+    #[test]
+    fn which_file_picks_up_an_edit_made_before_the_check() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        e.w(
+            &e.primary(),
+            &read(&e.primary()).replace("\"+forward\"", "\"+back\""),
+        );
+        c.which_file_start().unwrap();
+        let r = c.which_file_finish().unwrap();
+        assert_eq!(r.result, WhichFileResult::NothingChanged);
+        assert_eq!(
+            command_on(&r.view.unwrap(), "KeyW").as_deref(),
+            Some("+back")
+        );
     }
 
     #[test]
