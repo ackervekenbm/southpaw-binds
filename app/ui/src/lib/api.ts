@@ -29,7 +29,7 @@ export const home = () => (preview ? mock.home() : invoke<HomeView>('home'))
 export const finishFirstLaunch = () => (preview ? mock.finishFirstLaunch() : invoke<void>('finish_first_launch'))
 export const setSteamRoot = (path: string) => (preview ? mock.setSteamRoot() : invoke<void>('set_steam_root', { path }))
 export const version = () => (preview ? Promise.resolve('0.1.0-dev') : invoke<string>('version'))
-export type GitHubPage = 'source' | 'requests' | 'author' | 'licence'
+export type GitHubPage = 'source' | 'requests' | 'report' | 'author' | 'licence'
 export const openPage = (page: GitHubPage) => (preview ? mock.openPage() : invoke<void>('open_page', { page }))
 /** The game's cover as a data URL (all the CSP allows), or null when it has none. */
 export async function cover(game: string): Promise<string | null> {

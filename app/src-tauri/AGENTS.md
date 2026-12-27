@@ -26,7 +26,7 @@
 - `finish_first_launch`
 - `set_steam_root(path)` (must be a Steam folder)
 - `cover(game)` (JPEG bytes: `<data>/covers/<game>.jpg`, else `steam_cover`, else empty) and `set_cover` (a JPEG the UI cropped, or none)
-- `open_page(page)` (`source`, `requests` (the new-issue page), `author` or `licence` on GitHub: fixed addresses, any other name is refused)
+- `open_page(page)` (`source`, `requests` (the form for a new idea or game), `report` (the bug form, with the version filled in), `author` or `licence` on GitHub: fixed addresses, any other name is refused)
 - `open(game, account)` always names both, and a failed open keeps the game that was open (an unknown `game` is refused, and so is an account other than `0` for a game without accounts (HLL); never a guessed account: Games is the picker; a missing keys file still opens on the defaults with the notice "The <game name> keys file for this account is missing (<path>). Restore a backup, or start <game name> once to recreate it." (no "for this account" for a game without accounts; a damaged one opens the same way, with why it can't be read, and never replaces the Keep snapshot), so backups stay reachable, while preview and apply refuse) and returns `NeedsStart { file_confirmed, hint }` (`hint` = `remap::start_hint` on the file as it is) or `Ready(view)`
 - every view carries `ViewModel.facts` (`GameFacts`: account, persona, `game_name`, `accounts`, `file_role` "primary"/"cloud", `file_confirmed` (true from the start for a game with one file it reads), `start`, `applied` = this account has a last apply)
 - every view is drawn on `settings.keyboard`, and the game's pairs get `physical_layout` = that keyboard before any session is built, so `translate` only uses keys the player has
