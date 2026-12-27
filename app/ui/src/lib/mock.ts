@@ -144,7 +144,7 @@ export async function chooseStart(start: Start): Promise<IntentResult> {
 }
 export const copyKeys = () => ((open = vm), chooseStart('fresh'))
 export const setSteamRoot = (): Promise<void> => Promise.reject("This isn't a Steam folder. Pick the one with steam.exe in it.")
-export const openRequests = (): Promise<void> => Promise.reject('preview mode: links need the app')
+export const openPage = (): Promise<void> => Promise.reject('preview mode: links need the app')
 export const cover = async (_game: string): Promise<string | null> => null
 export const setCover = (): Promise<void> => Promise.reject('preview mode: pictures need the app')
 export async function send(intent: Intent): Promise<IntentResult> {

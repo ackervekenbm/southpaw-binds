@@ -309,15 +309,28 @@ fn reveal(dir: &Path) -> Result<(), String> {
     run(cmd, "the folder")
 }
 
-/// Opens the page where players ask for a game. A fixed address: nothing from the UI reaches it.
-pub fn open_requests() -> Result<(), String> {
+/// The address of a page the UI can open, by name. Fixed addresses: nothing else from the UI
+/// reaches the browser.
+fn page_url(page: &str) -> Option<&'static str> {
+    Some(match page {
+        "source" => "https://github.com/ackervekenbm/southpaw-binds",
+        "requests" => "https://github.com/ackervekenbm/southpaw-binds/issues/new",
+        "author" => "https://github.com/ackervekenbm",
+        "licence" => "https://github.com/ackervekenbm/southpaw-binds/blob/main/LICENSE",
+        _ => return None,
+    })
+}
+
+/// Opens one of the app's pages on GitHub in the browser.
+pub fn open_page(page: &str) -> Result<(), String> {
+    let url = page_url(page).ok_or_else(|| format!("unknown page {page:?}"))?;
     let opener = if cfg!(windows) {
         "explorer"
     } else {
         "xdg-open"
     };
     let mut cmd = std::process::Command::new(opener);
-    cmd.arg("https://github.com/ackervekenbm/southpaw-binds/issues/new");
+    cmd.arg(url);
     run(cmd, "the browser")
 }
 
@@ -1678,6 +1691,16 @@ mod tests {
             .iter()
             .find(|k| k.key == key)
             .map(|k| k.command.clone())
+    }
+
+    #[test]
+    fn only_the_apps_own_pages_open() {
+        for page in ["source", "requests", "author", "licence"] {
+            assert!(page_url(page)
+                .unwrap()
+                .starts_with("https://github.com/ackervekenbm"));
+        }
+        assert_eq!(page_url("https://evil.example"), None);
     }
 
     #[test]

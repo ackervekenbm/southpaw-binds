@@ -6,7 +6,7 @@
 </script>
 
 <script lang="ts">
-  import { openRequests, setSteamRoot } from './api'
+  import { openPage, setSteamRoot } from './api'
   import type { GameEntry } from './bindings/GameEntry'
   import { named } from './facts'
   import GameCover from './GameCover.svelte'
@@ -36,7 +36,7 @@
       error = String(e)
     }
   }
-  const ask = () => openRequests().catch((e) => (problem = String(e)))
+  const ask = () => openPage('requests').catch((e) => (problem = String(e)))
 </script>
 
 {#snippet steamFolder()}

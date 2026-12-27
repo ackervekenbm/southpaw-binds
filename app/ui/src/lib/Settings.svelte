@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script lang="ts">
-  import { version } from './api'
+  import { openPage, version, type GitHubPage } from './api'
   import type { Layout } from './bindings/Layout'
   import Icon from './Icon.svelte'
   import KeyboardPick from './KeyboardPick.svelte'
@@ -22,6 +22,8 @@
     saveTheme(() => localStorage, id)
     applyTheme(id, document.documentElement)
   }
+  const open = (page: GitHubPage) => openPage(page).catch((e) => (error = String(e)))
+
   const ABOUT: Record<ThemeId, string> = {
     neon: 'Dark, with a cyan accent.',
     'high-contrast': 'Black, white and yellow, with sharp edges. Safe for colour blindness.',
@@ -58,6 +60,23 @@
         {/each}
       </div>
     </section>
-    {#await version() then v}<p class="muted small version">Version {v}</p>{/await}
+    <section>
+      <div class="shead">
+        <h2>About</h2>
+        <p class="muted small">Links open in your browser.</p>
+      </div>
+      <dl class="about">
+        <dt>Version</dt>
+        <dd class="version">{#await version() then v}{v}{/await}</dd>
+        <dt>Source</dt>
+        <dd><button class="link" onclick={() => open('source')}>ackervekenbm/southpaw-binds</button></dd>
+        <dt>Feedback</dt>
+        <dd><button class="link" onclick={() => open('requests')}>Report an issue</button></dd>
+        <dt>Made by</dt>
+        <dd><button class="link" onclick={() => open('author')}>ackervekenbm</button></dd>
+        <dt>Licence</dt>
+        <dd><button class="link" onclick={() => open('licence')}>AGPL-3.0-or-later</button></dd>
+      </dl>
+    </section>
   </div>
 </Page>

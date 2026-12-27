@@ -49,8 +49,8 @@ pub fn set_cover(core: Core<'_>, game: String, jpeg: Option<Vec<u8>>) -> Result<
 }
 
 #[tauri::command]
-pub fn open_requests() -> Result<(), String> {
-    crate::core::open_requests()
+pub fn open_page(page: String) -> Result<(), String> {
+    crate::core::open_page(&page)
 }
 
 #[tauri::command]

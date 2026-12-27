@@ -35,7 +35,7 @@ fn main() {
             commands::set_steam_root,
             commands::cover,
             commands::set_cover,
-            commands::open_requests,
+            commands::open_page,
             commands::open_game,
             commands::choose_start,
             commands::send_intent,
