@@ -11,6 +11,7 @@
   import type { ViewModel } from './bindings/ViewModel'
   import { groupRows } from './contexts'
   import { count } from './facts'
+  import { claim, refocus } from './focus'
   import Icon from './Icon.svelte'
   import { sidedName } from './labels'
   import Page from './Page.svelte'
@@ -40,6 +41,7 @@
   let done = $state<Applied | null>(null)
   let busy = $state(false)
   let asking = $state(false)
+  let ask = $state<HTMLButtonElement>()
 
   async function load() {
     try {
@@ -74,17 +76,28 @@
       error = String(e)
     }
     busy = false
+    // Refused: back to Apply. Done: "Back to the keyboard" has taken it.
+    refocus(() => ask)
   }
-  async function keep(context: string, command: string) {
+  // The row goes: on to the next one's button, else the previous, else the title.
+  async function keep(button: HTMLElement, context: string, command: string) {
+    const buttons = () => [...document.querySelectorAll<HTMLElement>('.changes .act button')]
+    const at = buttons().indexOf(button)
     busy = true
     await onkeep(context, command)
     await load()
     busy = false
+    refocus(() => buttons()[at] ?? buttons()[at - 1] ?? document.querySelector('h1'))
+  }
+  function cancel() {
+    if (!asking) return
+    asking = false
+    refocus(() => ask)
   }
   const focus = (el: HTMLElement) => el.focus()
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && (asking = false)} />
+<svelte:window onkeydown={(e) => e.key === 'Escape' && cancel()} />
 
 {#snippet keys(ks: string[], fresh = false)}
   <span class="row">{#each ks as k (k)}<kbd class="key" class:new={fresh}>{sidedName(k)}</kbd>{:else}<span class="muted">none</span>{/each}</span>
@@ -92,13 +105,13 @@
 
 <Page title="Preview & Apply" {game} {sub} back="the keyboard" {onback} bind:error>
   {#snippet tools()}
-    {#if done}<button class="btn primary" onclick={onback}>Back to the keyboard</button>
+    {#if done}<button class="btn primary" use:claim onclick={onback}>Back to the keyboard</button>
     {:else if asking}
       <span class="confirm">Write {count(n, 'change')} to the game?</span>
-      <button class="btn quiet" use:focus onclick={() => (asking = false)}>Cancel</button>
+      <button class="btn quiet" use:focus onclick={cancel}>Cancel</button>
       <button class="btn primary" onclick={write}><Icon name="check" />Yes, apply</button>
     {:else}
-      <button class="btn primary" disabled={blocked || busy} onclick={() => (asking = true)}>{n ? `Apply ${count(n, 'change')}` : 'Apply'}</button>
+      <button class="btn primary" bind:this={ask} disabled={blocked || busy} onclick={() => (asking = true)}>{n ? `Apply ${count(n, 'change')}` : 'Apply'}</button>
     {/if}
   {/snippet}
 
@@ -146,7 +159,7 @@
                     <td>{@render keys(r.to, true)}</td>
                     <td class="act">
                       {#if !done}
-                        <button class="btn quiet sm" disabled={busy} aria-label="Keep {r.label} as it is" title="Drop this change: {r.label} keeps the keys it has now" onclick={() => keep(r.context, r.command)}>Keep as it is</button>
+                        <button class="btn quiet sm" disabled={busy} aria-label="Keep {r.label} as it is" title="Drop this change: {r.label} keeps the keys it has now" onclick={(e) => keep(e.currentTarget, r.context, r.command)}>Keep as it is</button>
                       {/if}
                     </td>
                   </tr>

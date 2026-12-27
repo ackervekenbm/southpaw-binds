@@ -20,6 +20,7 @@
   // One letter would name every game.
   const asked = $derived(query.trim().length > 1)
   const hits = $derived(asked ? games.filter((g) => named(g, query)) : [])
+  let dialog = $state<HTMLDialogElement>()
   let folder = $state('')
   let changing = $state(false)
   let error = $state<string | null>(null)
@@ -59,10 +60,10 @@
 {/snippet}
 {#snippet again()}<button class="btn sm" disabled={scanning} onclick={onscan}><Icon name="scan" />{scanning ? 'Scanning…' : 'Scan again'}</button>{/snippet}
 
-<dialog class="dialog" aria-labelledby="add-title" use:show {onclose}>
+<dialog class="dialog" aria-labelledby="add-title" bind:this={dialog} use:show {onclose}>
   <header>
     <h2 id="add-title">Add a game</h2>
-    <button class="btn quiet icon" aria-label="Close" onclick={onclose}><Icon name="close" /></button>
+    <button class="btn quiet icon" aria-label="Close" onclick={() => dialog?.close()}><Icon name="close" /></button>
   </header>
   <div class="ask-for">
     <p class="muted">Installed, but not in your list?</p>
@@ -109,7 +110,7 @@
       {/if}
     {/each}
   </div>
-  <footer><p></p><button class="btn" onclick={onclose}>Close</button></footer>
+  <footer><p></p><button class="btn" onclick={() => dialog?.close()}>Close</button></footer>
 </dialog>
 
 <style>

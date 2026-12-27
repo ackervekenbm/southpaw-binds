@@ -8,6 +8,7 @@
   import type { Cap } from './bindings/Cap'
   import type { ProfileSummary } from './bindings/ProfileSummary'
   import type { ProfileView } from './bindings/ProfileView'
+  import { refocus } from './focus'
   import Icon from './Icon.svelte'
   import { sidedName } from './labels'
   import Page from './Page.svelte'
@@ -31,6 +32,8 @@
   let locked = $state(false)
   let busy = $state(false)
   let field = $state<HTMLInputElement>()
+  let picker = $state<HTMLButtonElement>()
+  let trash = $state<HTMLButtonElement>()
 
   const clone = (p: ProfileView): ProfileView => JSON.parse(JSON.stringify(p))
   const current = $derived(list.find((p) => p.slug === slug))
@@ -107,7 +110,13 @@
       if (!slug) return
       await deleteProfile(slug)
       await reload()
+      refocus(() => picker)
     })
+  function cancelDelete() {
+    if (!deleting) return
+    deleting = false
+    refocus(() => trash)
+  }
   const makeDefault = () =>
     guard(async () => {
       if (!slug) return
@@ -135,13 +144,13 @@
   const focus = (el: HTMLElement) => el.focus()
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && (deleting = false)} />
+<svelte:window onkeydown={(e) => e.key === 'Escape' && cancelDelete()} />
 
 {#snippet star()}<span class="tag accent"><Icon name="star" />Default</span>{/snippet}
 {#snippet isDefault()}<span class="pf-isdef" title="Setting up a game starts with this one"><Icon name="star" />Default for new games</span>{/snippet}
 {#snippet askDelete()}
   <span class="confirm" role="alertdialog" aria-label="Delete {current?.name}?"><span class="long-name">Delete {current?.name}?</span> You can't undo this.</span>
-  <button class="btn" use:focus onclick={() => (deleting = false)}>Cancel</button>
+  <button class="btn" use:focus onclick={cancelDelete}>Cancel</button>
   <button class="btn danger solid" disabled={busy} onclick={remove}><Icon name="trash" />Delete</button>
 {/snippet}
 {#snippet two(a: string, b: string)}
@@ -152,7 +161,7 @@
   {#snippet tools()}
     {#if current}
       <span class="pick-wrap">
-        <button class="dropdown picker" aria-haspopup="listbox" aria-expanded={open} onclick={() => (open = !open)}>
+        <button class="dropdown picker" bind:this={picker} aria-haspopup="listbox" aria-expanded={open} onclick={() => (open = !open)}>
           <Icon name="profiles" /><span class="lab">Profile</span><span class="val">{current.name}</span>
           {#if current.default}{@render star()}{/if}<Icon name="chevron" class="chev" />
         </button>
@@ -191,7 +200,7 @@
       <p>Its file is damaged, so it can't be shown or changed. Games you already set up keep their keys.</p>
       <code>{current.error}</code>
       {#if deleting}<div class="row">{@render askDelete()}</div>
-      {:else}<button class="btn" disabled={current.default} title={current.default ? 'This is your default profile. Make another one the default first.' : undefined} onclick={() => (deleting = true)}><Icon name="trash" />Delete</button>{/if}
+      {:else}<button class="btn" bind:this={trash} disabled={current.default} title={current.default ? 'This is your default profile. Make another one the default first.' : undefined} onclick={() => (deleting = true)}><Icon name="trash" />Delete</button>{/if}
     </div>
   {:else if doc && current}
     <div class="pf">
@@ -209,7 +218,7 @@
           {:else}
             {#if current.default}{@render isDefault()}{:else}<button class="btn" disabled={busy || dirty} title={off ?? 'Setting up a game starts with this one'} onclick={makeDefault}><Icon name="star" />Make default</button>{/if}
             <button class="btn" disabled={busy || dirty} title={off} onclick={duplicate}><Icon name="copy" />Duplicate</button>
-            <button class="btn" disabled={busy || dirty || current.default} title={off ?? (current.default ? 'This is your default profile. Make another one the default first.' : undefined)} onclick={() => (deleting = true)}><Icon name="trash" />Delete</button>
+            <button class="btn" bind:this={trash} disabled={busy || dirty || current.default} title={off ?? (current.default ? 'This is your default profile. Make another one the default first.' : undefined)} onclick={() => (deleting = true)}><Icon name="trash" />Delete</button>
             <div class="pf-end">
               {#if nameless}<span class="pf-state bad" role="alert">Needs a name</span>{:else if dirty}<span class="pf-state" role="status">Not saved</span>{/if}
               <button class="btn" disabled={!dirty} onclick={revert}>Revert</button>
@@ -279,23 +288,29 @@
   <dialog class="dialog leave" aria-labelledby="leave-title" use:modal onclose={() => (leaving = null)}>
     <h2 id="leave-title">Save your changes to {saved?.name}?</h2>
     <p>If you leave without saving, your changes are lost.</p>
+    <!-- Closed with close(), so the focus goes back where it was. Enter must never discard. -->
     <div class="acts">
       <button
         class="btn danger"
-        onclick={() => {
+        onclick={(e) => {
+          e.currentTarget.closest('dialog')?.close()
           revert()
           go()
         }}>Discard changes</button
       >
-      <button class="btn" onclick={() => (leaving = null)}>Keep editing</button>
+      <!-- svelte-ignore a11y_autofocus -->
+      <button class="btn" autofocus={nameless} onclick={(e) => e.currentTarget.closest('dialog')?.close()}>Keep editing</button>
+      <!-- svelte-ignore a11y_autofocus -->
       <button
         class="btn primary"
-        use:focus
+        autofocus={!nameless}
         disabled={busy || nameless}
-        onclick={async () => {
+        onclick={async (e) => {
+          const dialog = e.currentTarget.closest('dialog')
           // A refused save stays here and says why.
-          if (await save()) go()
-          else leaving = null
+          const ok = await save()
+          dialog?.close()
+          if (ok) go()
         }}>Save</button
       >
     </div>

@@ -5,6 +5,7 @@
   import type { ActionRow } from './bindings/ActionRow'
   import type { ViewModel } from './bindings/ViewModel'
   import type { DragSource } from './drag'
+  import { claim } from './focus'
   import Icon from './Icon.svelte'
   import KeyPicker from './KeyPicker.svelte'
   import { keyName, sidedName } from './labels'
@@ -45,6 +46,17 @@
   const rows = $derived(key === null ? [] : keyActions(vm, mode, key))
   const situation = (id: string) => vm.contexts.find((c) => c.id === id)?.label ?? id
   const was = $derived(row?.from_keys.filter((k) => !row.keys.includes(k)) ?? [])
+  // Asking for a key replaces the strip's buttons: the question takes the focus (not Cancel, as Enter
+  // there would be taken as the new key), and Change key gets it back.
+  let asked = false
+  function question(el: HTMLElement) {
+    asked = true
+    claim(el)
+  }
+  function changeKey(el: HTMLElement) {
+    if (asked) claim(el)
+    asked = false
+  }
   $effect(() => {
     if (!row || mode !== 'edit') picking = false
   })
@@ -55,7 +67,7 @@
     <div class="big">…</div>
     <div class="what">
       <div class="line">
-        <h3>Press the new key for {capturing.label}</h3>
+        <h3 tabindex="-1" use:question>Press the new key for {capturing.label}</h3>
         <span class="small muted">Or click a mouse button, or turn the wheel. Esc cancels.</span>
         <span class="grow"></span>
         <button class="btn quiet sm" onclick={oncancel}>Cancel</button>
@@ -88,7 +100,7 @@
         {#if mode === 'edit'}
           <span class="row">
             <span class="split">
-              <button class="btn sm" title="Then press the new key for {row.label}" onclick={() => onchange(row)}>{key === null ? 'Give it a key' : 'Change key'}</button>
+              <button class="btn sm" use:changeKey title="Then press the new key for {row.label}" onclick={() => onchange(row)}>{key === null ? 'Give it a key' : 'Change key'}</button>
               <button class="btn sm" aria-label="Pick the key from a list" title="Pick the key from a list" aria-haspopup="menu" aria-expanded={picking} onclick={() => (picking = !picking)}><Icon name="chevron" /></button>
               {#if picking}
                 <KeyPicker
