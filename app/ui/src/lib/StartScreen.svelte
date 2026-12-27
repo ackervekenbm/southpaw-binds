@@ -93,7 +93,7 @@
   <span class="at"><b>{title}</b>{#if tagged === start}<span class="tag accent">{tag}</span>{/if}</span>
 {/snippet}
 {#snippet go(title: string, start: Start)}
-  <button class="go" aria-label={title} disabled={busy} onclick={() => choose(start)}>Choose this <Icon name="right" class="sm" /></button>
+  <button class="go" aria-label="Choose this: {title}" disabled={busy} onclick={() => choose(start)}>Choose this <Icon name="right" class="sm" /></button>
 {/snippet}
 
 <Page title={game.name} {game} back={again ? 'the keyboard' : 'Games'} {onback} bind:error>
@@ -116,7 +116,7 @@
           <span class="at"><b>Use the same keys as</b> <span class="who-line" title="Steam account"><Icon name="steam" /><b>{nameOf(o)}</b></span></span>
           <span class="muted">Replaces the keys of this account with a copy. After that, each account has its own. Your current keys are backed up first.</span>
         </span>
-        <button class="go" aria-label="Use the same keys as {nameOf(o)}" disabled={busy} onclick={() => once(() => oncopy(o.account))}>Choose this <Icon name="right" class="sm" /></button>
+        <button class="go" aria-label="Choose this: use the same keys as {nameOf(o)}" disabled={busy} onclick={() => once(() => oncopy(o.account))}>Choose this <Icon name="right" class="sm" /></button>
       </div>
     {/each}
     <div class="answers">

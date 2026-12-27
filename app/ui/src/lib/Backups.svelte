@@ -26,16 +26,25 @@
   let asking = $state<string | null>(null)
   let done = $state<{ id: string; r: Restored } | null>(null)
   let busy = $state(false)
+  // Stays after the error is dismissed, so there is always a way to try again.
+  let failed = $state(false)
 
   async function guard(f: () => Promise<void>) {
     try {
       await f()
+      return true
     } catch (e) {
       error = String(e)
+      return false
     }
   }
-  const load = () => guard(async () => void (backups = await listBackups()))
+  const load = async () => void (failed = !(await guard(async () => void (backups = await listBackups()))))
   onMount(load)
+  async function retry() {
+    error = null
+    await load()
+    refocus(() => document.querySelector('h1'))
+  }
 
   const time = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
   function files(b: BackupView) {
@@ -140,6 +149,8 @@
           </tbody>
         </table>
       </div>
+    {:else if failed}
+      <div class="empty-page"><button class="btn" onclick={retry}>Try again</button></div>
     {/if}
   </div>
 </Page>

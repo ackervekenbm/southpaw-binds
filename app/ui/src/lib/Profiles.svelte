@@ -261,7 +261,7 @@
           {@render two(selected, mate)}
           {#if !ro}<button class="btn" onclick={unpairSelected}>Unpair</button>{/if}
           {#if missing.includes(selected) || missing.includes(mate)}<p>Your keyboard doesn't have the {sidedName(missing.includes(mate) ? mate : selected)} key by left Shift, so games skip this pair.</p>
-          {:else if !ro}<p>Or drag {sidedName(selected)} onto another key.</p>{/if}
+          {:else if !ro}<p>Or drag {sidedName(selected)} onto another key, or press Enter on one.</p>{/if}
         {:else}
           <span class="duo"><span class="big">{sidedName(selected)}</span></span>
           <p>Not paired.{ro ? '' : ' Drag it onto another key, or press Enter on one.'}</p>
@@ -287,6 +287,8 @@
         {:else}<p class="muted">No pairs yet.{ro ? '' : ' Drag a key onto another key.'}</p>{/if}
       </section>
     </div>
+  {:else if !current && !busy}
+    <div class="empty-page"><button class="btn" onclick={() => guard(() => reload())}>Try again</button></div>
   {/if}
 </Page>
 
