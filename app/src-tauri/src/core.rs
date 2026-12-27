@@ -494,6 +494,21 @@ impl Game {
         Some(v)
     }
 
+    /// Re-reads `file` after it changed, so the changed count compares with it. A failed read
+    /// only leaves the count as it was: after an apply the files are already written.
+    fn reread(&mut self, file: &Path) {
+        let (Ok(current), Some(s)) = (games::current(&self.env, file), self.session.as_mut())
+        else {
+            return;
+        };
+        // AsIs without a snapshot builds on the file it started from: a rebuild must keep that one.
+        if s.overrides().start == Start::AsIs {
+            self.keep_base.get_or_insert_with(|| self.current.clone());
+        }
+        s.set_current(current.clone());
+        self.current = current;
+    }
+
     /// Copies the target file as it is now into the snapshot, so AsIs starts from it even after
     /// an apply. Without a readable file there is no snapshot, and the game shows its defaults.
     fn snapshot_now(&mut self) -> Result<(), String> {
@@ -1235,22 +1250,28 @@ impl AppCore {
         games::which_file_start(&g.env).map_err(msg)
     }
 
-    /// Step 3: record the file that changed, then rebuild from it, since the user just edited it in-game.
+    /// Step 3: record the file that changed. When the user edited a file the game reads, rebuild
+    /// from the target as it is now; else nothing changed for the editor, and undo stays.
     pub fn which_file_finish(&mut self) -> Result<WhichFileDone, String> {
         let g = self.game.as_mut().ok_or("no game is open")?;
         let result = games::which_file_finish(&g.env).map_err(msg)?;
         let (target, confirmed, _, _) = target(&g.env)?;
         g.file_role = role(&g.env, &target);
         g.file_confirmed = confirmed;
-        g.current = games::current(&g.env, &target).map_err(msg)?;
-        // The confirmed file may be another one: before an apply, Keep and AsIs snapshot it again.
-        let start = g.session.as_ref().map(|s| s.overrides().start);
-        if let Some(start @ (Start::Keep | Start::AsIs)) = start {
-            g.load_keep_base(start, true)?;
+        if matches!(
+            result,
+            WhichFileResult::Confirmed { .. } | WhichFileResult::Several { .. }
+        ) {
+            g.current = games::current(&g.env, &target).map_err(msg)?;
+            // The confirmed file may be another one: before an apply, Keep and AsIs snapshot it again.
+            let start = g.session.as_ref().map(|s| s.overrides().start);
+            if let Some(start @ (Start::Keep | Start::AsIs)) = start {
+                g.load_keep_base(start, true)?;
+            }
+            // shortcut: rebuilding drops undo history; carry it over if users miss it after an in-game edit.
+            let rebuilt = g.session.as_ref().map(|s| g.session(s.overrides().clone()));
+            g.session = rebuilt;
         }
-        // shortcut: rebuilding drops undo history; fine while this only runs right after a start.
-        let rebuilt = g.session.as_ref().map(|s| g.session(s.overrides().clone()));
-        g.session = rebuilt;
         // The recorded file may have changed, so compare it with the last apply again.
         g.file_state = file_state(&g.env).unwrap_or(None);
         let notice = g.notice.take();
@@ -1265,6 +1286,7 @@ impl AppCore {
     pub fn intent(&mut self, i: Intent) -> Result<IntentResult, String> {
         let g = self.game.as_mut().ok_or("no game is open")?;
         let s = g.session.as_mut().ok_or("choose a start first")?;
+        let mut imported = false;
         let changed = match i {
             Intent::Move {
                 context,
@@ -1311,6 +1333,7 @@ impl AppCore {
                 // The session now holds the file's bindings; only Apply would record them.
                 // Undoing the import doesn't bring the banner back: the file still holds the in-game bindings.
                 g.file_state = None;
+                imported = true;
                 s.import_external(&current, &la.written)
             }
             Intent::KeepAsIs { context, command } => {
@@ -1323,6 +1346,11 @@ impl AppCore {
             }
         };
         let error = save(&g.path, &mut g.dirty, s, changed);
+        if imported {
+            if let Ok(file) = games::target_file(&g.env) {
+                g.reread(&file);
+            }
+        }
         let s = g.session.as_ref().ok_or("choose a start first")?;
         Ok(IntentResult {
             view: g.view(s),
@@ -1437,6 +1465,7 @@ impl AppCore {
         g.applied = true;
         // The files are written; a failed re-check only hides the banner, never fails the apply.
         g.file_state = file_state(&g.env).unwrap_or(None);
+        g.reread(&p.file);
         let s = g.session.as_ref().ok_or("choose a start first")?;
         // The written bindings come from these edits, so they must be on disk too.
         let error = save(&g.path, &mut g.dirty, s, false);
@@ -2708,6 +2737,84 @@ mod tests {
         play(&e);
         let v = c.which_file_finish().unwrap().view.unwrap();
         assert_eq!(state(&v), Some((FileState::ChangedExternally, 3)));
+    }
+
+    #[test]
+    fn apply_resets_the_count_and_keeps_undo() {
+        for start in [Start::Fresh, Start::Keep, Start::AsIs] {
+            let e = Env::new();
+            let mut c = core(&e);
+            c.guard = no_game;
+            c.open("cs2".into(), 42).unwrap();
+            c.start(start, None).unwrap();
+            c.intent(jump_to_f6()).unwrap();
+            let p = c.preview().unwrap();
+            let v = c.apply(p.token).unwrap().view;
+            assert_eq!(v.summary.changed, 0, "{start:?}");
+            assert!(v.can_undo, "{start:?}");
+            let written = read(&e.primary());
+            // A rebuild from the applied file must not swap twice.
+            let r = c.set_keyboard(Layout::Ansi).unwrap().unwrap();
+            assert_eq!(all_keys(&r), all_keys(&v), "{start:?}");
+            assert_eq!(r.summary.changed, 0, "{start:?}");
+            let p = c.preview().unwrap();
+            assert!(p.rows.is_empty(), "{start:?}");
+            c.apply(p.token).unwrap();
+            assert_eq!(read(&e.primary()), written, "{start:?}");
+        }
+    }
+
+    #[test]
+    fn asis_without_snapshot_keeps_its_base_across_apply() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.guard = no_game;
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::AsIs, None).unwrap();
+        // As when the file couldn't be read while AsIs was chosen.
+        let g = c.game.as_mut().unwrap();
+        g.keep_base = None;
+        g.session = g.session.as_ref().map(|s| g.session(s.overrides().clone()));
+        c.intent(jump_to_f6()).unwrap();
+        let base = |c: &AppCore| {
+            c.game
+                .as_ref()
+                .unwrap()
+                .session
+                .as_ref()
+                .unwrap()
+                .original()
+                .clone()
+        };
+        let before = base(&c);
+        let p = c.preview().unwrap();
+        c.apply(p.token).unwrap();
+        c.set_keyboard(Layout::Ansi).unwrap();
+        assert_eq!(base(&c), before);
+    }
+
+    #[test]
+    fn import_resets_the_count_to_the_file_as_it_is_now() {
+        let e = Env::new();
+        drop(applied(&e));
+        play(&e);
+        let (mut c, _) = reopen(&e);
+        // Changed again while the app is open.
+        let mut v = Vcfg::parse(read(&e.primary())).unwrap();
+        v.set("p", "+use").unwrap();
+        e.w(&e.primary(), v.text());
+        let v = c.intent(Intent::ImportExternal).unwrap().view;
+        assert_eq!(v.summary.changed, 0);
+    }
+
+    #[test]
+    fn which_file_without_a_change_keeps_undo() {
+        let e = Env::new();
+        let mut c = edited(&e);
+        c.which_file_start().unwrap();
+        let r = c.which_file_finish().unwrap();
+        assert_eq!(r.result, WhichFileResult::NothingChanged);
+        assert!(r.view.unwrap().can_undo);
     }
 
     #[test]

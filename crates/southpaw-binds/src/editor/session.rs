@@ -397,6 +397,12 @@ impl Session {
         &self.current
     }
 
+    /// The file changed under the session (an apply, an import): compare with it from now on.
+    /// Base, edits and undo stay.
+    pub fn set_current(&mut self, current: BindingSet) {
+        self.current = current;
+    }
+
     pub fn defaults(&self) -> &BindingSet {
         &self.defaults
     }
