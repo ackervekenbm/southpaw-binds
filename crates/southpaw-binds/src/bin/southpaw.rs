@@ -15,7 +15,7 @@ use southpaw_binds::safety::{
     apply, backup,
     state::{self, FileState},
 };
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Parser)]
 #[command(
@@ -116,7 +116,7 @@ fn run_plan(e: &GameEnv, a: &PlanArgs) -> Result<(Plan, PathBuf)> {
     }
     let profile = loaded.profile;
     let file = match &a.file {
-        Some(f) => f.clone(),
+        Some(f) => own_spelling(e, f)?,
         None => games::target_file(e)?,
     };
     let start = if a.start == "keep" {
@@ -127,7 +127,18 @@ fn run_plan(e: &GameEnv, a: &PlanArgs) -> Result<(Plan, PathBuf)> {
     Ok((games::plan(e, &profile, start, &file, &sets)?, file))
 }
 
-fn print_plan(e: &GameEnv, p: &Plan, file: &std::path::Path) {
+/// The path as this account's own files spell it, so a relative or differently written `--file` or
+/// `--also` is backed up once, under a name that can be restored.
+fn own_spelling(e: &GameEnv, f: &Path) -> Result<PathBuf> {
+    let f = std::path::absolute(f)?;
+    Ok(games::candidates(e)
+        .into_iter()
+        .map(|(_, p)| p)
+        .find(|p| apply::same_file_path(p, &f))
+        .unwrap_or(f))
+}
+
+fn print_plan(e: &GameEnv, p: &Plan, file: &Path) {
     println!("account: {} ({})", e.ctx.account_id, e.picked_by.label());
     println!("file: {}", file.display());
     for c in &p.changes {
@@ -164,6 +175,10 @@ fn require_explicit_account(e: &GameEnv) -> Result<()> {
 
 fn do_apply(e: &GameEnv, a: &PlanArgs, also: &[PathBuf], yes: bool) -> Result<()> {
     let (p, file) = run_plan(e, a)?;
+    let also = &also
+        .iter()
+        .map(|f| own_spelling(e, f))
+        .collect::<Result<Vec<_>>>()?;
     print_plan(e, &p, &file);
     let pv = games::preview_file(e, &file, &p.desired)?;
     // Game-running is checked by apply itself; here only the Steam warning, before anything is written.

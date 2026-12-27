@@ -232,13 +232,10 @@ fn file_action(
                 Some("the folder no longer exists".into()),
             )
         }
-        (Some(name), _) if !dir.join(name).is_file() => {
-            return (
-                FileAction::Refused,
-                Some("the backup copy is missing".into()),
-            )
-        }
-        _ => FileAction::Restore,
+        _ => match f.copy_problem(dir) {
+            Some(why) => return (FileAction::Refused, Some(why.into())),
+            None => FileAction::Restore,
+        },
     };
     (action, None)
 }
@@ -2749,13 +2746,19 @@ mod tests {
             .stored
             .clone()
             .unwrap();
-        std::fs::remove_file(dir.join(stored)).unwrap();
-        let l = c.list_backups().unwrap();
-        let f = &l.iter().find(|b| b.id == id).unwrap().files[0];
-        assert_eq!(f.action, FileAction::Refused);
-        assert_eq!(f.reason.as_deref(), Some("the backup copy is missing"));
-        let r = c.restore_backup(id).unwrap();
-        assert_eq!(r.report.refused[0].reason, "the backup copy is missing");
+        let copy = dir.join(stored);
+        for why in ["the backup copy is damaged", "the backup copy is missing"] {
+            match why.ends_with("damaged") {
+                true => std::fs::write(&copy, "cut off").unwrap(),
+                false => std::fs::remove_file(&copy).unwrap(),
+            }
+            let l = c.list_backups().unwrap();
+            let f = &l.iter().find(|b| b.id == id).unwrap().files[0];
+            assert_eq!(f.action, FileAction::Refused);
+            assert_eq!(f.reason.as_deref(), Some(why));
+            let r = c.restore_backup(id.clone()).unwrap();
+            assert_eq!(r.report.refused[0].reason, why);
+        }
     }
 
     #[test]
