@@ -340,6 +340,13 @@ fn defaults_the_file_leaves_out_are_switched_off() {
     .unwrap();
     assert_eq!(key(&e, "F6").as_deref(), Some("+jump"));
     assert_eq!(key(&e, "F10"), None);
+    // A default that is new since that apply is no change made in the game.
+    e.w(&e.defaults_file(), &read(&Env::new().defaults_file()));
+    let status = e.ok(&["status"]);
+    assert!(
+        status.contains("ok") && !status.contains("changed"),
+        "{status}"
+    );
 }
 
 #[test]

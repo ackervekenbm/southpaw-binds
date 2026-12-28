@@ -150,8 +150,15 @@ impl Vcfg {
             let (indent, sep) = match self.entries.first() {
                 Some(e) => {
                     let ls = t[..e.1.start].rfind('\n').map_or(0, |p| p + 1);
+                    let indent = &t[ls..e.1.start];
                     (
-                        t[ls..e.1.start].to_string(),
+                        // The first entry may share its line with the brace.
+                        if indent.trim().is_empty() {
+                            indent
+                        } else {
+                            "\t\t"
+                        }
+                        .to_string(),
                         t[e.1.end..e.3.start].to_string(),
                     )
                 }
@@ -267,6 +274,13 @@ mod tests {
         assert!(e.contains(&("\\".into(), "slot7".into()))); // literal backslash key
         assert!(e.contains(&("SEMICOLON".into(), "+right".into())));
         assert!(!e.iter().any(|(k, _)| k == "MOUSE_X")); // analogbindings excluded
+    }
+    #[test]
+    fn set_adds_a_line_when_the_first_shares_one_with_the_brace() {
+        let t = "\"config\"\n{\n\t\"bindings\" { \"a\" \"+left\" }\n}\n";
+        let mut v = Vcfg::parse(t.into()).unwrap();
+        v.set("b", "buymenu").unwrap();
+        assert_eq!(v.entries()[1], ("b".into(), "buymenu".into()));
     }
     #[test]
     fn set_replaces_only_the_value() {

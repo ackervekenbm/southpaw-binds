@@ -33,7 +33,8 @@ block after a launch still has to be checked on a real PC.)
   `"<unbound>"` does nothing. "Clear this key" and "reset this key to the game
   default" are therefore different actions.
   Southpaw Binds reads a key the file leaves out as its default, and writes
-  `"<unbound>"` for one that is moved or cleared.
+  `"<unbound>"` for one that is moved or cleared. A key that neither the last apply nor the file lists is
+  not seen as changed in the game (an older version, or a default CS2 added later).
 
 ## Format
 

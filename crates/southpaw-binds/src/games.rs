@@ -246,14 +246,15 @@ pub fn file_state(e: &GameEnv) -> Result<Option<(FileState, usize)>> {
     else {
         return Ok(None);
     };
-    let now = current(e, &la.path)?;
+    let now = current_since(e, &la.path, &la.written)?;
     let m = backup::load(&e.data_dir, &e.game.id, &la.backup_id)?;
     let pre = match m.files.iter().find(|f| f.original == la.path) {
         Some(BackedUpFile {
             stored: Some(n), ..
-        }) => current(
+        }) => current_since(
             e,
             &backup::backup_dir(&e.data_dir, &e.game.id, &la.backup_id)?.join(n),
+            &la.written,
         )?,
         _ => BindingSet::default(),
     };
@@ -267,6 +268,22 @@ pub fn file_state(e: &GameEnv) -> Result<Option<(FileState, usize)>> {
 pub fn current(e: &GameEnv, file: &Path) -> Result<BindingSet> {
     let bytes = std::fs::read(file).with_context(|| format!("cannot read {}", file.display()))?;
     Ok(parse_user_file(e, bytes)?.read(&e.game))
+}
+
+/// `current`, to compare with `written`, what an apply wrote there. A default that neither lists
+/// is no change: an older version didn't write it, or a game update added it.
+pub fn current_since(e: &GameEnv, file: &Path, written: &BindingSet) -> Result<BindingSet> {
+    let mut now = current(e, file)?;
+    let raw = Doc::parse(&e.game.format, std::fs::read(file)?)?;
+    if raw.missing().is_empty() {
+        let listed = raw.read(&e.game);
+        for c in crate::model::diff(&listed, &now) {
+            if written.get(&c.context, &c.key).is_none() {
+                now.remove(&c.context, &c.key);
+            }
+        }
+    }
+    Ok(now)
 }
 
 /// Parses a user bindings file. An empty one (a never-customised account) means the game's
