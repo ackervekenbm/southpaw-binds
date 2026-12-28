@@ -1689,10 +1689,10 @@ mod tests {
         }
     }
 
-    /// Moves +jump from Space to F6.
     /// What CS2 itself has on F6, a key the testkit's file doesn't list.
     const F6_DEFAULT: &str = "save quick";
 
+    /// Moves +jump from Space to F6.
     fn jump_to_f6() -> Intent {
         Intent::Move {
             context: "default".into(),
