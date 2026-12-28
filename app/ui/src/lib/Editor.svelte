@@ -142,7 +142,10 @@
       e.stopPropagation()
     }
     if (r.action === 'cancel' || r.action === 'deselect') drag.cancel()
-    if (r.action === 'deselect') selection = null
+    if (r.action === 'deselect') {
+      selection = null
+      refocus(() => document.querySelector('h1'))
+    }
     if (r.action === 'closePicker') picking = false
     if (r.intent?.kind === 'Clear') clear(r.intent.contexts, r.intent.key)
     else if (r.intent) act(r.intent)
