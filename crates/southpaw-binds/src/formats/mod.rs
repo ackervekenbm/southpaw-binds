@@ -90,17 +90,18 @@ impl Doc {
         }
     }
 
-    /// Fills what `missing` names from the game's defaults, so the text holds a complete file.
+    /// Fills what the file leaves to the game's defaults, so the text holds a complete file: what
+    /// `missing` names, and every CS2 key the file doesn't list.
     pub fn fill_missing(&mut self, g: &GameDef, defaults: &Doc) -> Result<(), FormatError> {
-        if self.missing().is_empty() {
-            return Ok(());
-        }
-        match (&mut *self, defaults) {
+        match (self, defaults) {
             (Doc::UeIni(u), Doc::UeIni(d)) => {
                 u.fill_missing(d);
                 Ok(())
             }
-            _ => self.write(g, &defaults.read(g)),
+            (Doc::Vcfg(v), Doc::Vcfg(d)) => source2_vcfg::fill_missing(v, g, d),
+            _ => Err(FormatError::InvalidValue(
+                "the defaults have another file format".into(),
+            )),
         }
     }
 }

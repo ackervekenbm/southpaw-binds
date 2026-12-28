@@ -246,14 +246,15 @@ pub fn file_state(e: &GameEnv) -> Result<Option<(FileState, usize)>> {
     else {
         return Ok(None);
     };
-    let now = current(e, &la.path)?;
+    let now = current_since(e, &la.path, &la.written)?;
     let m = backup::load(&e.data_dir, &e.game.id, &la.backup_id)?;
     let pre = match m.files.iter().find(|f| f.original == la.path) {
         Some(BackedUpFile {
             stored: Some(n), ..
-        }) => current(
+        }) => current_since(
             e,
             &backup::backup_dir(&e.data_dir, &e.game.id, &la.backup_id)?.join(n),
+            &la.written,
         )?,
         _ => BindingSet::default(),
     };
@@ -269,20 +270,38 @@ pub fn current(e: &GameEnv, file: &Path) -> Result<BindingSet> {
     Ok(parse_user_file(e, bytes)?.read(&e.game))
 }
 
+/// `current`, to compare with `written`, what an apply wrote there. A default that neither lists
+/// is no change: an older version didn't write it, or a game update added it.
+pub fn current_since(e: &GameEnv, file: &Path, written: &BindingSet) -> Result<BindingSet> {
+    let mut now = current(e, file)?;
+    let raw = Doc::parse(&e.game.format, std::fs::read(file)?)?;
+    if raw.missing().is_empty() {
+        let listed = raw.read(&e.game);
+        for c in crate::model::diff(&listed, &now) {
+            if written.get(&c.context, &c.key).is_none() {
+                now.remove(&c.context, &c.key);
+            }
+        }
+    }
+    Ok(now)
+}
+
 /// Parses a user bindings file. An empty one (a never-customised account) means the game's
-/// defaults, so its block is filled with them and is written out in full, as CS2 writes it.
+/// defaults, as does a key the file doesn't list, so both are filled in and written out.
 pub fn parse_user_file(e: &GameEnv, bytes: Vec<u8>) -> Result<Doc> {
     let mut v = Doc::parse(&e.game.format, bytes)?;
     fill_missing(e, &mut v)?;
     Ok(v)
 }
 
-/// Fills what the file lacks from the game's defaults (see `Doc::missing`).
+/// Fills what the file lacks from the game's defaults (see `Doc::fill_missing`). Without them a
+/// file that holds only some keys is still usable as it is; one that lacks a whole list is not.
 fn fill_missing(e: &GameEnv, v: &mut Doc) -> Result<()> {
-    if !v.missing().is_empty() {
-        v.fill_missing(&e.game, &defaults_doc(e)?)?;
+    match defaults_doc(e) {
+        Ok(d) => Ok(v.fill_missing(&e.game, &d)?),
+        Err(x) if !v.missing().is_empty() => Err(x),
+        Err(_) => Ok(()),
     }
-    Ok(())
 }
 
 pub fn plan(

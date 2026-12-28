@@ -1307,7 +1307,7 @@ impl AppCore {
                     .last_applies
                     .remove(&g.env.ctx.account_id)
                     .ok_or("nothing was applied yet")?;
-                let current = games::current(&g.env, &la.path).map_err(msg)?;
+                let current = games::current_since(&g.env, &la.path, &la.written).map_err(msg)?;
                 // The session now holds the file's bindings; only Apply would record them.
                 // Undoing the import doesn't bring the banner back: the file still holds the in-game bindings.
                 g.file_state = None;
@@ -1689,6 +1689,9 @@ mod tests {
         }
     }
 
+    /// What CS2 itself has on F6, a key the testkit's file doesn't list.
+    const F6_DEFAULT: &str = "save quick";
+
     /// Moves +jump from Space to F6.
     fn jump_to_f6() -> Intent {
         Intent::Move {
@@ -1927,7 +1930,7 @@ mod tests {
         let mut c = edited(&e);
         let old = read(&saved(&e));
         let v = c.restart(Start::Keep, None).unwrap().view;
-        assert_eq!(command_on(&v, "F6"), None);
+        assert_eq!(command_on(&v, "F6").as_deref(), Some(F6_DEFAULT));
         assert!(store::load(&saved(&e)).unwrap().unwrap().ops.is_empty());
         // A second restart in the same second must not overwrite the first copy.
         c.restart(Start::Fresh, None).unwrap();
@@ -1997,12 +2000,12 @@ mod tests {
         let v = c.restart(Start::Keep, None).unwrap().view;
         // Only the edits go: the base is still the swapped snapshot, not the written file.
         assert_eq!(read(&keep_base(&e)), original);
-        assert_eq!(command_on(&v, "F6"), None);
+        assert_eq!(command_on(&v, "F6").as_deref(), Some(F6_DEFAULT));
         assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+forward"));
         let rows = c.preview().unwrap().rows;
         assert_eq!(
             rows.iter().map(|r| r.command.as_str()).collect::<Vec<_>>(),
-            ["+jump"]
+            ["+jump", F6_DEFAULT]
         );
         // A file that can't be read refuses the restart, and the edits stay.
         std::fs::remove_file(e.primary()).unwrap();
@@ -2082,7 +2085,7 @@ mod tests {
         let v = c.intent(jump_to_f6()).unwrap().view;
         assert!(v.can_undo);
         let v = c.intent(Intent::Undo).unwrap().view;
-        assert_eq!(command_on(&v, "F6"), None);
+        assert_eq!(command_on(&v, "F6").as_deref(), Some(F6_DEFAULT));
         assert!(!v.can_undo && v.can_redo);
         assert!(store::load(&saved(&e)).unwrap().unwrap().ops.is_empty());
     }
@@ -2406,6 +2409,33 @@ mod tests {
         e.w(&e.primary(), v.text());
     }
 
+    /// An older version didn't write the defaults the file leaves out: that is no change made in
+    /// the game, and importing a real one must not bring them back.
+    #[test]
+    fn unwritten_defaults_are_not_a_change_in_the_game() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.guard = no_game;
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::Fresh, None).unwrap();
+        let p = c.preview().unwrap();
+        c.apply(p.token).unwrap();
+        // Buy menu moved away from B; the older version left B out of the file.
+        let b = "\"b\"";
+        let old: String = read(&e.primary())
+            .split_inclusive('\n')
+            .filter(|l| !l.trim_start().starts_with(b))
+            .collect();
+        e.w(&e.primary(), &old);
+        assert_eq!(state(&reopen(&e).1), Some((FileState::Ok, 0)));
+        play(&e);
+        // `play` changes O and L_TRIGGER; W is empty in a Fresh game already.
+        let (mut c, v) = reopen(&e);
+        assert_eq!(state(&v), Some((FileState::ChangedExternally, 2)));
+        let v = c.intent(Intent::ImportExternal).unwrap().view;
+        assert_eq!(command_on(&v, "KeyB"), None);
+    }
+
     #[test]
     fn no_last_apply_means_no_banner() {
         let e = Env::new();
@@ -2430,12 +2460,13 @@ mod tests {
         drop(applied(&e));
         e.w(&e.primary(), &before);
         // The built-in's swaps of the file, plus +jump's move from Space (unpaired) to F6: two slots.
+        // Not B: the file doesn't list it, and nothing was written on it.
         let (c, v) = reopen(&e);
         let g = c.game.as_ref().unwrap();
         let file = games::current(&g.env, &e.primary()).unwrap();
         let builtin = profile_store::load(e.data.path(), profile_store::BUILTIN).unwrap();
         let swapped = southpaw_binds::remap::translate(&file, &builtin, &g.env.game);
-        let n = southpaw_binds::model::diff(&file, &swapped).len() + 2;
+        let n = southpaw_binds::model::diff(&file, &swapped).len() + 2 - 1;
         assert!(n > 2);
         assert_eq!(state(&v), Some((FileState::Reverted, n as u32)));
         assert!(reopen(&e).0.intent(Intent::ImportExternal).is_err());
@@ -3608,7 +3639,7 @@ mod tests {
         assert_eq!(read(&keep_base(&e)), original);
         assert_eq!(v.notice, None);
         assert_eq!(command_on(&v, "KeyW").as_deref(), Some("+forward"));
-        // Only the +jump edit, undone, differs from the file: no double swap.
+        // Only the +jump edit, undone, and what it took F6 from differ from the file: no double swap.
         assert_eq!(
             c.preview()
                 .unwrap()
@@ -3616,7 +3647,7 @@ mod tests {
                 .iter()
                 .map(|r| r.command.as_str())
                 .collect::<Vec<_>>(),
-            ["+jump"]
+            ["+jump", F6_DEFAULT]
         );
     }
 
@@ -3669,7 +3700,7 @@ mod tests {
             v.notice.as_deref(),
             Some(format!("Your earlier edits for this game were set aside (saved as {copy}): profiles now swap keys, and they no longer fit.").as_str())
         );
-        assert_eq!(command_on(&v, "F6"), None);
+        assert_eq!(command_on(&v, "F6").as_deref(), Some(F6_DEFAULT));
         // Once only.
         assert_eq!(reopen(&e).1.notice, None);
     }

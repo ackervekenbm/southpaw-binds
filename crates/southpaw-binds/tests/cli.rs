@@ -304,6 +304,51 @@ fn three_files_apply_status_restore_roundtrip() {
     }
 }
 
+/// CS2 falls back to its default for a key the file doesn't list, so a moved or cleared one has to
+/// be written as `<unbound>`.
+#[test]
+fn defaults_the_file_leaves_out_are_switched_off() {
+    let key = |e: &Env, k: &str| {
+        let (_, v) = southpaw_binds::formats::source2_vcfg::Vcfg::parse(read(&e.primary()))
+            .unwrap()
+            .entries()
+            .into_iter()
+            .find(|(n, _)| n.eq_ignore_ascii_case(k))?;
+        Some(v)
+    };
+    let e = Env::new();
+    assert_eq!((key(&e, "b"), key(&e, "F10")), (None, None));
+    if apply_or_skip(&e, &["apply", "--yes"]).is_none() {
+        return;
+    }
+    assert_eq!(key(&e, "b").as_deref(), Some("<unbound>"));
+    assert_eq!(key(&e, "n").as_deref(), Some("buymenu"));
+
+    let e = Env::new();
+    let out = apply_or_skip(&e, &["apply", "--start", "keep", "--set", "F10=", "--yes"]).unwrap();
+    assert!(out.contains("1 changed"), "{out}");
+    assert_eq!(key(&e, "F10").as_deref(), Some("<unbound>"));
+    assert_eq!(key(&e, "F6").as_deref(), Some("save quick"));
+
+    // Without the defaults file, the keys the player has can still be edited.
+    let e = Env::new();
+    std::fs::remove_file(e.defaults_file()).unwrap();
+    apply_or_skip(
+        &e,
+        &["apply", "--start", "keep", "--set", "F6=+jump", "--yes"],
+    )
+    .unwrap();
+    assert_eq!(key(&e, "F6").as_deref(), Some("+jump"));
+    assert_eq!(key(&e, "F10"), None);
+    // A default that is new since that apply is no change made in the game.
+    e.w(&e.defaults_file(), &read(&Env::new().defaults_file()));
+    let status = e.ok(&["status"]);
+    assert!(
+        status.contains("ok") && !status.contains("changed"),
+        "{status}"
+    );
+}
+
 #[test]
 fn version_names_the_build() {
     let out = std::process::Command::new(env!("CARGO_BIN_EXE_southpaw"))
