@@ -1262,18 +1262,21 @@ impl AppCore {
         // The target may also have been edited before the check started: compare what it holds.
         // With the session's own, so a rebuild that failed is done again on the next try.
         let stale = g.session.as_ref().is_some_and(|s| *s.current() != current);
+        // The confirmed file may be another one, and the snapshot older than the file: before an
+        // apply, Keep and AsIs take it again.
+        let base = g.keep_base.clone();
+        let start = g.session.as_ref().map(|s| s.overrides().start);
+        if let Some(start @ (Start::Keep | Start::AsIs)) = start {
+            g.load_keep_base(start, true)?;
+        }
         if stale
+            || g.keep_base != base
             || matches!(
                 result,
                 WhichFileResult::Confirmed { .. } | WhichFileResult::Several { .. }
             )
         {
             g.current = current;
-            // The confirmed file may be another one: before an apply, Keep and AsIs snapshot it again.
-            let start = g.session.as_ref().map(|s| s.overrides().start);
-            if let Some(start @ (Start::Keep | Start::AsIs)) = start {
-                g.load_keep_base(start, true)?;
-            }
             // shortcut: rebuilding drops undo history; carry it over if users miss it after an in-game edit.
             let rebuilt = g.session.as_ref().map(|s| g.session(s.overrides().clone()));
             g.session = rebuilt;
@@ -2821,6 +2824,26 @@ mod tests {
         let r = c.which_file_finish().unwrap();
         assert_eq!(r.result, WhichFileResult::NothingChanged);
         assert!(r.view.unwrap().can_undo);
+    }
+
+    /// The file went missing, the app showed the defaults, and the game then wrote those: nothing
+    /// looks changed, but the snapshot still holds the keys from before.
+    #[test]
+    fn which_file_without_a_change_refreshes_an_old_snapshot() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.guard = no_game;
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::AsIs, None).unwrap();
+        std::fs::remove_file(e.primary()).unwrap();
+        let (mut c, _) = reopen(&e);
+        c.guard = no_game;
+        e.w(&e.primary(), &read(&e.defaults_file()));
+        c.which_file_start().unwrap();
+        let r = c.which_file_finish().unwrap();
+        assert_eq!(r.result, WhichFileResult::NothingChanged);
+        assert_eq!(read(&keep_base(&e)), read(&e.primary()));
+        assert!(c.preview().unwrap().rows.is_empty());
     }
 
     #[test]
