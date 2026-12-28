@@ -440,7 +440,7 @@ mod tests {
                 );
             }
             let ids: Vec<String> = crate::games().into_iter().map(|g| g.id).collect();
-            assert_eq!(ids, ["cs2", "hll"]);
+            assert_eq!(ids, ["cs2", "hll", "rv"]);
         }
 
         #[test]
@@ -530,6 +530,41 @@ mod tests {
                 &g,
             );
             assert_eq!(h.suggested, Start::AsIs);
+        }
+    }
+
+    #[test]
+    fn rv_has_a_default_for_every_action_and_survives_the_swap() {
+        use crate::{editor::Start, formats::Doc, profile::Profile, remap};
+        let g = GameDef::from_toml(crate::GAME_RV).unwrap();
+        let set = g.inline_defaults().unwrap();
+        assert_eq!(
+            set.0.len(),
+            g.actions.len(),
+            "one key per action, none shared"
+        );
+        for a in &g.actions {
+            let own =
+                |(slot, c): (&(String, BindKey), &String)| slot.0 == a.context && *c == a.internal;
+            assert!(set.iter().any(own), "{}", a.id);
+        }
+        let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
+        let new = remap::translate(&set, &p, &g);
+        for (file, start) in [
+            (
+                &include_bytes!("../tests/fixtures/rv_right_hand.sav")[..],
+                Start::AsIs,
+            ),
+            (
+                include_bytes!("../tests/fixtures/rv_after_reset.sav"),
+                Start::Fresh,
+            ),
+        ] {
+            let mut doc = Doc::parse("ue5_input_sav", file).unwrap();
+            let hint = remap::start_hint(&set, &doc.read(&g), &p, &g);
+            assert_eq!(hint.suggested, start);
+            doc.write(&g, &new).unwrap();
+            assert_eq!(doc.read(&g), new);
         }
     }
 }

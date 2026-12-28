@@ -1,0 +1,216 @@
+id = "rv"
+name = "RV There Yet?"
+code = "RV"
+hue = 30
+engine = "ue5"
+accounts = "none"
+installed = "{steam_app_dir}"
+steam_app_id = 3949040
+process_names = ["Ride-Win64-Shipping.exe"]
+format = "ue5_input_sav"
+key_semantics = "character"
+supports_chords = false
+modifier_sided = true
+files = [{ path = "{local_appdata}/Ride/Saved/SaveGames/EnhancedInputUserSettings.sav", role = "primary" }]
+
+# Contexts are situations: no key holds two actions inside one.
+contexts = ["foot", "passenger", "vehicle"]
+context_info = [
+  { id = "foot", label = "On foot" },
+  { id = "passenger", label = "Passenger" },
+  { id = "vehicle", label = "Driving" },
+]
+
+# The keys the game shows after Reset in its key menu.
+defaults = [
+  { context = "foot", key = "KeyW", command = "MoveForward" },
+  { context = "foot", key = "KeyS", command = "MoveBackward" },
+  { context = "foot", key = "KeyA", command = "MoveLeft" },
+  { context = "foot", key = "KeyD", command = "MoveRight" },
+  { context = "foot", key = "Space", command = "Jump" },
+  { context = "foot", key = "KeyE", command = "InteractMain" },
+  { context = "foot", key = "KeyF", command = "InteractSecondary" },
+  { context = "foot", key = "Mouse1", command = "PrimaryFire" },
+  { context = "foot", key = "Mouse2", command = "SecondaryFire" },
+  { context = "foot", key = "KeyQ", command = "DropItem" },
+  { context = "foot", key = "ShiftLeft", command = "ShiftModifier" },
+  { context = "foot", key = "Mouse3", command = "Point" },
+  { context = "foot", key = "ControlLeft", command = "HandWaveMode" },
+  { context = "foot", key = "KeyX", command = "Emotes" },
+  { context = "foot", key = "KeyV", command = "PushToTalk" },
+  { context = "foot", key = "Digit1", command = "StartSmoke" },
+  { context = "foot", key = "Digit2", command = "DragSmoke" },
+  { context = "foot", key = "Digit3", command = "StopSmoke" },
+  { context = "foot", key = "KeyR", command = "DeactivateWinch" },
+  { context = "foot", key = "KeyT", command = "ToggleActiveWinch" },
+  { context = "passenger", key = "Space", command = "Unmount" },
+  { context = "vehicle", key = "KeyW", command = "VehicleThrottleUp" },
+  { context = "vehicle", key = "KeyS", command = "VehicleThrottleDown" },
+  { context = "vehicle", key = "KeyA", command = "VehicleSteerLeft" },
+  { context = "vehicle", key = "KeyD", command = "VehicleSteerRight" },
+  { context = "vehicle", key = "KeyQ", command = "VehicleClutch" },
+  { context = "vehicle", key = "Space", command = "VehicleHandbrake" },
+  { context = "vehicle", key = "KeyP", command = "VehiclePark" },
+  { context = "vehicle", key = "KeyR", command = "VehicleToggleEngine" },
+  { context = "vehicle", key = "KeyE", command = "VehicleExitVehicle" },
+  { context = "vehicle", key = "KeyL", command = "VehicleLightToggle" },
+  { context = "vehicle", key = "Mouse1", command = "VehicleHonkHorn" },
+]
+
+# Labels are the names in the game's key menu.
+actions = [
+  { id = "move_forward", internal = "MoveForward", label = "Move forward", short = "Fwd", category = "movement", context = "foot", input_kind = "button" },
+  { id = "move_backward", internal = "MoveBackward", label = "Move backward", short = "Back", category = "movement", context = "foot", input_kind = "button" },
+  { id = "move_left", internal = "MoveLeft", label = "Move left", short = "Left", category = "movement", context = "foot", input_kind = "button" },
+  { id = "move_right", internal = "MoveRight", label = "Move right", short = "Right", category = "movement", context = "foot", input_kind = "button" },
+  { id = "jump", internal = "Jump", label = "Jump", short = "Jump", category = "movement", context = "foot", input_kind = "button" },
+  { id = "interact_main", internal = "InteractMain", label = "Interact main", short = "Use", category = "interface", context = "foot", input_kind = "button" },
+  { id = "interact_secondary", internal = "InteractSecondary", label = "Interact secondary", short = "Use 2", category = "interface", context = "foot", input_kind = "button" },
+  { id = "primary_fire", internal = "PrimaryFire", label = "Interactable primary action", short = "Item 1", category = "equipment", context = "foot", input_kind = "button" },
+  { id = "secondary_fire", internal = "SecondaryFire", label = "Interactable secondary action", short = "Item 2", category = "equipment", context = "foot", input_kind = "button" },
+  { id = "drop_item", internal = "DropItem", label = "Drop item", short = "Drop", category = "equipment", context = "foot", input_kind = "button" },
+  { id = "shift_modifier", internal = "ShiftModifier", label = "Shift modifier", short = "Shift", category = "other", context = "foot", input_kind = "button" },
+  { id = "point", internal = "Point", label = "Point", short = "Point", category = "comms", context = "foot", input_kind = "button" },
+  { id = "hand_wave_mode", internal = "HandWaveMode", label = "Hand wave mode", short = "Wave", category = "comms", context = "foot", input_kind = "button" },
+  { id = "emotes", internal = "Emotes", label = "Emotes", short = "Emotes", category = "comms", context = "foot", input_kind = "button" },
+  { id = "push_to_talk", internal = "PushToTalk", label = "Push to talk", short = "Talk", category = "comms", context = "foot", input_kind = "button" },
+  { id = "start_smoke", internal = "StartSmoke", label = "Start smoking", short = "Smoke", category = "other", context = "foot", input_kind = "button" },
+  { id = "drag_smoke", internal = "DragSmoke", label = "Drag smoke", short = "Drag", category = "other", context = "foot", input_kind = "button" },
+  { id = "stop_smoke", internal = "StopSmoke", label = "Stop smoking", short = "NoSmoke", category = "other", context = "foot", input_kind = "button" },
+  { id = "deactivate_winch", internal = "DeactivateWinch", label = "Release winch", short = "WinchOff", category = "equipment", context = "foot", input_kind = "button" },
+  { id = "toggle_active_winch", internal = "ToggleActiveWinch", label = "Toggle active winch", short = "Winch", category = "equipment", context = "foot", input_kind = "button" },
+  { id = "unmount", internal = "Unmount", label = "Passenger stand up", short = "StandUp", category = "movement", context = "passenger", input_kind = "button" },
+  { id = "vehicle_throttle_up", internal = "VehicleThrottleUp", label = "Throttle up", short = "Gas", category = "movement", context = "vehicle", input_kind = "button" },
+  { id = "vehicle_throttle_down", internal = "VehicleThrottleDown", label = "Throttle down", short = "Reverse", category = "movement", context = "vehicle", input_kind = "button" },
+  { id = "vehicle_steer_left", internal = "VehicleSteerLeft", label = "Steer left", short = "Left", category = "movement", context = "vehicle", input_kind = "button" },
+  { id = "vehicle_steer_right", internal = "VehicleSteerRight", label = "Steer right", short = "Right", category = "movement", context = "vehicle", input_kind = "button" },
+  { id = "vehicle_clutch", internal = "VehicleClutch", label = "Clutch", short = "Clutch", category = "movement", context = "vehicle", input_kind = "button" },
+  { id = "vehicle_handbrake", internal = "VehicleHandbrake", label = "Handbrake", short = "HBrake", category = "movement", context = "vehicle", input_kind = "button" },
+  { id = "vehicle_park", internal = "VehiclePark", label = "Park", short = "Park", category = "movement", context = "vehicle", input_kind = "button" },
+  { id = "vehicle_toggle_engine", internal = "VehicleToggleEngine", label = "Toggle engine", short = "Engine", category = "interface", context = "vehicle", input_kind = "button" },
+  { id = "vehicle_exit_vehicle", internal = "VehicleExitVehicle", label = "Exit vehicle", short = "Exit", category = "interface", context = "vehicle", input_kind = "button" },
+  { id = "vehicle_light_toggle", internal = "VehicleLightToggle", label = "Light toggle", short = "Lights", category = "interface", context = "vehicle", input_kind = "button" },
+  { id = "vehicle_honk_horn", internal = "VehicleHonkHorn", label = "Honk horn", short = "Horn", category = "comms", context = "vehicle", input_kind = "button" },
+]
+
+[aliases]
+A = "KeyA"
+B = "KeyB"
+C = "KeyC"
+D = "KeyD"
+E = "KeyE"
+F = "KeyF"
+G = "KeyG"
+H = "KeyH"
+I = "KeyI"
+J = "KeyJ"
+K = "KeyK"
+L = "KeyL"
+M = "KeyM"
+N = "KeyN"
+O = "KeyO"
+P = "KeyP"
+Q = "KeyQ"
+R = "KeyR"
+S = "KeyS"
+T = "KeyT"
+U = "KeyU"
+V = "KeyV"
+W = "KeyW"
+X = "KeyX"
+Y = "KeyY"
+Z = "KeyZ"
+Zero = "Digit0"
+One = "Digit1"
+Two = "Digit2"
+Three = "Digit3"
+Four = "Digit4"
+Five = "Digit5"
+Six = "Digit6"
+Seven = "Digit7"
+Eight = "Digit8"
+Nine = "Digit9"
+F1 = "F1"
+F2 = "F2"
+F3 = "F3"
+F4 = "F4"
+F5 = "F5"
+F6 = "F6"
+F7 = "F7"
+F8 = "F8"
+F9 = "F9"
+F10 = "F10"
+F11 = "F11"
+F12 = "F12"
+F13 = "F13"
+F14 = "F14"
+F15 = "F15"
+F16 = "F16"
+F17 = "F17"
+F18 = "F18"
+F19 = "F19"
+F20 = "F20"
+F21 = "F21"
+F22 = "F22"
+F23 = "F23"
+F24 = "F24"
+NumPadZero = "Numpad0"
+NumPadOne = "Numpad1"
+NumPadTwo = "Numpad2"
+NumPadThree = "Numpad3"
+NumPadFour = "Numpad4"
+NumPadFive = "Numpad5"
+NumPadSix = "Numpad6"
+NumPadSeven = "Numpad7"
+NumPadEight = "Numpad8"
+NumPadNine = "Numpad9"
+Add = "NumpadAdd"
+Subtract = "NumpadSubtract"
+Multiply = "NumpadMultiply"
+Divide = "NumpadDivide"
+Decimal = "NumpadDecimal"
+SpaceBar = "Space"
+Enter = "Enter"
+Tab = "Tab"
+Escape = "Escape"
+BackSpace = "Backspace"
+CapsLock = "CapsLock"
+LeftShift = "ShiftLeft"
+RightShift = "ShiftRight"
+LeftControl = "ControlLeft"
+RightControl = "ControlRight"
+LeftAlt = "AltLeft"
+RightAlt = "AltRight"
+LeftCommand = "MetaLeft"
+RightCommand = "MetaRight"
+Tilde = "Backquote"
+Hyphen = "Minus"
+Equals = "Equal"
+LeftBracket = "BracketLeft"
+RightBracket = "BracketRight"
+Backslash = "Backslash"
+Semicolon = "Semicolon"
+Apostrophe = "Quote"
+Comma = "Comma"
+Period = "Period"
+Slash = "Slash"
+Insert = "Insert"
+Delete = "Delete"
+Home = "Home"
+End = "End"
+PageUp = "PageUp"
+PageDown = "PageDown"
+Up = "ArrowUp"
+Down = "ArrowDown"
+Left = "ArrowLeft"
+Right = "ArrowRight"
+NumLock = "NumLock"
+ScrollLock = "ScrollLock"
+Pause = "Pause"
+LeftMouseButton = "Mouse1"
+RightMouseButton = "Mouse2"
+MiddleMouseButton = "Mouse3"
+ThumbMouseButton = "Mouse4"
+ThumbMouseButton2 = "Mouse5"
+MouseScrollUp = "WheelUp"
+MouseScrollDown = "WheelDown"

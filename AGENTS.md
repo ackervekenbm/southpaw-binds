@@ -4,8 +4,8 @@
 right hand on the keyboard) by rewriting the game's own key bindings file. No
 OS-level remapping, no input hooks: it edits what the game's key menu would edit,
 while the game is closed. Windows first, Linux later. Today: a Rust library, the
-`southpaw` CLI and the editor (Tauri 2 + Svelte) for Counter-Strike 2 and Hell
-Let Loose; the CLI covers CS2 only.
+`southpaw` CLI and the editor (Tauri 2 + Svelte) for Counter-Strike 2, Hell
+Let Loose and RV There Yet?; the CLI covers CS2 only.
 
 ## Layout
 
