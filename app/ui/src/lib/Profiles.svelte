@@ -62,7 +62,7 @@
       return false
     } finally {
       busy = false
-      refocus(() => picker)
+      refocus(() => picker ?? document.querySelector('h1'))
     }
   }
   // Selected even when it fails to load (the page says so), so a broken profile can still be deleted.
@@ -288,7 +288,7 @@
       </section>
     </div>
   {:else if !current && !busy}
-    <div class="empty-page"><button class="btn" onclick={() => guard(() => reload())}>Try again</button></div>
+    <div class="empty-page"><h2>Couldn't load your profiles</h2><button class="btn" onclick={() => guard(() => reload())}>Try again</button></div>
   {/if}
 </Page>
 

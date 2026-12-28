@@ -202,7 +202,7 @@
       {/if}
     </div>
   {:else if failed}
-    <div class="empty-page"><button class="btn" onclick={retry}>Try again</button></div>
+    <div class="empty-page"><h2>Couldn't load the preview</h2><button class="btn" onclick={retry}>Try again</button></div>
   {/if}
 </Page>
 

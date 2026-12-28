@@ -150,7 +150,7 @@
         </table>
       </div>
     {:else if failed}
-      <div class="empty-page"><button class="btn" onclick={retry}>Try again</button></div>
+      <div class="empty-page"><h2>Couldn't load your backups</h2><button class="btn" onclick={retry}>Try again</button></div>
     {/if}
   </div>
 </Page>
