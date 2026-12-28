@@ -43,10 +43,10 @@
   const cap = (c: Category) => c[0].toUpperCase() + c.slice(1)
 
   const select = (r: ActionRow) => (selection = { context: r.context, command: r.command })
-  // The focus goes along, so Enter works after a click next to the button too.
+  // The focus goes along, so Enter works after a click next to the button too; the list stays put under the mouse.
   function rowClick(e: MouseEvent & { currentTarget: HTMLElement }, r: ActionRow) {
     select(r)
-    e.currentTarget.querySelector<HTMLElement>('.pick')?.focus()
+    e.currentTarget.querySelector<HTMLElement>('.pick')?.focus({ preventScroll: true })
   }
   // Enter asks for the key straight away; Space only selects.
   function rowKey(e: KeyboardEvent, r: ActionRow) {
