@@ -1,0 +1,397 @@
+id = "sotf"
+name = "Sons Of The Forest"
+code = "SOTF"
+hue = 150
+engine = "unity"
+accounts = "none"
+installed = "{steam_app_dir}"
+steam_app_id = 1326470
+process_names = ["SonsOfTheForest.exe"]
+format = "unity_json"
+key_semantics = "positional"
+supports_chords = false
+modifier_sided = true
+files = [{ path = "{local_low}/Endnight/SonsOfTheForest/SonsGameSettings.cfg", role = "primary" }]
+
+# Contexts are situations: no key holds two actions inside one.
+# Left out, so never owned: the controller, mouse movement, Escape and Enter, the console and
+# debug keys, the free camera, and the few actions the game gives no key.
+contexts = ["general", "building", "shelter", "vehicle", "menus"]
+context_info = [
+  { id = "general", label = "General" },
+  { id = "building", label = "Building" },
+  { id = "shelter", label = "Shelter" },
+  { id = "vehicle", label = "Vehicle" },
+  { id = "menus", label = "Menus" },
+]
+
+# The game's own defaults, from the key list in its files (2026-12-22). `utility` has none.
+defaults = [
+  { context = "general", key = "KeyW", command = "forward" },
+  { context = "general", key = "KeyS", command = "back" },
+  { context = "general", key = "KeyA", command = "left" },
+  { context = "general", key = "KeyD", command = "right" },
+  { context = "general", key = "Space", command = "jump" },
+  { context = "general", key = "ShiftLeft", command = "run" },
+  { context = "general", key = "ControlLeft", command = "crouch" },
+  { context = "general", key = "KeyE", command = "interact" },
+  { context = "general", key = "Mouse1", command = "primary" },
+  { context = "general", key = "Mouse2", command = "secondary" },
+  { context = "general", key = "KeyR", command = "reload" },
+  { context = "general", key = "KeyG", command = "drop" },
+  { context = "general", key = "KeyI", command = "inventory" },
+  { context = "general", key = "KeyL", command = "lighter" },
+  { context = "general", key = "KeyB", command = "book" },
+  { context = "general", key = "KeyM", command = "gps" },
+  { context = "general", key = "KeyT", command = "walkie" },
+  { context = "general", key = "KeyV", command = "push_to_talk" },
+  { context = "general", key = "KeyP", command = "players" },
+  { context = "general", key = "Digit1", command = "hotkey1" },
+  { context = "general", key = "Digit2", command = "hotkey2" },
+  { context = "general", key = "Digit3", command = "hotkey3" },
+  { context = "general", key = "Digit4", command = "hotkey4" },
+  { context = "general", key = "Digit5", command = "hotkey5" },
+  { context = "general", key = "Digit6", command = "hotkey6" },
+  { context = "general", key = "Digit7", command = "hotkey7" },
+  { context = "general", key = "Digit8", command = "hotkey8" },
+  { context = "general", key = "Digit9", command = "hotkey9" },
+  { context = "general", key = "Digit0", command = "hotkey0" },
+  { context = "building", key = "KeyQ", command = "rotate_left" },
+  { context = "building", key = "KeyR", command = "rotate_right" },
+  { context = "building", key = "KeyC", command = "dismantle" },
+  { context = "building", key = "KeyX", command = "place" },
+  { context = "building", key = "ShiftLeft", command = "batch" },
+  { context = "shelter", key = "KeyE", command = "save" },
+  { context = "shelter", key = "KeyZ", command = "sleep" },
+  { context = "vehicle", key = "KeyW", command = "drive_forward" },
+  { context = "vehicle", key = "KeyS", command = "drive_back" },
+  { context = "vehicle", key = "KeyA", command = "steer_left" },
+  { context = "vehicle", key = "KeyD", command = "steer_right" },
+  { context = "vehicle", key = "ShiftLeft", command = "boost" },
+  { context = "vehicle", key = "Space", command = "handbrake" },
+  { context = "menus", key = "KeyE", command = "confirm" },
+  { context = "menus", key = "KeyG", command = "drop_from_inventory" },
+  { context = "menus", key = "KeyS", command = "skip" },
+]
+
+# `entries`: the key list's entries an action stands for, as the game writes them. All of them
+# get the same key; the first is the one read.
+actions = [
+  # general
+  { id = "forward", internal = "forward", label = "Forward", short = "Fwd", category = "movement", context = "general", input_kind = "button", entries = [
+    ["default/Vertical", "77252a1a-1b85-458f-8ab8-a222adf31574"],
+    ["default/Vertical", "677dc3ee-62b7-4874-954b-f736ef3c4f58"],
+    ["default/Vertical", "e86cce6c-f064-4d9b-8199-8cc61e97804a"],
+  ] },
+  { id = "back", internal = "back", label = "Backward", short = "Back", category = "movement", context = "general", input_kind = "button", entries = [
+    ["default/Vertical", "a7d9b233-e6ea-44b1-97e3-6ce5c4859dbe"],
+    ["default/Vertical", "483ab282-06bb-4491-886c-9b9dab82dccc"],
+    ["default/Vertical", "2b67655f-0f97-4413-8fcf-70cf90b1e1bf"],
+  ] },
+  { id = "left", internal = "left", label = "Left", short = "Left", category = "movement", context = "general", input_kind = "button", entries = [
+    ["default/Horizontal", "64638b32-0f86-4c98-875f-fcba094d74c6"],
+    ["default/Horizontal", "1aa304ba-b478-46c9-9dfb-26d4c578a9d9"],
+    ["default/Horizontal", "d4909320-3f5b-4f33-b02e-f89000e5e2b0"],
+  ] },
+  { id = "right", internal = "right", label = "Right", short = "Right", category = "movement", context = "general", input_kind = "button", entries = [
+    ["default/Horizontal", "6a10e680-8d6f-4720-8ea2-3c28c0bcf0e5"],
+    ["default/Horizontal", "610b2193-7a7c-4a9c-897e-7818f0b96f4f"],
+    ["default/Horizontal", "199d660b-2642-408d-83ff-978de5d880a2"],
+  ] },
+  { id = "jump", internal = "jump", label = "Jump", short = "Jump", category = "movement", context = "general", input_kind = "button", entries = [
+    ["default/Jump", "717a7d3e-274e-4f1d-88f7-df704ddf06ec"],
+    ["default/Jump", "7c8349d4-887d-40b8-b01e-f00c43c0add3"],
+  ] },
+  { id = "run", internal = "run", label = "Run", short = "Run", category = "movement", context = "general", input_kind = "button", entries = [
+    ["default/Run", "55c20cc8-769a-4668-84ba-436372749138"],
+    ["default/Run", "b71c485f-87b2-4723-a016-c71a95a5ed03"],
+  ] },
+  { id = "crouch", internal = "crouch", label = "Crouch", short = "Crouch", category = "movement", context = "general", input_kind = "button", entries = [
+    ["default/Crouch", "30de85e9-7b18-42c7-8f16-0ab719b64b40"],
+    ["default/Crouch", "a8ea9160-a28d-401b-907a-f9c2a41922f8"],
+  ] },
+  { id = "interact", internal = "interact", label = "Interact / take", short = "Use", category = "interface", context = "general", input_kind = "button", entries = [
+    ["default/Use", "8d0ea754-85b1-4804-9cad-8fed878439c1"],
+    ["default/Take", "fa46e2ff-2409-412e-92ec-847d65a9a503"],
+    ["default/Open", "5e4a2c89-dc8b-47a2-9012-76d9b4f2c859"],
+    ["default/Interact", "23c815eb-1795-4801-91cd-413972f72de4"],
+    ["default/RevivePlayer", "820f65d4-e896-4fa0-998b-b3e92fc3a6b6"],
+    ["default/ShoulderTap", "6616a28c-1686-4b3a-b98c-97af293deea1"],
+    ["default/ResetTrap", "32b16ae9-60f7-4fc8-8654-62aaf95c111e"],
+    ["StructureCrafting/AddIngredient", "a5097fff-c7d7-4055-8171-b9006c96af2b"],
+    ["default/Use", "c1c43684-2750-4377-888d-c321db7e70b4"],
+    ["default/Interact", "41859077-7860-441a-b631-792e5d13c3d1"],
+  ] },
+  { id = "primary", internal = "primary", label = "Primary action", short = "Primary", category = "combat", context = "general", input_kind = "button", entries = [
+    ["default/PrimaryAction", "4d8ea29c-2384-4de3-b77d-89ce5a377b41"],
+    ["default/PrimaryAction", "7e7ab7df-3ba9-4fc9-ae4a-12e1d2b690d8"],
+  ] },
+  { id = "secondary", internal = "secondary", label = "Secondary action", short = "Second", category = "combat", context = "general", input_kind = "button", entries = [
+    ["default/SecondaryAction", "53a6888d-f116-43a8-a4b7-984bc77228b2"],
+    ["default/SecondaryAction", "225d4f0f-5350-4c5d-a977-5b6500519f01"],
+  ] },
+  { id = "reload", internal = "reload", label = "Reload", short = "Reload", category = "weapons", context = "general", input_kind = "button", entries = [
+    ["default/Reload", "aec6617b-0fc5-4d2d-a29f-89b77fd7ec20"],
+  ] },
+  { id = "drop", internal = "drop", label = "Drop", short = "Drop", category = "equipment", context = "general", input_kind = "button", entries = [
+    ["default/Drop", "b21285f1-af98-41aa-b96c-cd669b51167f"],
+    ["default/Drop", "b291df99-932c-45e4-93c3-3e615861f202"],
+    ["GrabBag/Exit", "b9241b2b-7936-4566-99d6-2571bf1ed9ac"],
+  ] },
+  { id = "inventory", internal = "inventory", label = "Inventory / quick select", short = "Bag", category = "equipment", context = "general", input_kind = "button", entries = [
+    ["default/OpenInventory", "11af8928-6c25-4367-8b42-eb779e33cd72"],
+    ["default/OpenQuickSelect", "653fe1e5-9b08-4247-807f-e82b8baa3955"],
+    ["Inventory/Inventory", "c2011184-d7b8-4ac4-bcfa-a83e68b607cc"],
+    ["GrabBag/CloseQuickSelect", "c41e0720-95d9-43fc-b129-1e5dd707b3a5"],
+    ["default/OpenInventory", "0987865b-9907-42d1-b63f-8b5c6596aeb8"],
+    ["default/OpenQuickSelect", "865ad1a8-9e43-410f-aba8-972f206ca0c6"],
+  ] },
+  { id = "lighter", internal = "lighter", label = "Lighter / light a fire", short = "Lighter", category = "equipment", context = "general", input_kind = "button", entries = [
+    ["default/Lighter", "5d8b67de-86bf-45c4-a8e9-4bcffc930b69"],
+    ["default/IgniteObject", "47a32ea7-5686-4de4-8085-67cd42c643b5"],
+    ["default/Lighter", "cdb0b458-a92c-4ff7-9fce-353fe753da80"],
+  ] },
+  { id = "utility", internal = "utility", label = "Utility", short = "Utility", category = "equipment", context = "general", input_kind = "button", entries = [
+    ["default/Utility", "2e40b9a2-73b9-4865-93f2-5168b9830126"],
+    ["default/Utility", "59dcff79-90ab-49e6-8efa-30a9f2a64de4"],
+  ] },
+  { id = "book", internal = "book", label = "Building book", short = "Book", category = "equipment", context = "general", input_kind = "button", entries = [
+    ["default/Book", "1ea629e2-faca-4202-b310-ea95be2d9884"],
+    ["default/Book", "946a05c0-867f-4368-8baa-b21c3aa63852"],
+  ] },
+  { id = "gps", internal = "gps", label = "GPS tracker", short = "GPS", category = "equipment", context = "general", input_kind = "button", entries = [
+    ["default/GpsTracker", "eee21bba-d781-4791-a6b8-54cc8797d42e"],
+    ["default/GpsTracker", "45011821-27b4-4a4a-96ec-c984ef1ef7d4"],
+  ] },
+  { id = "walkie", internal = "walkie", label = "Walkie-talkie", short = "Walkie", category = "comms", context = "general", input_kind = "button", entries = [
+    ["default/VoiceChat", "5496a04b-2a85-4940-9851-ff26a29143b9"],
+    ["default/VoiceChat", "8446d646-41d9-4ed3-8850-afdf0e2e7afd"],
+  ] },
+  { id = "push_to_talk", internal = "push_to_talk", label = "Push to talk", short = "Talk", category = "comms", context = "general", input_kind = "button", entries = [
+    ["default/PushToTalk", "98fc6ac2-8727-4515-9391-55742fa8c49d"],
+    ["default/PushToTalk", "549731b5-8936-4afa-8e20-278b5e556694"],
+    ["default/PushToTalk", "b55e8468-a945-4cc2-9eca-15161b4b5259"],
+    ["default/PushToTalk", "7014e22c-e040-46dd-9a0a-78a049a1a7a6"],
+    ["default/PushToTalk", "74c225f6-8515-4cf7-9447-8169f5b11c95"],
+  ] },
+  { id = "players", internal = "players", label = "Player list", short = "Players", category = "interface", context = "general", input_kind = "button", entries = [
+    ["Multiplayer/PlayerList", "ccbe0f53-c3b7-4c6e-80fa-8951fce0908b"],
+  ] },
+  { id = "hotkey1", internal = "hotkey1", label = "Item hotkey 1", short = "Item 1", category = "equipment", context = "general", input_kind = "button", entries = [
+    ["ItemHotkey/Hotkey1", "fc102e96-3e6f-41bb-a5b3-901502621c46"],
+    ["ItemHotkey/SetHotkey1", "484c5461-7bce-472c-85ac-b9ce9c2d8cec"],
+  ] },
+  { id = "hotkey2", internal = "hotkey2", label = "Item hotkey 2", short = "Item 2", category = "equipment", context = "general", input_kind = "button", entries = [
+    ["ItemHotkey/Hotkey2", "f9825918-b4e3-4667-accc-8e79602c9059"],
+    ["ItemHotkey/SetHotkey2", "fe7bd370-29b1-4481-bfa9-cb551fb3db51"],
+  ] },
+  { id = "hotkey3", internal = "hotkey3", label = "Item hotkey 3", short = "Item 3", category = "equipment", context = "general", input_kind = "button", entries = [
+    ["ItemHotkey/Hotkey3", "bab7b8bd-b7b2-45f4-9882-15b4e8138225"],
+    ["ItemHotkey/SetHotkey3", "85dbb030-4d4a-4c11-b365-8df10c099757"],
+  ] },
+  { id = "hotkey4", internal = "hotkey4", label = "Item hotkey 4", short = "Item 4", category = "equipment", context = "general", input_kind = "button", entries = [
+    ["ItemHotkey/Hotkey4", "37d07e72-fb34-4c56-8f52-80ef002fa274"],
+    ["ItemHotkey/SetHotkey4", "17890312-f16b-4087-8624-e084bf75064b"],
+  ] },
+  { id = "hotkey5", internal = "hotkey5", label = "Item hotkey 5", short = "Item 5", category = "equipment", context = "general", input_kind = "button", entries = [
+    ["ItemHotkey/Hotkey5", "5ff63252-14c7-4ff3-adc7-5050165ba720"],
+    ["ItemHotkey/SetHotkey5", "dd5cca9e-5acd-44eb-a0d9-6a48646c564d"],
+  ] },
+  { id = "hotkey6", internal = "hotkey6", label = "Item hotkey 6", short = "Item 6", category = "equipment", context = "general", input_kind = "button", entries = [
+    ["ItemHotkey/Hotkey6", "44b3bd73-7492-4497-9fbb-b6dbf14af136"],
+    ["ItemHotkey/SetHotkey6", "d2e1d38b-b5ec-42b9-b359-352434300aae"],
+  ] },
+  { id = "hotkey7", internal = "hotkey7", label = "Item hotkey 7", short = "Item 7", category = "equipment", context = "general", input_kind = "button", entries = [
+    ["ItemHotkey/Hotkey7", "0fe6972f-0486-45a7-981f-8f950d0264e1"],
+    ["ItemHotkey/SetHotkey7", "9deedc93-1715-400c-a37b-b6589bd50fc8"],
+  ] },
+  { id = "hotkey8", internal = "hotkey8", label = "Item hotkey 8", short = "Item 8", category = "equipment", context = "general", input_kind = "button", entries = [
+    ["ItemHotkey/Hotkey8", "d9358f6a-79a1-4ae0-8670-1d60d565bc95"],
+    ["ItemHotkey/SetHotkey8", "360ecc63-9fcf-468b-afe3-31b8903d38f4"],
+  ] },
+  { id = "hotkey9", internal = "hotkey9", label = "Item hotkey 9", short = "Item 9", category = "equipment", context = "general", input_kind = "button", entries = [
+    ["ItemHotkey/Hotkey9", "ab178936-752a-4e46-b5b3-182eb1cc6c49"],
+    ["ItemHotkey/SetHotkey9", "4e3a8f67-5dbe-4833-b214-7fd603099ac0"],
+  ] },
+  { id = "hotkey0", internal = "hotkey0", label = "Item hotkey 0", short = "Item 0", category = "equipment", context = "general", input_kind = "button", entries = [
+    ["ItemHotkey/Hotkey0", "c80a664a-7a00-420a-a142-df38c10acbd1"],
+    ["ItemHotkey/SetHotkey0", "78e81c8f-bbe5-46e7-abfc-bfe409527e1a"],
+  ] },
+  # building
+  { id = "rotate_left", internal = "rotate_left", label = "Rotate left", short = "RotLeft", category = "other", context = "building", input_kind = "button", entries = [
+    ["default/Rotate", "ba852e0d-0985-46e4-a78e-581f8dd730e7"],
+    ["Construction/RotateElement", "7934e1e5-fb9b-4e2c-adf9-ea6864e25e7f"],
+    ["default/Rotate", "fe4b7b30-5586-4c87-affd-ed33534e168a"],
+    ["GrabBag/CycleCategory", "7d0aa38f-f08b-4c03-8b2b-e35a3672d2cf"],
+  ] },
+  { id = "rotate_right", internal = "rotate_right", label = "Rotate right", short = "RotRight", category = "other", context = "building", input_kind = "button", entries = [
+    ["default/Rotate", "f54cf52d-9545-40af-9949-aed4ccf4b6e0"],
+    ["Construction/RotateElement", "80c89e23-2425-44be-a069-3f80feebdab2"],
+    ["default/Rotate", "3cfcf40a-e687-4906-97da-71d50875eb91"],
+    ["GrabBag/CycleCategory", "a683d75c-b469-4246-9e52-4da1d69dd561"],
+  ] },
+  { id = "dismantle", internal = "dismantle", label = "Dismantle", short = "Remove", category = "other", context = "building", input_kind = "button", entries = [
+    ["Construction/DismantleElement", "93e26a88-a67b-4e24-bfd6-c83e47d80c01"],
+  ] },
+  { id = "place", internal = "place", label = "Place / change mode", short = "Place", category = "other", context = "building", input_kind = "button", entries = [
+    ["default/Place", "7080c5e2-ad50-41e0-8646-a02d0c66325d"],
+    ["default/GoToBuilding", "9f05eedc-c8c0-4de5-9369-7c818071e1b7"],
+    ["Inventory/ToggleInventoryMode", "a4499b61-0e05-4fed-9d40-923650a94366"],
+    ["StructureCrafting/CancelStructure", "bafad7a0-f92d-497e-8097-a8de1f906cb9"],
+    ["StructureCrafting/GoToTutorials", "fc3417df-7f50-4571-afa3-7bc4c7efe5d8"],
+  ] },
+  { id = "batch", internal = "batch", label = "Place several at once", short = "Batch", category = "other", context = "building", input_kind = "button", entries = [
+    ["StructureCrafting/BatchPlace", "cd496f39-0754-4f91-b934-1ea38c2cf115"],
+  ] },
+  # shelter
+  { id = "save", internal = "save", label = "Save", short = "Save", category = "interface", context = "shelter", input_kind = "button", entries = [
+    ["default/Save", "b620c028-ad46-4e62-8908-38a937437980"],
+  ] },
+  { id = "sleep", internal = "sleep", label = "Sleep", short = "Sleep", category = "interface", context = "shelter", input_kind = "button", entries = [
+    ["default/Sleep", "1d239650-bc33-4c00-8b05-06041d114aea"],
+  ] },
+  # vehicle
+  { id = "drive_forward", internal = "drive_forward", label = "Drive forward", short = "Gas", category = "movement", context = "vehicle", input_kind = "button", entries = [
+    ["Vehicle/Throttle", "9f4a6da1-70c8-4d77-be17-2dd5631004d6"],
+  ] },
+  { id = "drive_back", internal = "drive_back", label = "Brake / reverse", short = "Reverse", category = "movement", context = "vehicle", input_kind = "button", entries = [
+    ["Vehicle/Reverse", "2e0f25c2-a3e8-4054-a441-e316c4b58e5d"],
+  ] },
+  { id = "steer_left", internal = "steer_left", label = "Steer left", short = "Left", category = "movement", context = "vehicle", input_kind = "button", entries = [
+    ["Vehicle/Turn", "a1121a62-6968-4a51-8f37-82165ac7d1fa"],
+  ] },
+  { id = "steer_right", internal = "steer_right", label = "Steer right", short = "Right", category = "movement", context = "vehicle", input_kind = "button", entries = [
+    ["Vehicle/Turn", "8f56b0bc-f829-451b-8b76-3b608c5a3f5c"],
+  ] },
+  { id = "boost", internal = "boost", label = "Boost", short = "Boost", category = "movement", context = "vehicle", input_kind = "button", entries = [
+    ["Vehicle/Boost", "300414cf-32b3-467b-a152-02c0b6b3f604"],
+  ] },
+  { id = "handbrake", internal = "handbrake", label = "Handbrake", short = "HBrake", category = "movement", context = "vehicle", input_kind = "button", entries = [
+    ["Vehicle/HandBrake", "f389ec83-b4f5-4f3a-b272-9d188197cfdd"],
+  ] },
+  # menus
+  { id = "confirm", internal = "confirm", label = "Confirm", short = "Confirm", category = "interface", context = "menus", input_kind = "button", entries = [
+    ["Menu/Confirm", "fdcbe3a9-7141-4747-bcfa-88eee5abde64"],
+    ["ModalDialog/ConfirmModal", "909f9b5e-fd94-4737-874b-b071affa88d7"],
+    ["default/Open", "2b74fef0-09a3-4b52-8aca-a43149f3ed6b"],
+  ] },
+  { id = "drop_from_inventory", internal = "drop_from_inventory", label = "Drop from inventory", short = "DropItem", category = "equipment", context = "menus", input_kind = "button", entries = [
+    ["Inventory/DropItemFromInventory", "ac9873ef-65d6-4e8f-a284-11be3d0eadd3"],
+    ["Inventory/ClearCraftingMat", "f28517b6-62ec-4c56-b98d-2f7f326af1ad"],
+  ] },
+  { id = "skip", internal = "skip", label = "Skip cutscene", short = "Skip", category = "interface", context = "menus", input_kind = "button", entries = [
+    ["default/Skip", "7b67e035-27f4-4fa7-90e3-957e66bb11f9"],
+    ["default/Skip", "a532ba56-5778-43ac-9726-7c4be3fe87d3"],
+  ] },
+]
+
+[aliases]
+"<Keyboard>/a" = "KeyA"
+"<Keyboard>/b" = "KeyB"
+"<Keyboard>/c" = "KeyC"
+"<Keyboard>/d" = "KeyD"
+"<Keyboard>/e" = "KeyE"
+"<Keyboard>/f" = "KeyF"
+"<Keyboard>/g" = "KeyG"
+"<Keyboard>/h" = "KeyH"
+"<Keyboard>/i" = "KeyI"
+"<Keyboard>/j" = "KeyJ"
+"<Keyboard>/k" = "KeyK"
+"<Keyboard>/l" = "KeyL"
+"<Keyboard>/m" = "KeyM"
+"<Keyboard>/n" = "KeyN"
+"<Keyboard>/o" = "KeyO"
+"<Keyboard>/p" = "KeyP"
+"<Keyboard>/q" = "KeyQ"
+"<Keyboard>/r" = "KeyR"
+"<Keyboard>/s" = "KeyS"
+"<Keyboard>/t" = "KeyT"
+"<Keyboard>/u" = "KeyU"
+"<Keyboard>/v" = "KeyV"
+"<Keyboard>/w" = "KeyW"
+"<Keyboard>/x" = "KeyX"
+"<Keyboard>/y" = "KeyY"
+"<Keyboard>/z" = "KeyZ"
+"<Keyboard>/0" = "Digit0"
+"<Keyboard>/1" = "Digit1"
+"<Keyboard>/2" = "Digit2"
+"<Keyboard>/3" = "Digit3"
+"<Keyboard>/4" = "Digit4"
+"<Keyboard>/5" = "Digit5"
+"<Keyboard>/6" = "Digit6"
+"<Keyboard>/7" = "Digit7"
+"<Keyboard>/8" = "Digit8"
+"<Keyboard>/9" = "Digit9"
+"<Keyboard>/f1" = "F1"
+"<Keyboard>/f2" = "F2"
+"<Keyboard>/f3" = "F3"
+"<Keyboard>/f4" = "F4"
+"<Keyboard>/f5" = "F5"
+"<Keyboard>/f6" = "F6"
+"<Keyboard>/f7" = "F7"
+"<Keyboard>/f8" = "F8"
+"<Keyboard>/f9" = "F9"
+"<Keyboard>/f10" = "F10"
+"<Keyboard>/f11" = "F11"
+"<Keyboard>/f12" = "F12"
+"<Keyboard>/numpad0" = "Numpad0"
+"<Keyboard>/numpad1" = "Numpad1"
+"<Keyboard>/numpad2" = "Numpad2"
+"<Keyboard>/numpad3" = "Numpad3"
+"<Keyboard>/numpad4" = "Numpad4"
+"<Keyboard>/numpad5" = "Numpad5"
+"<Keyboard>/numpad6" = "Numpad6"
+"<Keyboard>/numpad7" = "Numpad7"
+"<Keyboard>/numpad8" = "Numpad8"
+"<Keyboard>/numpad9" = "Numpad9"
+"<Keyboard>/space" = "Space"
+"<Keyboard>/enter" = "Enter"
+"<Keyboard>/tab" = "Tab"
+"<Keyboard>/escape" = "Escape"
+"<Keyboard>/backspace" = "Backspace"
+"<Keyboard>/capsLock" = "CapsLock"
+"<Keyboard>/leftShift" = "ShiftLeft"
+"<Keyboard>/rightShift" = "ShiftRight"
+"<Keyboard>/leftCtrl" = "ControlLeft"
+"<Keyboard>/rightCtrl" = "ControlRight"
+"<Keyboard>/leftAlt" = "AltLeft"
+"<Keyboard>/rightAlt" = "AltRight"
+"<Keyboard>/leftMeta" = "MetaLeft"
+"<Keyboard>/rightMeta" = "MetaRight"
+"<Keyboard>/contextMenu" = "ContextMenu"
+"<Keyboard>/backquote" = "Backquote"
+"<Keyboard>/minus" = "Minus"
+"<Keyboard>/equals" = "Equal"
+"<Keyboard>/leftBracket" = "BracketLeft"
+"<Keyboard>/rightBracket" = "BracketRight"
+"<Keyboard>/backslash" = "Backslash"
+"<Keyboard>/semicolon" = "Semicolon"
+"<Keyboard>/quote" = "Quote"
+"<Keyboard>/comma" = "Comma"
+"<Keyboard>/period" = "Period"
+"<Keyboard>/slash" = "Slash"
+"<Keyboard>/insert" = "Insert"
+"<Keyboard>/delete" = "Delete"
+"<Keyboard>/home" = "Home"
+"<Keyboard>/end" = "End"
+"<Keyboard>/pageUp" = "PageUp"
+"<Keyboard>/pageDown" = "PageDown"
+"<Keyboard>/upArrow" = "ArrowUp"
+"<Keyboard>/downArrow" = "ArrowDown"
+"<Keyboard>/leftArrow" = "ArrowLeft"
+"<Keyboard>/rightArrow" = "ArrowRight"
+"<Keyboard>/numLock" = "NumLock"
+"<Keyboard>/scrollLock" = "ScrollLock"
+"<Keyboard>/pause" = "Pause"
+"<Keyboard>/printScreen" = "PrintScreen"
+"<Keyboard>/numpadPlus" = "NumpadAdd"
+"<Keyboard>/numpadMinus" = "NumpadSubtract"
+"<Keyboard>/numpadMultiply" = "NumpadMultiply"
+"<Keyboard>/numpadDivide" = "NumpadDivide"
+"<Keyboard>/numpadPeriod" = "NumpadDecimal"
+"<Keyboard>/numpadEnter" = "NumpadEnter"
+"<Mouse>/leftButton" = "Mouse1"
+"<Mouse>/rightButton" = "Mouse2"
+"<Mouse>/middleButton" = "Mouse3"
+"<Mouse>/backButton" = "Mouse4"
+"<Mouse>/forwardButton" = "Mouse5"

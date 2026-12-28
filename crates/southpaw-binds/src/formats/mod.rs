@@ -5,6 +5,7 @@ pub mod changes;
 pub mod kv1;
 pub mod source2_vcfg;
 pub mod ue4_ini;
+pub mod unity_json;
 
 use crate::game::GameDef;
 use crate::model::BindingSet;
@@ -25,6 +26,7 @@ pub enum FormatError {
 pub enum Doc {
     Vcfg(source2_vcfg::Vcfg),
     UeIni(ue4_ini::UeIni),
+    Unity(unity_json::UnityJson),
 }
 
 impl Doc {
@@ -36,6 +38,7 @@ impl Doc {
         match format {
             "source2_vcfg" => Ok(Doc::Vcfg(source2_vcfg::Vcfg::parse(text()?)?)),
             "ue4_ini" => Ok(Doc::UeIni(ue4_ini::UeIni::parse(text()?)?)),
+            "unity_json" => Ok(Doc::Unity(unity_json::UnityJson::parse(text()?)?)),
             other => Err(FormatError::InvalidValue(format!(
                 "unknown file format {other}"
             ))),
@@ -46,6 +49,7 @@ impl Doc {
         match self {
             Doc::Vcfg(v) => source2_vcfg::read_bindings(v, g),
             Doc::UeIni(u) => u.read(g),
+            Doc::Unity(u) => u.read(g),
         }
     }
 
@@ -53,6 +57,7 @@ impl Doc {
         match self {
             Doc::Vcfg(v) => source2_vcfg::write_bindings(v, g, desired),
             Doc::UeIni(u) => u.write(g, desired),
+            Doc::Unity(u) => u.write(g, desired),
         }
     }
 
@@ -61,6 +66,7 @@ impl Doc {
         match self {
             Doc::Vcfg(v) => v.text().as_bytes(),
             Doc::UeIni(u) => u.text().as_bytes(),
+            Doc::Unity(u) => u.text().as_bytes(),
         }
     }
 
@@ -68,6 +74,7 @@ impl Doc {
         match self {
             Doc::Vcfg(v) => v.outside_bindings().into_bytes(),
             Doc::UeIni(u) => u.outside_bindings(g).into_bytes(),
+            Doc::Unity(u) => u.outside_bindings(g).into_bytes(),
         }
     }
 
@@ -77,6 +84,7 @@ impl Doc {
         match self {
             Doc::Vcfg(_) => None,
             Doc::UeIni(u) => u.clash(g),
+            Doc::Unity(u) => u.clash(g),
         }
     }
 
@@ -87,6 +95,8 @@ impl Doc {
             Doc::Vcfg(v) if v.was_empty() => vec!["bindings".into()],
             Doc::Vcfg(_) => vec![],
             Doc::UeIni(u) => u.missing(),
+            // Keys it leaves out are normal: they are the defaults.
+            Doc::Unity(_) => vec![],
         }
     }
 

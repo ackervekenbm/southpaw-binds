@@ -114,6 +114,10 @@ pub struct ActionDef {
     pub category: Category,
     pub context: String,
     pub input_kind: InputKind,
+    /// For files that name keys by id: every entry this action stands for, as (name, id). They
+    /// all get the same key; the first is the one read.
+    #[serde(default)]
+    pub entries: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -440,7 +444,7 @@ mod tests {
                 );
             }
             let ids: Vec<String> = crate::games().into_iter().map(|g| g.id).collect();
-            assert_eq!(ids, ["cs2", "hll"]);
+            assert_eq!(ids, ["cs2", "hll", "sotf"]);
         }
 
         #[test]
@@ -530,6 +534,76 @@ mod tests {
                 &g,
             );
             assert_eq!(h.suggested, Start::AsIs);
+        }
+    }
+
+    mod sotf {
+        use super::*;
+        use crate::formats::{fx, Doc};
+        use crate::profile::Profile;
+        use crate::remap::{start_hint, translate};
+        use std::collections::HashSet;
+
+        fn sotf() -> GameDef {
+            GameDef::from_toml(crate::GAME_SOTF).unwrap()
+        }
+
+        #[test]
+        fn every_action_has_entries_and_no_entry_is_shared() {
+            let g = sotf();
+            let mut seen = HashSet::new();
+            for a in &g.actions {
+                assert!(!a.entries.is_empty(), "{}", a.id);
+                for (_, id) in &a.entries {
+                    assert!(id.len() == 36 && seen.insert(id.clone()), "{} {id}", a.id);
+                }
+            }
+        }
+
+        #[test]
+        fn entries_are_named_as_the_game_names_them() {
+            let g = sotf();
+            let file: serde_json::Value = serde_json::from_str(&fx("sotf_right_hand.cfg")).unwrap();
+            let l = file["_settings"].as_array().unwrap();
+            let own = l
+                .iter()
+                .find(|s| s["Name"] == "Input.CustomBinding")
+                .unwrap();
+            let own: serde_json::Value =
+                serde_json::from_str(own["StringValue"].as_str().unwrap()).unwrap();
+            for b in own["bindings"].as_array().unwrap() {
+                let known = g
+                    .actions
+                    .iter()
+                    .flat_map(|a| &a.entries)
+                    .find(|(_, id)| b["id"] == **id);
+                assert_eq!(b["action"], known.expect("every saved entry is defined").0);
+            }
+        }
+
+        #[test]
+        fn defaults_are_one_nameable_key_per_action_and_survive_the_swap() {
+            let g = sotf();
+            let Defaults::Inline(list) = &g.defaults else {
+                panic!("inline")
+            };
+            let set = g.inline_defaults().unwrap();
+            assert_eq!(set.0.len(), list.len(), "two actions on one key");
+            for d in list {
+                let of = |a: &&ActionDef| a.context == d.context && a.internal == d.command;
+                assert_eq!(g.actions.iter().filter(of).count(), 1, "{}", d.command);
+                let same = list.iter().filter(|x| x.command == d.command);
+                assert_eq!(same.count(), 1, "{}", d.command);
+                assert!(g.allows(&kid(&d.key), Layout::Iso), "{}", d.key);
+            }
+            let p = Profile::from_toml(crate::PRESET_OKL).unwrap().profile;
+            let new = translate(&set, &p, &g);
+            let mut doc = Doc::parse("unity_json", fx("sotf_no_keys.cfg")).unwrap();
+            doc.write(&g, &new).unwrap();
+            assert_eq!(doc.read(&g), new);
+            let mine = Doc::parse("unity_json", fx("sotf_right_hand.cfg")).unwrap();
+            let hint = start_hint(&set, &mine.read(&g), &p, &g);
+            assert_eq!(hint.suggested, crate::editor::Start::AsIs);
         }
     }
 }
