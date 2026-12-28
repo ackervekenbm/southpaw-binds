@@ -9,7 +9,7 @@
   import { openPage, setSteamRoot } from './api'
   import type { GameEntry } from './bindings/GameEntry'
   import { named } from './facts'
-  import { refocus } from './focus'
+  import { claim, refocus } from './focus'
   import GameCover from './GameCover.svelte'
   import Icon from './Icon.svelte'
   import Status from './Status.svelte'
@@ -53,7 +53,7 @@
   >
     <label for="steam-folder">Steam folder</label>
     <div class="row">
-      <input class="input" id="steam-folder" placeholder="C:\Program Files (x86)\Steam" aria-invalid={!!error} aria-describedby="steam-help" bind:value={folder} />
+      <input class="input" id="steam-folder" use:claim placeholder="C:\Program Files (x86)\Steam" aria-invalid={!!error} aria-describedby="steam-help" bind:value={folder} />
       <button class="btn" disabled={!folder.trim()}>Use this folder</button>
     </div>
     <span class={error ? 'err' : 'muted small'} id="steam-help">
