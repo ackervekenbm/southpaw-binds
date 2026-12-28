@@ -23,3 +23,15 @@
   font-weight: 650;
   box-shadow: var(--shadow);
 }
+
+/* Windows contrast themes. Category and game colours carry meaning, so those keep the app's own colours.
+   Current, pressed and selected lose their fill there: an inset outline says it, and the focus ring stays outside. */
+@media (forced-colors: active) {
+  .cap, .dot, .chip .dot, .keys-legend i, .tprev, .na, .cover { forced-color-adjust: none; }
+  .kb .cap { border-color: Canvas; }
+  .cap:focus-visible, .kbd-card .cap.iso:focus-visible, .game-in:has(.hit:focus-visible) .cover { outline-color: CanvasText; }
+  .cap.loses, .cap.from, .cap.skip { background-color: var(--panel) !important; }
+  .keys-legend i.away { border-color: CanvasText; }
+  [aria-current], [aria-pressed='true'], [aria-selected='true'] { outline: 2px solid Highlight !important; outline-offset: -2px !important; }
+  :is([aria-current], [aria-pressed='true'], [aria-selected='true']):focus-visible { outline: 4px double Highlight !important; outline-offset: 2px !important; }
+}
