@@ -83,9 +83,6 @@ jobs:
       - name: Cache cargo
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-      - name: Run tests
-        run: cargo test --locked
-
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -98,6 +95,9 @@ jobs:
         run: |
           npm ci
           npm run build
+
+      - name: Run tests
+        run: cargo test --workspace --locked
 
       - name: Give this build its version
         shell: bash
