@@ -8,6 +8,7 @@
   import type { GameEntry } from './bindings/GameEntry'
   import type { ViewModel } from './bindings/ViewModel'
   import type { WhichFileResult } from './bindings/WhichFileResult'
+  import { claim, refocus } from './focus'
   import Page from './Page.svelte'
 
   let {
@@ -28,6 +29,8 @@
   let started = $state(false)
   let result = $state<WhichFileResult | null>(null)
   let busy = $state(false)
+  // One button for both steps, so the focus stays on it.
+  let main = $state<HTMLButtonElement>()
   const found = $derived(result?.kind === 'Confirmed' || result?.kind === 'Several')
 
   async function step(call: () => Promise<void>) {
@@ -38,6 +41,7 @@
       error = String(e)
     }
     busy = false
+    refocus(() => main)
   }
   const start = () =>
     step(async () => {
@@ -69,7 +73,7 @@
       <Banner tone="warn"><b>Nothing changed yet.</b> Did you quit {game.name}? Then press Done again.</Banner>
     {/if}
     {#if found}
-      <div class="row"><button class="btn primary" onclick={ondone}>Continue</button></div>
+      <div class="row"><button class="btn primary" use:claim onclick={ondone}>Continue</button></div>
     {:else}
       <div class="card pad">
         <ol class="steps big">
@@ -79,8 +83,7 @@
         </ol>
       </div>
       <div class="row">
-        {#if started}<button class="btn primary" disabled={busy} onclick={finish}>Done</button>
-        {:else}<button class="btn primary" disabled={busy} onclick={start}>Start the check</button>{/if}
+        <button class="btn primary" bind:this={main} disabled={busy} onclick={started ? finish : start}>{started ? 'Done' : 'Start the check'}</button>
         <button class="btn quiet" disabled={busy} onclick={ondone}>Skip for now</button>
       </div>
     {/if}
