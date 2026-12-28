@@ -9,6 +9,7 @@
   import { openPage, setSteamRoot } from './api'
   import type { GameEntry } from './bindings/GameEntry'
   import { named } from './facts'
+  import { refocus } from './focus'
   import GameCover from './GameCover.svelte'
   import Icon from './Icon.svelte'
   import Status from './Status.svelte'
@@ -17,6 +18,7 @@
   let { games, scanning, onscan, onclose }: { games: GameEntry[]; scanning: boolean; onscan: () => Promise<void>; onclose: () => void } = $props()
 
   let query = $state('')
+  let search = $state<HTMLInputElement>()
   // One letter would name every game.
   const asked = $derived(query.trim().length > 1)
   const hits = $derived(asked ? games.filter((g) => named(g, query)) : [])
@@ -33,6 +35,7 @@
       changing = false
       folder = ''
       await onscan()
+      refocus(() => search)
     } catch (e) {
       error = String(e)
     }
@@ -58,7 +61,7 @@
     </span>
   </form>
 {/snippet}
-{#snippet again()}<button class="btn sm" disabled={scanning} onclick={onscan}><Icon name="scan" />{scanning ? 'Scanning…' : 'Scan again'}</button>{/snippet}
+{#snippet again()}<button class="btn sm" aria-disabled={scanning} onclick={onscan}><Icon name="scan" />{scanning ? 'Scanning…' : 'Scan again'}</button>{/snippet}
 
 <dialog class="dialog" aria-labelledby="add-title" bind:this={dialog} use:show {onclose}>
   <header>
@@ -70,7 +73,7 @@
     <span class="search">
       <Icon name="search" />
       <!-- svelte-ignore a11y_autofocus -->
-      <input class="input" type="search" autofocus aria-label="Name of the game" placeholder="Type the game's name" bind:value={query} />
+      <input class="input" type="search" bind:this={search} autofocus aria-label="Name of the game" placeholder="Type the game's name" bind:value={query} />
     </span>
   </div>
   <div aria-live="polite">

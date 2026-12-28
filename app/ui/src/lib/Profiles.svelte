@@ -84,6 +84,11 @@
     // Let go: a selection kept after pairing would make the next Enter pair it again.
     selected = null
   }
+  function unpairSelected() {
+    if (!doc || !selected) return
+    doc = unpair(doc, selected)
+    refocus(() => picker)
+  }
   async function save() {
     if (!slug || !doc || nameless) return false
     const s = slug
@@ -254,7 +259,7 @@
           <p>{ro ? '' : 'Drag a key onto another key to pair them. '}Click a key to see its pair.</p>
         {:else if mate}
           {@render two(selected, mate)}
-          {#if !ro}<button class="btn" onclick={() => doc && selected && (doc = unpair(doc, selected))}>Unpair</button>{/if}
+          {#if !ro}<button class="btn" onclick={unpairSelected}>Unpair</button>{/if}
           {#if missing.includes(selected) || missing.includes(mate)}<p>Your keyboard doesn't have the {sidedName(missing.includes(mate) ? mate : selected)} key by left Shift, so games skip this pair.</p>
           {:else if !ro}<p>Or drag {sidedName(selected)} onto another key.</p>{/if}
         {:else}
