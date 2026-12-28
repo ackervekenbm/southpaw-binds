@@ -139,7 +139,7 @@
           <div class="full">
             <Banner tone="error">
               <b>{game.name} is running.</b> Quit the game first, then apply.
-              {#snippet action()}<button class="btn" disabled={busy} onclick={load}>Check again</button>{/snippet}
+              {#snippet action()}<button class="btn" disabled={busy} onclick={retry}>Check again</button>{/snippet}
             </Banner>
           </div>
         {/if}
