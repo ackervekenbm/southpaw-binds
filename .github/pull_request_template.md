@@ -11,7 +11,7 @@ Fixes #
   - [ ] `cargo clippy --all-targets -- -D warnings` (core; CI `check` runs `--workspace`)
   - [ ] `cargo test` (Linux, core; CI `check` runs `--workspace`)
   - [ ] `npm run check && npm test && npm run build` (in `app/ui`)
-  - [ ] Tests on Windows (CI `windows`, or the zigbuild test exe, which also runs the app's tests)
+  - [ ] Tests on Windows (CI `windows`, or the zigbuild test exes)
   - [ ] Tests added or updated
 - [ ] 🎮 Real game files
   - [ ] Checked against a real install, a `real-pc` issue opened, or not affected
