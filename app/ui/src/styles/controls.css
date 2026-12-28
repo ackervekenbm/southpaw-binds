@@ -40,7 +40,7 @@ h1:focus, .keyinfo h3:focus { outline: none; }
 .bar-title .back { margin-left: -8px; }
 .bar-tools { display: flex; align-items: center; gap: var(--s2); flex: none; }
 .bar-sep { width: 1px; height: 24px; margin: 0 var(--s1); background: var(--line); }
-.body { overflow: auto; padding: var(--s5); }
+.body { flex: 1; min-height: 0; overflow: auto; padding: var(--s5); }
 .page { display: flex; flex-direction: column; gap: var(--s5); max-width: 1100px; }   /* reading pages; the editor uses the full width */
 
 /* Narrow window: the same menu entries as an icon rail, so the keyboard keeps its size.
@@ -184,7 +184,7 @@ button.card[aria-pressed='true'] { border-color: var(--accent); box-shadow: inse
 .table th { height: 36px; padding: 0 var(--s4); color: var(--muted); font-size: var(--t-xs); font-weight: 550; text-align: left; white-space: nowrap; }
 .table td { height: 44px; padding: 6px var(--s4); border-top: 1px solid var(--line); }
 .table tbody tr:hover { background: var(--raise-hover); }
-.table tbody tr[aria-selected='true'] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.table tbody tr:has(button.pick[aria-pressed='true']) { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 /* An empty page. Not ".empty": that is an unused cap (.cap.empty). */
 .empty-page { display: flex; flex-direction: column; align-items: center; gap: var(--s3); padding: 64px 24px; text-align: center; color: var(--muted); }
 .empty-page h2 { color: var(--fg); }

@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script lang="ts">
+  import type { ActionRow } from './bindings/ActionRow'
   import type { ViewModel } from './bindings/ViewModel'
   import CapView, { type OnCap } from './Cap.svelte'
   import { link, moves } from './connectors'
@@ -21,6 +22,7 @@
     drag = null,
     onpick,
     onclear,
+    onchange,
   }: {
     vm: ViewModel
     mode: Mode
@@ -30,6 +32,8 @@
     onpick: (e: PointerEvent, source: DragSource, label: string) => void
     /** Right-click: clears everything the key holds in this view. */
     onclear: (key: string) => void
+    /** Enter on a key: ask for a new key for its action. */
+    onchange: (row: ActionRow) => void
   } = $props()
 
   // One key can hold several commands (a whole tab's situations): the first is shown, with a count.
@@ -71,6 +75,10 @@
     const s = byKey.get(key)?.[0] ?? (left.has(key) ? vm.actions.find((r) => r.keys.length && r.from_keys.includes(key) && !r.keys.includes(key)) : undefined)
     return s ? { context: s.context, command: s.command, key } : null
   }
+  function change(key: string) {
+    const row = rowOf(vm, identityOf(key))
+    if (row) onchange(row)
+  }
   let hovered = $state<string | null>(null)
   // A drag shows only where it comes from and would land.
   const row = $derived(drag ? undefined : rowOf(vm, identityOf(hovered) ?? selection))
@@ -96,6 +104,7 @@
         onhover={(over) => (hovered = over ? cap.key : null)}
         onpick={mode === 'edit' && on.length ? (e, label) => onpick(e, source(cap.key, on), label) : undefined}
         onclear={mode === 'edit' && on.length ? () => onclear(cap.key) : undefined}
+        onchange={mode === 'edit' && on.length ? () => change(cap.key) : undefined}
       />
     {/each}
     <svg class="lines" viewBox="0 0 {width} {height}" preserveAspectRatio="none" aria-hidden="true">

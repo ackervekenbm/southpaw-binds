@@ -238,7 +238,7 @@
         selection = null
       }}
     />
-    <Keyboard vm={shown} {mode} bind:selection drag={over} onpick={drag.down} onclear={(key) => clear(ids, key)} />
+    <Keyboard vm={shown} {mode} bind:selection drag={over} onpick={drag.down} onclear={(key) => clear(ids, key)} onchange={capture} />
     {#if capturing}
       <!-- Under the strip that asks: takes the mouse buttons and the wheel; every key goes to the window handler. -->
       <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -313,6 +313,10 @@
     inset: 0;
     z-index: 8;
     background: color-mix(in srgb, var(--bg) 55%, transparent);
+  }
+  /* Focus scrolls what is under the sticky key strip clear of it (the strip with chips is up to ~125px). */
+  .editor :global(.keyinfo ~ * :is(summary, input, select, button)) {
+    scroll-margin-top: 160px;
   }
   .editor :global(.keyinfo.capture) {
     z-index: 9;

@@ -47,15 +47,26 @@
   </div>
   {#if tools}<div class="bar-tools">{@render tools()}</div>{/if}
 </header>
-<main class="body">
+<main>
+  <!-- Above the part that scrolls: always in view, and never over a page's own sticky bar. -->
   {#if error}
     <div class="page-error"><Banner tone="error" ondismiss={() => (error = null)}>{error}</Banner></div>
   {/if}
-  {@render children()}
+  <div class="body">{@render children()}</div>
 </main>
 
 <style>
+  main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
   .page-error {
-    margin-bottom: var(--s4);
+    padding: var(--s3) var(--s5);
+  }
+  @media (max-width: 1080px) {
+    .page-error {
+      padding: var(--s3) var(--s4);
+    }
   }
 </style>
