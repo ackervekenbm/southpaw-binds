@@ -76,8 +76,8 @@
       error = String(e)
     }
     busy = false
-    // Refused: back to Apply. Done: "Back to the keyboard" has taken it.
-    refocus(() => ask)
+    // Refused: back to Apply, unless a warning blocks it now. Done: "Back to the keyboard" has taken it.
+    refocus(() => (blocked ? document.querySelector('h1') : ask))
   }
   // The row goes: on to the next one's button, else the previous, else the title.
   async function keep(button: HTMLElement, context: string, command: string) {
