@@ -40,18 +40,27 @@
   let pv = $state<PreviewView | null>(null)
   let done = $state<Applied | null>(null)
   let busy = $state(false)
+  // Stays after the error is dismissed, so there is always a way to try again.
+  let failed = $state(false)
   let asking = $state(false)
   let ask = $state<HTMLButtonElement>()
 
   async function load() {
     try {
       pv = await previewApply()
+      failed = false
     } catch (e) {
       pv = null
+      failed = true
       error = String(e)
     }
   }
   onMount(load)
+  async function retry() {
+    error = null
+    await load()
+    refocus(() => document.querySelector('h1'))
+  }
 
   const n = $derived(pv?.rows.length ?? 0)
   const running = $derived(pv?.warnings.some((w) => w.kind === 'GameRunning') ?? false)
@@ -159,7 +168,7 @@
                     <td>{@render keys(r.to, true)}</td>
                     <td class="act">
                       {#if !done}
-                        <button class="btn quiet sm" disabled={busy} aria-label="Keep {r.label} as it is" title="Drop this change: {r.label} keeps the keys it has now" onclick={(e) => keep(e.currentTarget, r.context, r.command)}>Keep as it is</button>
+                        <button class="btn quiet sm" disabled={busy} aria-label="Keep as it is: {r.label}" title="Drop this change: {r.label} keeps the keys it has now" onclick={(e) => keep(e.currentTarget, r.context, r.command)}>Keep as it is</button>
                       {/if}
                     </td>
                   </tr>
@@ -192,8 +201,8 @@
         </aside>
       {/if}
     </div>
-  {:else if error}
-    <div class="empty-page"><button class="btn" onclick={() => ((error = null), load())}>Try again</button></div>
+  {:else if failed}
+    <div class="empty-page"><h2>Couldn't load the preview</h2><button class="btn" onclick={retry}>Try again</button></div>
   {/if}
 </Page>
 
