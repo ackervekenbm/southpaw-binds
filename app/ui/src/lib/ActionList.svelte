@@ -43,6 +43,11 @@
   const cap = (c: Category) => c[0].toUpperCase() + c.slice(1)
 
   const select = (r: ActionRow) => (selection = { context: r.context, command: r.command })
+  // The focus goes along, so Enter works after a click next to the button too.
+  function rowClick(e: MouseEvent & { currentTarget: HTMLElement }, r: ActionRow) {
+    select(r)
+    e.currentTarget.querySelector<HTMLElement>('.pick')?.focus()
+  }
   // Enter asks for the key straight away; Space only selects.
   function rowKey(e: KeyboardEvent, r: ActionRow) {
     if (e.key !== 'Enter' && e.key !== ' ') return
@@ -84,7 +89,7 @@
           {#each g.rows as r (r.command)}
             <!-- The button is the keyboard's way in; a click anywhere on the row selects too. -->
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-            <tr onclick={() => select(r)}>
+            <tr onclick={(e) => rowClick(e, r)}>
               <td><button class="pick" aria-pressed={r === row} onkeydown={(e) => rowKey(e, r)}>{r.label}</button></td>
               <td><span class="row"><span class="dot" style:--c="var(--cat-{r.category})"></span>{cap(r.category)}</span></td>
               <td>{@render keys(r.default_keys)}</td>

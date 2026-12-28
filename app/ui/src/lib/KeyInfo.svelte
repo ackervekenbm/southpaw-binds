@@ -52,6 +52,8 @@
   function question(el: HTMLElement) {
     asked = true
     claim(el)
+    // Asked from a key on the keyboard, the strip under it can be out of view.
+    el.closest('section')?.scrollIntoView({ block: 'nearest' })
   }
   function changeKey(el: HTMLElement) {
     if (asked) claim(el)
