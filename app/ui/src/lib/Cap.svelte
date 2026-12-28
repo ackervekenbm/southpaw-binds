@@ -13,7 +13,7 @@
   import type { Cap } from './bindings/Cap'
   import EnterShape from './EnterShape.svelte'
   import Icon from './Icon.svelte'
-  import { keyName } from './labels'
+  import { keyName, sidedName } from './labels'
 
   let {
     cap,
@@ -27,6 +27,7 @@
     onhover,
     onpick,
     onclear,
+    onchange,
   }: {
     cap: Cap
     on: OnCap[]
@@ -41,11 +42,25 @@
     /** Undefined where nothing can be dragged: an empty key, or the defaults view. */
     onpick?: (e: PointerEvent, label: string) => void
     onclear?: () => void
+    /** Enter on the cap: ask for its new key. Undefined where there is nothing to change. */
+    onchange?: () => void
   } = $props()
 
   // Several situations at once: the first action is the cap's face, the badge counts them all.
   const s = $derived(on[0])
   const legend = $derived(keyName(cap.key))
+  const edited = $derived(on.some((k) => k.status === 'Edited'))
+  // What a screen reader says: the side or the numpad in the name, and the state the look shows.
+  const spoken = $derived(
+    sidedName(cap.key) + (s ? `: ${on.map((k) => k.label).join(', ')}` : '') + (moved ? ', moved to another key' : '') + (edited ? ', your edit' : ''),
+  )
+  // Space stays the button's own click, which selects.
+  function onkeydown(e: KeyboardEvent) {
+    if (e.key !== 'Enter' || e.repeat || !onchange) return
+    e.preventDefault()
+    onselect()
+    onchange()
+  }
   const iso = $derived(cap.key === 'Enter' && cap.h === 8)
   // "ZoomOut" may break as Zoom/Out: the short labels are camel-cased.
   const parts = $derived(s?.short.split(/(?<=[a-z])(?=[A-Z])/) ?? [])
@@ -70,12 +85,13 @@
   style:--fill={s && `var(--cat-${s.category})`}
   style:--ink={s && `var(--cat-${s.category}-fg)`}
   title={on.map((k) => k.label).join('\n') || legend}
-  aria-label={s ? `${legend}: ${on.map((k) => k.label).join(', ')}` : legend}
+  aria-label={spoken}
   aria-pressed={selected}
   onpointerenter={() => onhover(true)}
   onpointerleave={() => onhover(false)}
   onfocus={onselect}
   onclick={onselect}
+  {onkeydown}
   onpointerdown={(e) => e.button === 0 && onpick?.(e, on.length > 1 ? `${s.label} +${on.length - 1}` : s.label)}
   oncontextmenu={(e) => {
     e.preventDefault()
@@ -85,7 +101,7 @@
   {#if iso}<EnterShape />{/if}
   <span class="lg">{legend}</span>
   {#if s}<span class="sh" class:lng={long}>{#each parts as p, i (i)}{#if i}<wbr />{/if}{p}{/each}</span>{/if}
-  {#if on.length > 1 || on.some((k) => k.status === 'Edited')}
-    <span class="n" class:low={legend.length > 4 && cap.w < 7}>{#if on.some((k) => k.status === 'Edited')}<Icon name="edit" />{/if}{on.length > 1 ? `×${on.length}` : ''}</span>
+  {#if on.length > 1 || edited}
+    <span class="n" class:low={legend.length > 4 && cap.w < 7}>{#if edited}<Icon name="edit" />{/if}{on.length > 1 ? `×${on.length}` : ''}</span>
   {/if}
 </button>

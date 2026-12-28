@@ -55,7 +55,13 @@
 </main>
 
 <style>
+  /* Stays in view when the page is scrolled; above the editor's sticky key strip. */
   .page-error {
+    position: sticky;
+    top: -8px;
+    z-index: 7;
     margin-bottom: var(--s4);
+    border-radius: var(--radius);
+    background: var(--bg);
   }
 </style>

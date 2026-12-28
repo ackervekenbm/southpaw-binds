@@ -78,7 +78,7 @@
   <section class="card keyinfo">
     <div class="big none" aria-hidden="true">?</div>
     <div class="what">
-      <div>{mode === 'edit' ? 'Click a key to see what it does.' : 'Click a key to see what it does in the game.'}</div>
+      <div>{mode === 'edit' ? 'Click a key to see what it does, or press Enter on one to change it.' : 'Click a key to see what it does in the game.'}</div>
       <div class="small muted">
         {#if mode === 'edit'}Drag it onto another key to move it. Right-click clears it.{:else}This is the game as it comes. Turn off <b>Game defaults</b> to edit.{/if}
       </div>

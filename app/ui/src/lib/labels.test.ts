@@ -15,6 +15,14 @@ describe('labels', () => {
     expect(sidedName('KeyW')).toBe('W')
   })
 
+  it('sided_name_tells_the_numpad_from_the_digit_row', () => {
+    expect(sidedName('Numpad1')).toBe('Num 1')
+    expect(sidedName('NumpadAdd')).toBe('Num +')
+    expect(sidedName('NumpadEnter')).toBe('Num Enter')
+    expect(sidedName('Digit1')).toBe('1')
+    expect(sidedName('NumLock')).toBe('Num')
+  })
+
   it('every_drawn_key_has_a_label', () => {
     for (const cap of fresh.caps) expect(capLabel(cap.key), cap.key).toBeTruthy()
   })

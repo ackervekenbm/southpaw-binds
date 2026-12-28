@@ -54,6 +54,9 @@
   const target = $derived(drag && drag.to !== drag.from ? drag.to : null)
   const loses = $derived(drag && target ? [partners.get(drag.from), partners.get(target)].filter((k) => k !== drag?.from && k !== target) : [])
 
+  // Text on the cap: a numpad key keeps its bare legend, which fits.
+  const onCap = (k: string) => (k.startsWith('Numpad') ? keyName(k) : sidedName(k))
+
   function onkey(e: KeyboardEvent, key: string) {
     if (e.key !== 'Enter' && e.key !== ' ') return
     e.preventDefault()
@@ -116,7 +119,7 @@
       >
         {#if iso}<EnterShape />{/if}
         <span class="lg">{keyName(cap.key)}</span>
-        {#if named}<span class="mate" class:long={sidedName(named).length > 3}><Icon name="swap" />{sidedName(named)}</span>{/if}
+        {#if named}<span class="mate" class:long={onCap(named).length > 3}><Icon name="swap" />{onCap(named)}</span>{/if}
       </svelte:element>
     {/each}
     <svg class="lines" viewBox="0 0 {width} {height}" preserveAspectRatio="none" aria-hidden="true">
