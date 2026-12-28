@@ -1260,7 +1260,9 @@ impl AppCore {
         g.file_confirmed = confirmed;
         let current = games::current(&g.env, &target).map_err(msg)?;
         // The target may also have been edited before the check started: compare what it holds.
-        if current != g.current
+        // With the session's own, so a rebuild that failed is done again on the next try.
+        let stale = g.session.as_ref().is_some_and(|s| *s.current() != current);
+        if stale
             || matches!(
                 result,
                 WhichFileResult::Confirmed { .. } | WhichFileResult::Several { .. }
@@ -2819,6 +2821,31 @@ mod tests {
         let r = c.which_file_finish().unwrap();
         assert_eq!(r.result, WhichFileResult::NothingChanged);
         assert!(r.view.unwrap().can_undo);
+    }
+
+    #[test]
+    fn which_file_rebuilds_after_a_failed_try() {
+        let e = Env::new();
+        let mut c = core(&e);
+        c.open("cs2".into(), 42).unwrap();
+        c.start(Start::Keep, None).unwrap();
+        c.which_file_start().unwrap();
+        e.w(
+            &e.primary(),
+            &read(&e.primary()).replace("\"+forward\"", "\"+back\""),
+        );
+        // A folder where the snapshot goes makes taking it fail.
+        std::fs::remove_file(keep_base(&e)).unwrap();
+        std::fs::create_dir(keep_base(&e)).unwrap();
+        assert!(c.which_file_finish().is_err());
+        std::fs::remove_dir(keep_base(&e)).unwrap();
+        c.which_file_start().unwrap();
+        let r = c.which_file_finish().unwrap();
+        assert_eq!(r.result, WhichFileResult::NothingChanged);
+        assert_eq!(
+            command_on(&r.view.unwrap(), "KeyW").as_deref(),
+            Some("+back")
+        );
     }
 
     #[test]
