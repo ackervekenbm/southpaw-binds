@@ -306,13 +306,16 @@ fn three_files_apply_status_restore_roundtrip() {
 
 #[test]
 fn relative_file_is_backed_up_once_and_restores() {
-    // Relative to the keys folder, and with a relative Steam folder too.
-    for steam in [None, Some(".")] {
+    // Relative to the keys folder, by a detour, and with a relative Steam folder too.
+    for (steam, detour) in [(None, false), (None, true), (Some("."), false)] {
         let e = Env::new();
         let before = read(&e.primary());
         let name = e.primary().file_name().unwrap().to_owned();
         let (cwd, file) = match steam {
-            None => (e.primary().parent().unwrap().to_owned(), name.into()),
+            None => {
+                let up = Path::new(if detour { "../cfg" } else { "" });
+                (e.primary().parent().unwrap().to_owned(), up.join(name))
+            }
             Some(_) => {
                 let root = e.root.path().to_owned();
                 let file = e.primary().strip_prefix(&root).unwrap().to_owned();
@@ -337,6 +340,7 @@ fn relative_file_is_backed_up_once_and_restores() {
         }
         assert!(o.status.success(), "{err}");
         assert_ne!(read(&e.primary()), before);
+        assert!(e.ok(&["status"]).contains("ok"));
         let backups = run(&["backups"]).stdout;
         let backups = String::from_utf8(backups).unwrap();
         let o = run(&["restore", backups.split_whitespace().next().unwrap()]);

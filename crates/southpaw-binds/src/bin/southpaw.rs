@@ -130,12 +130,12 @@ fn run_plan(e: &GameEnv, a: &PlanArgs) -> Result<(Plan, PathBuf)> {
 /// The path as this account's own files spell it, so a relative or differently written `--file` or
 /// `--also` is backed up once, under a name that can be restored.
 fn own_spelling(e: &GameEnv, f: &Path) -> Result<PathBuf> {
-    let f = std::path::absolute(f)?;
+    let real = |p: &Path| std::fs::canonicalize(p).or_else(|_| std::path::absolute(p));
+    let f = real(f)?;
     Ok(games::candidates(e)
         .into_iter()
         .map(|(_, p)| p)
-        // `--steam-root` may be relative too.
-        .find(|p| std::path::absolute(p).is_ok_and(|p| apply::same_file_path(&p, &f)))
+        .find(|p| real(p).is_ok_and(|p| apply::same_file_path(&p, &f)))
         .unwrap_or(f))
 }
 
@@ -300,7 +300,9 @@ fn discover(root: &std::path::Path, env: Result<GameEnv>) -> Result<()> {
     Ok(())
 }
 
-fn run(cli: Cli) -> Result<()> {
+fn run(mut cli: Cli) -> Result<()> {
+    // Its files are recorded in backups and state.json, so they must not depend on the folder.
+    cli.steam_root = cli.steam_root.map(std::path::absolute).transpose()?;
     let root = cli
         .steam_root
         .clone()
