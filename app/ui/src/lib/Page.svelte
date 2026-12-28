@@ -4,6 +4,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import Banner from './Banner.svelte'
+  import { claim } from './focus'
   import GameCover from './GameCover.svelte'
   import Icon from './Icon.svelte'
 
@@ -40,7 +41,7 @@
     {/if}
     {#if game}<GameCover {game} size="sm" />{/if}
     <div style="min-width:0">
-      <h1>{title}</h1>
+      <h1 tabindex="-1" use:claim>{title}</h1>
       {#if sub}<div class="sub">{@render sub()}</div>{/if}
     </div>
   </div>

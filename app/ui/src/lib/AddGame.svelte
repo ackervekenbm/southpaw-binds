@@ -9,6 +9,7 @@
   import { openPage, setSteamRoot } from './api'
   import type { GameEntry } from './bindings/GameEntry'
   import { named } from './facts'
+  import { claim, refocus } from './focus'
   import GameCover from './GameCover.svelte'
   import Icon from './Icon.svelte'
   import Status from './Status.svelte'
@@ -17,9 +18,11 @@
   let { games, scanning, onscan, onclose }: { games: GameEntry[]; scanning: boolean; onscan: () => Promise<void>; onclose: () => void } = $props()
 
   let query = $state('')
+  let search = $state<HTMLInputElement>()
   // One letter would name every game.
   const asked = $derived(query.trim().length > 1)
   const hits = $derived(asked ? games.filter((g) => named(g, query)) : [])
+  let dialog = $state<HTMLDialogElement>()
   let folder = $state('')
   let changing = $state(false)
   let error = $state<string | null>(null)
@@ -32,6 +35,7 @@
       changing = false
       folder = ''
       await onscan()
+      refocus(() => search)
     } catch (e) {
       error = String(e)
     }
@@ -49,7 +53,7 @@
   >
     <label for="steam-folder">Steam folder</label>
     <div class="row">
-      <input class="input" id="steam-folder" placeholder="C:\Program Files (x86)\Steam" aria-invalid={!!error} aria-describedby="steam-help" bind:value={folder} />
+      <input class="input" id="steam-folder" use:claim placeholder="C:\Program Files (x86)\Steam" aria-invalid={!!error} aria-describedby="steam-help" bind:value={folder} />
       <button class="btn" disabled={!folder.trim()}>Use this folder</button>
     </div>
     <span class={error ? 'err' : 'muted small'} id="steam-help">
@@ -57,19 +61,19 @@
     </span>
   </form>
 {/snippet}
-{#snippet again()}<button class="btn sm" disabled={scanning} onclick={onscan}><Icon name="scan" />{scanning ? 'Scanning…' : 'Scan again'}</button>{/snippet}
+{#snippet again()}<button class="btn sm" aria-disabled={scanning} onclick={onscan}><Icon name="scan" />{scanning ? 'Scanning…' : 'Scan again'}</button>{/snippet}
 
-<dialog class="dialog" aria-labelledby="add-title" use:show {onclose}>
+<dialog class="dialog" aria-labelledby="add-title" bind:this={dialog} use:show {onclose}>
   <header>
     <h2 id="add-title">Add a game</h2>
-    <button class="btn quiet icon" aria-label="Close" onclick={onclose}><Icon name="close" /></button>
+    <button class="btn quiet icon" aria-label="Close" onclick={() => dialog?.close()}><Icon name="close" /></button>
   </header>
   <div class="ask-for">
     <p class="muted">Installed, but not in your list?</p>
     <span class="search">
       <Icon name="search" />
       <!-- svelte-ignore a11y_autofocus -->
-      <input class="input" type="search" autofocus aria-label="Name of the game" placeholder="Type the game's name" bind:value={query} />
+      <input class="input" type="search" bind:this={search} autofocus aria-label="Name of the game" placeholder="Type the game's name" bind:value={query} />
     </span>
   </div>
   <div aria-live="polite">
@@ -109,7 +113,7 @@
       {/if}
     {/each}
   </div>
-  <footer><p></p><button class="btn" onclick={onclose}>Close</button></footer>
+  <footer><p></p><button class="btn" onclick={() => dialog?.close()}>Close</button></footer>
 </dialog>
 
 <style>
