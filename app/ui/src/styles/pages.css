@@ -62,7 +62,7 @@ h3.next { margin-top: 20px; } .picks + .note { margin: 10px 0 0; }
 .tprev > span:first-child { display: grid; gap: 7px; align-content: start; padding: 12px; } .tprev > span:first-child i { height: 6px; border-radius: 1px; }
 .tprev .sw { display: flex; align-items: center; justify-content: center; gap: 6px; } .tprev .sw i { width: 20px; height: 24px; }
 @media (max-width: 1080px) {
-  .two { grid-template-columns: 1fr; } .side { grid-row: 1; position: static; flex-direction: row; } .side > * { flex: 1; } .two:has(.full) .side { grid-row: 2; }
+  .two { grid-template-columns: 1fr; } .side { grid-row: 1; position: static; } .two:has(.full) .side { grid-row: 2; }
   .side .steps { grid-template-columns: 1.1fr 1.4fr 1fr; }
   .ask { margin-top: 8px; }
   .settings section { grid-template-columns: 1fr; gap: var(--s4); }

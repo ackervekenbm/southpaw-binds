@@ -31,8 +31,8 @@
     <svg class="keys" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <g transform="rotate(-12 100 145)">
         {#each caps as { x, y, letter } (`${x} ${y}`)}
-          <rect class="side" class:lit={letter} {x} {y} width="48" height="50" rx="8" />
-          <rect class="cap" class:lit={letter} x={x + 1.5} y={y + 1} width="45" height="42" rx="7" />
+          <rect class="cover-side" class:lit={letter} {x} {y} width="48" height="50" rx="8" />
+          <rect class="cover-cap" class:lit={letter} x={x + 1.5} y={y + 1} width="45" height="42" rx="7" />
           {#if letter}<text x={x + 24} y={y + 32} text-anchor="middle">{letter}</text>{/if}
         {/each}
       </g>

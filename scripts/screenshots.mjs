@@ -48,7 +48,7 @@ await shot('game-page.png', { steps: lefty })
 await shot('game-page-hll.png', {
   steps: async (tab) => {
     await tab.getByRole('button', { name: 'Set up Hell Let Loose' }).click()
-    await tab.getByRole('button', { name: 'Get new keys on the right', exact: true }).click()
+    await tab.getByRole('button', { name: 'Choose this: Get new keys on the right' }).click()
     await tab.locator('[data-key="KeyO"]').click()
   },
 })

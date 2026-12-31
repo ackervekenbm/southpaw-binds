@@ -11,6 +11,7 @@
   import type { ViewModel } from './bindings/ViewModel'
   import { groupRows } from './contexts'
   import { count } from './facts'
+  import { claim, refocus } from './focus'
   import Icon from './Icon.svelte'
   import { sidedName } from './labels'
   import Page from './Page.svelte'
@@ -39,17 +40,27 @@
   let pv = $state<PreviewView | null>(null)
   let done = $state<Applied | null>(null)
   let busy = $state(false)
+  // Stays after the error is dismissed, so there is always a way to try again.
+  let failed = $state(false)
   let asking = $state(false)
+  let ask = $state<HTMLButtonElement>()
 
   async function load() {
     try {
       pv = await previewApply()
+      failed = false
     } catch (e) {
       pv = null
+      failed = true
       error = String(e)
     }
   }
   onMount(load)
+  async function retry() {
+    error = null
+    await load()
+    refocus(() => document.querySelector('h1'))
+  }
 
   const n = $derived(pv?.rows.length ?? 0)
   const running = $derived(pv?.warnings.some((w) => w.kind === 'GameRunning') ?? false)
@@ -74,17 +85,28 @@
       error = String(e)
     }
     busy = false
+    // Refused: back to Apply, unless a warning blocks it now. Done: "Back to the keyboard" has taken it.
+    refocus(() => (blocked ? document.querySelector('h1') : ask))
   }
-  async function keep(context: string, command: string) {
+  // The row goes: on to the next one's button, else the previous, else the title.
+  async function keep(button: HTMLElement, context: string, command: string) {
+    const buttons = () => [...document.querySelectorAll<HTMLElement>('.changes .act button')]
+    const at = buttons().indexOf(button)
     busy = true
     await onkeep(context, command)
     await load()
     busy = false
+    refocus(() => buttons()[at] ?? buttons()[at - 1] ?? document.querySelector('h1'))
+  }
+  function cancel() {
+    if (!asking) return
+    asking = false
+    refocus(() => ask)
   }
   const focus = (el: HTMLElement) => el.focus()
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && (asking = false)} />
+<svelte:window onkeydown={(e) => e.key === 'Escape' && cancel()} />
 
 {#snippet keys(ks: string[], fresh = false)}
   <span class="row">{#each ks as k (k)}<kbd class="key" class:new={fresh}>{sidedName(k)}</kbd>{:else}<span class="muted">none</span>{/each}</span>
@@ -92,13 +114,13 @@
 
 <Page title="Preview & Apply" {game} {sub} back="the keyboard" {onback} bind:error>
   {#snippet tools()}
-    {#if done}<button class="btn primary" onclick={onback}>Back to the keyboard</button>
+    {#if done}<button class="btn primary" use:claim onclick={onback}>Back to the keyboard</button>
     {:else if asking}
       <span class="confirm">Write {count(n, 'change')} to the game?</span>
-      <button class="btn quiet" use:focus onclick={() => (asking = false)}>Cancel</button>
+      <button class="btn quiet" use:focus onclick={cancel}>Cancel</button>
       <button class="btn primary" onclick={write}><Icon name="check" />Yes, apply</button>
     {:else}
-      <button class="btn primary" disabled={blocked || busy} onclick={() => (asking = true)}>{n ? `Apply ${count(n, 'change')}` : 'Apply'}</button>
+      <button class="btn primary" bind:this={ask} disabled={blocked || busy} onclick={() => (asking = true)}>{n ? `Apply ${count(n, 'change')}` : 'Apply'}</button>
     {/if}
   {/snippet}
 
@@ -117,7 +139,7 @@
           <div class="full">
             <Banner tone="error">
               <b>{game.name} is running.</b> Quit the game first, then apply.
-              {#snippet action()}<button class="btn" disabled={busy} onclick={load}>Check again</button>{/snippet}
+              {#snippet action()}<button class="btn" disabled={busy} onclick={retry}>Check again</button>{/snippet}
             </Banner>
           </div>
         {/if}
@@ -146,7 +168,7 @@
                     <td>{@render keys(r.to, true)}</td>
                     <td class="act">
                       {#if !done}
-                        <button class="btn quiet sm" disabled={busy} aria-label="Keep {r.label} as it is" title="Drop this change: {r.label} keeps the keys it has now" onclick={() => keep(r.context, r.command)}>Keep as it is</button>
+                        <button class="btn quiet sm" disabled={busy} aria-label="Keep as it is: {r.label}" title="Drop this change: {r.label} keeps the keys it has now" onclick={(e) => keep(e.currentTarget, r.context, r.command)}>Keep as it is</button>
                       {/if}
                     </td>
                   </tr>
@@ -179,8 +201,8 @@
         </aside>
       {/if}
     </div>
-  {:else if error}
-    <div class="empty-page"><button class="btn" onclick={() => ((error = null), load())}>Try again</button></div>
+  {:else if failed}
+    <div class="empty-page"><h2>Couldn't load the preview</h2><button class="btn" onclick={retry}>Try again</button></div>
   {/if}
 </Page>
 
