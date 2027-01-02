@@ -184,7 +184,7 @@ fn sha_now(p: &Path) -> Result<Option<String>, SafetyError> {
 }
 
 /// Restore backup `id`, all or nothing. Every file is checked first: one that cannot be restored
-/// (its folder is gone, or its stored copy is missing) refuses the whole restore with a reason per
+/// (its folder is gone, or its stored copy is missing or damaged) refuses the whole restore with a reason per
 /// file, before any backup or write. Then a fresh backup of the current files is taken and the
 /// stored copies are written back (only if each file is unchanged since that fresh backup); a
 /// missing file is recreated. An entry with `stored: None` (file absent at backup time) is deleted
@@ -213,14 +213,13 @@ pub fn restore(
             refused.push((f.original.clone(), "not a file this game uses".into()));
             continue;
         }
-        let Some(name) = &f.stored else { continue };
-        if sha_now(&f.original)? == f.sha256 {
+        if f.stored.is_none() || sha_now(&f.original)? == f.sha256 {
             continue;
         }
         if !f.original.parent().is_some_and(|d| d.is_dir()) {
             refused.push((f.original.clone(), "the folder no longer exists".into()));
-        } else if !dir.join(name).is_file() {
-            refused.push((f.original.clone(), "the backup copy is missing".into()));
+        } else if let Some(why) = f.copy_problem(&dir) {
+            refused.push((f.original.clone(), why.into()));
         }
     }
     if !refused.is_empty() {
@@ -572,6 +571,24 @@ mod tests {
         assert_eq!(backup::list(&data, "g").unwrap().len(), 1);
         assert_eq!(fs::read_to_string(&p1).unwrap(), "mine1");
         assert_eq!(fs::read_to_string(&p2).unwrap(), "mine2");
+    }
+    #[test]
+    fn restore_refuses_a_damaged_copy() {
+        let d = tempfile::tempdir().unwrap();
+        let data = d.path().join("data");
+        let (p, _) = setup(d.path());
+        let m = backup::create(&data, "g", std::slice::from_ref(&p)).unwrap();
+        fs::write(&p, "mine").unwrap();
+        let dir = data.join("backups/g").join(&m.backup_id);
+        fs::write(dir.join(m.files[0].stored.as_ref().unwrap()), "ol").unwrap();
+        match restore(&data, "g", NONE, &m.backup_id, &guard::check, None) {
+            Err(SafetyError::RestoreRefused(r)) => {
+                assert_eq!(r, [(p.clone(), "the backup copy is damaged".to_string())])
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(backup::list(&data, "g").unwrap().len(), 1);
+        assert_eq!(fs::read_to_string(&p).unwrap(), "mine");
     }
     #[test]
     fn restore_skips_unchanged_files() {

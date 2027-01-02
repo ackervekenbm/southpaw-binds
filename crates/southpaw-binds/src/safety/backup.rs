@@ -1,7 +1,10 @@
 // Copyright © 2026 Bram Van Den Ackerveken (https://github.com/ackervekenbm)
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-use super::SafetyError;
+use super::{
+    write::{sha256_file, write_atomic},
+    SafetyError,
+};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
@@ -24,6 +27,20 @@ pub struct BackedUpFile {
     /// File name inside the backup directory; None = the file did not exist.
     pub stored: Option<String>,
     pub sha256: Option<String>,
+}
+
+impl BackedUpFile {
+    /// Why the copy in the backup directory `dir` can't be put back, if it can't.
+    pub fn copy_problem(&self, dir: &Path) -> Option<&'static str> {
+        let copy = dir.join(self.stored.as_ref()?);
+        if !copy.is_file() {
+            Some("the backup copy is missing")
+        } else if sha256_file(&copy).ok() != self.sha256 {
+            Some("the backup copy is damaged")
+        } else {
+            None
+        }
+    }
 }
 
 /// Where a game's backups live.
@@ -60,7 +77,7 @@ pub fn create(data_dir: &Path, game_id: &str, files: &[PathBuf]) -> Result<Manif
                         .map(|n| n.to_string_lossy().into_owned())
                         .unwrap_or_default()
                 );
-                std::fs::write(dir.join(&name), &bytes)?;
+                write_atomic(&dir.join(&name), &bytes)?;
                 entries.push(BackedUpFile {
                     original: original.clone(),
                     stored: Some(name),
@@ -84,7 +101,7 @@ pub fn create(data_dir: &Path, game_id: &str, files: &[PathBuf]) -> Result<Manif
         app_version: crate::VERSION.into(),
     };
     let json = serde_json::to_string_pretty(&m).map_err(|e| SafetyError::Json(e.to_string()))?;
-    std::fs::write(dir.join("manifest.json"), json)?;
+    write_atomic(&dir.join("manifest.json"), json.as_bytes())?;
     Ok(m)
 }
 
