@@ -9,6 +9,7 @@
   import type { HomeView } from './bindings/HomeView'
   import { BAD_PICTURE, changeCover, loadCover } from './covers.svelte'
   import { count, lineStatus, mainLine, named, sortGames, who, type Sort } from './facts'
+  import { refocus } from './focus'
   import GameCover from './GameCover.svelte'
   import Icon from './Icon.svelte'
   import Page from './Page.svelte'
@@ -40,6 +41,7 @@
   let sort = $state<Sort>((['az', 'za', 'recent'] as const).find((s) => s === sorts.get()) ?? 'az')
   let hinted = $state(hint.get() !== null)
   let query = $state('')
+  let search: HTMLInputElement
   let adding = $state(false)
 
   const found = $derived(home?.games.filter((g) => !g.missing) ?? [])
@@ -53,13 +55,19 @@
   let fresh = $state<string[]>([])
   let toast = $state<{ text: string; none: boolean } | null>(null)
   let timer: ReturnType<typeof setTimeout> | undefined
-  const hide = () => (timer = setTimeout(() => (toast = null), 5000))
+  const toTitle = () => refocus(() => document.querySelector('h1'))
+  function close() {
+    toast = null
+    toTitle()
+  }
+  const hide = () => (timer = setTimeout(close, 5000))
   $effect(() => () => clearTimeout(timer))
   async function scan() {
     if (scanning) return
     scanning = true
     const [ids] = await Promise.all([onscan(), new Promise((r) => setTimeout(r, 400))])
     scanning = false
+    toTitle()
     // Steam may have been found, or have a new picture.
     home?.games.forEach((g) => loadCover(g.id, true))
     fresh = [...fresh, ...ids]
@@ -151,7 +159,7 @@
   {#snippet tools()}
     <span class="search">
       <Icon name="search" />
-      <input class="input" type="search" placeholder="Search" aria-label="Search games" bind:value={query} onkeydown={(e) => e.key === 'Escape' && (query = '')} />
+      <input bind:this={search} class="input" type="search" placeholder="Search" aria-label="Search games" bind:value={query} onkeydown={(e) => e.key === 'Escape' && (query = '')} />
     </span>
     <span class="select">
       <Icon name="sort" class="lead" />
@@ -212,7 +220,7 @@
           <h2>No game called “{query.trim()}”</h2>
           <p>It isn't on this PC, or Southpaw Binds doesn't support it yet.</p>
           <div class="btns">
-            <button class="btn" onclick={() => (query = '')}>Clear search</button>
+            <button class="btn" onclick={() => ((query = ''), refocus(() => search))}>Clear search</button>
             <button class="btn" onclick={() => (adding = true)}><Icon name="plus" />Add game</button>
           </div>
         </div>
@@ -309,7 +317,7 @@
     <div class="toast at-bottom" class:ok={!toast.none} onpointerenter={() => clearTimeout(timer)} onpointerleave={hide}>
       <Icon name={toast.none ? 'info' : 'check'} /><span>{toast.text}</span>
       {#if toast.none}<button class="btn sm" onclick={() => ((toast = null), (adding = true))}>Add game</button>{/if}
-      <button class="btn quiet icon sm" aria-label="Dismiss" onclick={() => (toast = null)}><Icon name="close" /></button>
+      <button class="btn quiet icon sm" aria-label="Dismiss" onclick={close}><Icon name="close" /></button>
     </div>
   {/if}
 </div>

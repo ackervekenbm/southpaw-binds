@@ -9,6 +9,7 @@
   import type { GameEntry } from './bindings/GameEntry'
   import type { Restored } from './bindings/Restored'
   import { count, day } from './facts'
+  import { claim, refocus } from './focus'
   import Icon from './Icon.svelte'
   import Page from './Page.svelte'
 
@@ -25,16 +26,25 @@
   let asking = $state<string | null>(null)
   let done = $state<{ id: string; r: Restored } | null>(null)
   let busy = $state(false)
+  // Stays after the error is dismissed, so there is always a way to try again.
+  let failed = $state(false)
 
   async function guard(f: () => Promise<void>) {
     try {
       await f()
+      return true
     } catch (e) {
       error = String(e)
+      return false
     }
   }
-  const load = () => guard(async () => void (backups = await listBackups()))
+  const load = async () => void (failed = !(await guard(async () => void (backups = await listBackups()))))
   onMount(load)
+  async function retry() {
+    error = null
+    await load()
+    refocus(() => document.querySelector('h1'))
+  }
 
   const time = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
   function files(b: BackupView) {
@@ -48,6 +58,12 @@
     refused: ["can't be put back", 'danger'],
   }
 
+  const opener = (id: string) => document.querySelector<HTMLElement>(`[data-restore="${CSS.escape(id)}"]`)
+  // Closes the question or the report, back to the row's button.
+  function shut(id: string) {
+    ;[asking, done] = [null, null]
+    refocus(() => opener(id))
+  }
   async function restore(id: string) {
     ;[asking, done, busy, error] = [null, null, true, null]
     await guard(async () => {
@@ -58,11 +74,13 @@
     // A restore backs up the current files first, so the list grows by one.
     await load()
     busy = false
+    // Only when there is no report to hold it.
+    refocus(() => opener(id))
   }
   const focus = (el: HTMLElement) => el.focus()
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && (asking = null)} />
+<svelte:window onkeydown={(e) => e.key === 'Escape' && asking && shut(asking)} />
 
 <Page title="Backups" {game} {sub} back="the keyboard" {onback} bind:error>
   <div class="page">
@@ -86,7 +104,7 @@
                 <td>{#if b.damaged}<span title={b.damaged}><span class="tag danger">Damaged</span> <span class="small muted">can't be read</span></span>{:else}{files(b)}{/if}</td>
                 <td class="act"><span class="row">
                   <button class="btn quiet icon" aria-label="Show in folder" title="Show in folder" onclick={() => guard(() => revealBackup(b.id))}><Icon name="folder" /></button>
-                  <button class="btn" disabled={busy || !!b.damaged || open} onclick={() => ((asking = b.id), (done = null))}>Restore…</button>
+                  <button class="btn" data-restore={b.id} disabled={busy || !!b.damaged || open} onclick={() => ((asking = b.id), (done = null))}>Restore…</button>
                 </span></td>
               </tr>
               {#if asking === b.id}
@@ -103,7 +121,7 @@
                       </ul>
                       <div class="row">
                         <button class="btn primary" onclick={() => restore(b.id)}>Restore</button>
-                        <button class="btn quiet" use:focus onclick={() => (asking = null)}>Cancel</button>
+                        <button class="btn quiet" use:focus onclick={() => shut(b.id)}>Cancel</button>
                       </div>
                     </div>
                   </td>
@@ -122,7 +140,7 @@
                         {#each report.deleted as p (p)}<li><Icon name="trash" class="sm" /><code>{p}</code><span class="tag">deleted</span></li>{/each}
                       </ul>
                       {#each warnings as w (w)}<p class="small muted">{w}</p>{/each}
-                      <button class="btn" onclick={() => (done = null)}>Close</button>
+                      <button class="btn" use:claim onclick={() => shut(b.id)}>Close</button>
                     </div>
                   </td>
                 </tr>
@@ -131,6 +149,8 @@
           </tbody>
         </table>
       </div>
+    {:else if failed}
+      <div class="empty-page"><h2>Couldn't load your backups</h2><button class="btn" onclick={retry}>Try again</button></div>
     {/if}
   </div>
 </Page>

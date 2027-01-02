@@ -42,8 +42,17 @@ pub fn load(data_dir: &Path) -> Settings {
         .unwrap_or_default()
 }
 
+/// A file `load` couldn't read is kept as `app.json.damaged`, so its settings aren't lost.
 pub fn save(data_dir: &Path, s: &Settings) -> std::io::Result<()> {
-    write_atomic(&settings_path(data_dir), &serde_json::to_vec(s)?)
+    let path = settings_path(data_dir);
+    let damaged = match std::fs::read(&path) {
+        Ok(b) => serde_json::from_slice::<Settings>(&b).is_err(),
+        Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+    };
+    if damaged {
+        std::fs::rename(&path, path.with_extension("json.damaged"))?;
+    }
+    write_atomic(&path, &serde_json::to_vec(s)?)
 }
 
 #[cfg(test)]
@@ -70,6 +79,28 @@ mod tests {
         };
         save(d.path(), &s).unwrap();
         assert_eq!(load(d.path()), s);
+    }
+
+    #[test]
+    fn a_damaged_file_is_kept_on_save() {
+        let d = tempfile::tempdir().unwrap();
+        let kept = d.path().join("app.json.damaged");
+        std::fs::write(settings_path(d.path()), r#"{"steam_root":"D:/St"#).unwrap();
+        save(d.path(), &load(d.path())).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&kept).unwrap(),
+            r#"{"steam_root":"D:/St"#
+        );
+        // So is one that can't be read at all: a folder in its place stands in for a locked file.
+        std::fs::remove_file(&kept).unwrap();
+        std::fs::remove_file(settings_path(d.path())).unwrap();
+        std::fs::create_dir(settings_path(d.path())).unwrap();
+        save(d.path(), &load(d.path())).unwrap();
+        assert!(kept.is_dir());
+        std::fs::remove_dir(&kept).unwrap();
+        // A good file is simply replaced.
+        save(d.path(), &Settings::default()).unwrap();
+        assert!(!kept.exists());
     }
 
     #[test]

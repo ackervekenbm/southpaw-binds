@@ -86,7 +86,8 @@ Everything stays on your PC, in `%APPDATA%\Southpaw Binds\`:
 - `profiles\`: your own layout profiles;
 - `covers\`: the pictures you picked for games yourself;
 - `app.json`: your keyboard type (ISO or ANSI), your default profile, the Steam
-  folder if you had to show it, and whether you've been through the welcome.
+  folder if you had to show it, and whether you've been through the welcome. A damaged
+  one is kept as `app.json.damaged`.
 
 What only changes how the app looks (the theme, the keyboard's size, how Games is
 sorted) is kept by its window, in `%LOCALAPPDATA%\com.ackervekenbm.southpaw-binds\`.

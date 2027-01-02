@@ -8,6 +8,7 @@
   import type { Layout } from './bindings/Layout'
   import type { ProfileSummary } from './bindings/ProfileSummary'
   import type { ProfileView } from './bindings/ProfileView'
+  import { claim } from './focus'
   import Icon from './Icon.svelte'
   import KeyboardPick from './KeyboardPick.svelte'
   import { keyName } from './labels'
@@ -78,7 +79,7 @@
     {#if error}<Banner tone="error" ondismiss={() => (error = null)}>{error}</Banner>{/if}
     {#if step === 'keyboard'}
       <div>
-        <h1>Welcome. Which keyboard do you have?</h1>
+        <h1 tabindex="-1" use:claim>Welcome. Which keyboard do you have?</h1>
         <p class="lead">So the app can draw it the way it looks on your desk. Change it later in Settings.</p>
       </div>
       <KeyboardPick value={layout} onpick={(l) => (layout = l)} />
@@ -87,7 +88,7 @@
       </div>
     {:else}
       <div>
-        <h1>Your keys move to the right</h1>
+        <h1 tabindex="-1" use:claim>Your keys move to the right</h1>
         <p class="lead">
           Keys swap in pairs.{#if all}{' '}What a game has on W goes to {keyName(to[0])}, and what it has on {keyName(to[0])} goes to W.{/if} The app calls this a profile{def ? `, and yours is ${def.name}` : ''}.
         </p>

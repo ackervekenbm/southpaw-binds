@@ -15,6 +15,7 @@
   import { inContexts, trayCounts } from './contexts'
   import { createDrag, keyAt, type DragSource } from './drag'
   import { copyable, count, lineStatus, summaryText, who } from './facts'
+  import { refocus } from './focus'
   import Icon from './Icon.svelte'
   import Keyboard from './Keyboard.svelte'
   import KeyInfo from './KeyInfo.svelte'
@@ -83,6 +84,8 @@
   function hideToast() {
     clearTimeout(timer)
     toast = null
+    // An edit can take away or switch off the button pressed: Undo, Take them over, the toast's own.
+    refocus(() => document.querySelector('h1'))
   }
   $effect(() => hideToast)
   // Every intent edits, so none is sent from the read-only defaults view.
@@ -139,7 +142,10 @@
       e.stopPropagation()
     }
     if (r.action === 'cancel' || r.action === 'deselect') drag.cancel()
-    if (r.action === 'deselect') selection = null
+    if (r.action === 'deselect') {
+      selection = null
+      refocus(() => document.querySelector('h1'))
+    }
     if (r.action === 'closePicker') picking = false
     if (r.intent?.kind === 'Clear') clear(r.intent.contexts, r.intent.key)
     else if (r.intent) act(r.intent)
